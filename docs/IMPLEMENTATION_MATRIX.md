@@ -1,0 +1,56 @@
+# USEME implementation matrix
+
+Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. “Complete (dev)” means implemented and exercised in this runnable local slice, not independently production-certified.
+
+| Capability | Status | Evidence / dependency |
+|---|---|---|
+| Repository and modular domain layout | Complete (dev) | `apps/api`, `apps/web`, `apps/mobile`, `db`, `docs`, `tests` |
+| Persistent development database | Complete (dev) | SQLite schema, WAL, foreign keys, local file persistence; legacy revenue-table expansion covered by migration regression test |
+| PostgreSQL/PostGIS schema | Complete (schema) | `db/postgres/migrations/001_core.sql`; not applied here |
+| Universal identity + additive roles | Complete (dev) | Single users table + user_roles; add worker/business capability |
+| Password authentication and sessions | Complete (dev) | scrypt hashes, hashed opaque sessions, HttpOnly cookie |
+| Phone ownership verification | Complete (dev, adapter) | Time-limited OTP challenge, verified phone flag, attempt limits and configurable provider adapter; production SMS vendor/KYC not connected |
+| MFA / account recovery / device controls | Not started | Separate MFA, recovery and device-session flows remain required |
+| Customer + worker role switch | Complete (dev) | `POST /api/me/active-role` |
+| Business membership / owner bootstrap | Complete (dev) | Business creation and owner membership; team administration pending |
+| Dynamic service catalog | Implemented (development) | 23 divisions, 105 individual service entries, search aliases, service-specific activation gates, customer interest queue, admin review notes and PostgreSQL seed; external provider coverage and legal approvals remain per-service launch blockers |
+| Worker onboarding and practical skill profile | Complete (dev) | Worker profile and categories; document assessments pending |
+| Customer service request | Complete (dev) | Persisted booking create/list/detail |
+| Booking evidence: images and short video | Complete (dev, unscanned) | Private upload, consent-scoped access, MP4 duration (1–45s), byte-range video preview; production scanner/transcoding not connected |
+| USEME Private Connect number masking | Complete (dev, adapter) | Verified phone ownership, booking-scoped bridge request, no phone in public account payloads, symmetric active-call lock, signed/idempotent callback flow; live telecom adapter/KYC not connected |
+| Worker opportunities + quotation | Complete (dev) | Skill-category filter, itemised quote and minimum/maximum on-site time range; legacy single-time field is accepted |
+| Offer selection + booking progress | Complete (dev) | Transactional selection and authorized state machine |
+| Additional-work approval | Complete (dev) | Worker proposal, explicit customer decision, agreed total update and audit events |
+| Two-sided ratings / reviews | Complete (dev) | One review per participant after completion; published-rating aggregates |
+| Admin review moderation | Complete (dev) | Publish / hide / pending with audit record |
+| Admin dashboard foundation | Implemented (development) | Admin overview, people, booking, hierarchical service catalogue, activation gates and customer service-interest review |
+| Responsive web / installable PWA shell | Complete (dev) | Browser UI, manifest, basic shell service worker |
+| Native Android / iOS | In progress | Expo scaffold only; not built or device-tested |
+| Windows / Microsoft Store packaging | Not started | Requires packaged web/native build and signing |
+| Vehicle profiles / repair history | Not started | PostgreSQL entities prepared; APIs and UI pending |
+| Review responses / appeals / fraud scoring | Not started | Basic review moderation exists; appeals and review-response workflow pending |
+| Secure in-app messaging / Socket.IO | Not started | Must ship before launch as fallback for unconfigured private calling; Redis/WebSocket infrastructure not available |
+| Payment gateway / refunds / settlements | Blocked | No regulated PSP integration, capture/refund webhooks, bank reconciliation or payout execution. |
+| Double-entry accounting ledger | Complete (dev accounting only) | Balanced immutable journals, payload-bound idempotency, duplicate external-event rejection and user-level ledger statements; only admin-recorded external references, no payment processing or settlement proof. |
+| Revenue configuration | Complete (dev config only) | 8 disabled-by-default rules: services, travel, business subscription, sponsored listing, passenger pool, goods pool, membership and pay-per-use; no money collected |
+| Partner network | Complete (dev workflow) | Business partner application, division scoping, partner due-diligence status and separate authorization confirmation; no external contract/credential verification integration. |
+| Universal trust / verification requests | Complete (dev workflow) | User/business/partner verification cases, private-vault reference boundary, admin evidence-reviewed decisions; no DigiLocker/Aadhaar/licence/bank verifier connected. |
+| Human grievance desk | Complete (dev workflow) | Encrypted case descriptions and messages, internal staff notes, participant access boundaries and audited resolution. No staffed support operation/SLA exists until deployed. |
+| Cross-division safety reporting | Complete (dev workflow) | Encrypted reports and restricted admin access across divisions; no emergency-services dispatch or 24/7 human response integration. |
+| Privacy consent and data-rights workflow | Complete (dev foundation) | Append-only consent history, core account export, deletion request and legal-retention review; no automated erasure/retention scheduler. |
+| Service warranties / aftercare | Complete (dev workflow) | Provider-issued workmanship warranty after completed booking, customer claims, provider response and admin decision. Not insurance. |
+| Operational analytics | Complete (dev metrics) | Booking conversion, cancellations, support/safety/warranty queues, partner/verification counts; no fabricated cash/earnings metrics. |
+| Worker Protection / incident intake | Complete (dev foundation) | Consent, encrypted incidents, support cases and claim-guidance queue; no insurer, TPA, policy or claims integration |
+| Travel Connect intermediation | Complete (dev workflow) | Traveller consent, agency verification, partner authorization, itemized offers, booking-report and support cases; ticketing APIs and live inventory remain blocked pending contracts |
+| USEME Pool passenger rides | Complete (dev workflow; market-gated) | Multi-vehicle passenger trip drafts, authorization rules, vehicle documents, seat requests/capacity and host response; AP passenger listings remain off |
+| USEME Pool shared goods | Complete (dev workflow; market-gated) | Commercial vehicle requirement, goods permits/insurance checks, cargo capacity requests and host acceptance; no freight payment or live route dispatch |
+| Vehicle document secure intake | Blocked | Private object-storage upload, virus scanning, preview and trusted authority validation still required |
+| Pool trip route matching / ETA | Not started | Google Maps Routes/Route Matrix, geocoding, geospatial index and verified navigation provider required |
+| Live mapping / routing / navigation / GPS | Blocked | Google Maps keys, enabled APIs, billing, device permissions and provider SDKs |
+| Identity / Aadhaar / DigiLocker / licence | Blocked | Authorized verifier agreements, consent and legal review |
+| AI assistant / visual AI / smart ETA | Blocked | Model provider, safety layer, evaluation dataset and human review |
+| USEME PULSE public intelligence | Not started | Source register, provider terms, provenance and moderation pipeline pending |
+| Matrimony / recruitment / property / other divisions | Not started | Separate consent, moderation, legal and domain workflows required |
+| CI test workflow | Complete (dev) | GitHub Actions runs syntax checks and integration tests on push / pull request; see `npm test` for the current test count. |
+| Security test baseline | In progress | Auth/IDOR/media privacy/phone non-disclosure/call webhook tests included; external SAST/DAST/pentest pending |
+| Production deployment / observability | Not started | Docker and environment templates included; production infrastructure and credentials unavailable |

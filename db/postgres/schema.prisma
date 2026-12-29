@@ -1,0 +1,959 @@
+// Core Prisma models. The checked-in SQL migration adds PostGIS columns and the
+// extended ecosystem tables (AI, OSINT, GPS, matrimony, jobs, properties, etc.).
+// Run `prisma migrate deploy` only after configuring a PostgreSQL/PostGIS database.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String               @unique @db.Citext
+  phoneE164           String?              @unique @map("phone_e164")
+  phoneVerifiedAt     DateTime?            @map("phone_verified_at") @db.Timestamptz(6)
+  displayName         String               @map("display_name") @db.VarChar(80)
+  passwordHash        String               @map("password_hash")
+  status              String               @default("ACTIVE")
+  activeRole          String               @default("customer") @map("active_role")
+  preferredLanguage   String               @default("en") @map("preferred_language") @db.VarChar(12)
+  countryCode         String               @default("IN") @map("country_code") @db.Char(2)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  roles               UserRole[]
+  sessions            UserSession[]
+  workerProfile       WorkerProfile?
+  createdBusinesses   Business[]           @relation("BusinessCreator")
+  businessMemberships BusinessMembership[]
+  customerBookings    Booking[]             @relation("BookingCustomer")
+  workerBookings      Booking[]             @relation("BookingWorker")
+  offers              BookingOffer[]        @relation("OfferWorker")
+  bookingEvents       BookingEvent[]        @relation("BookingEventActor")
+  changeRequestsCreated BookingChangeRequest[] @relation("ChangeRequestWorker")
+  changeRequestsResponded BookingChangeRequest[] @relation("ChangeRequestResponder")
+  reviewsGiven        Review[]              @relation("ReviewAuthor")
+  reviewsReceived     Review[]              @relation("ReviewTarget")
+  payments            Payment[]             @relation("PaymentPayer")
+  vehicles            Vehicle[]
+  adminAuditLogs      AdminAuditLog[]
+  bookingAttachments  BookingAttachment[]
+  initiatedCallSessions BookingCallSession[] @relation("CallInitiator")
+  receivedCallSessions  BookingCallSession[] @relation("CallRecipient")
+  callEvents            BookingCallEvent[] @relation("CallEventActor")
+  phoneVerificationChallenges PhoneVerificationChallenge[]
+  poolVehicles          PoolVehicle[]       @relation("PoolVehicleOwner")
+  hostedPoolTrips       PoolTrip[]          @relation("PoolTripHost")
+  poolJoinRequests      PoolJoinRequest[]   @relation("PoolRequester")
+  reviewedPoolDocuments PoolVehicleDocument[] @relation("PoolDocumentReviewer")
+  poolTripEvents        PoolTripEvent[]     @relation("PoolTripActor")
+  categoryInterests     CategoryInterestRequest[]
+
+  @@map("users")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Uuid
+  role      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+model UserSession {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  Bytes     @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  deviceLabel String? @map("device_label")
+  ipHash     Bytes?    @map("ip_hash")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("user_sessions")
+}
+
+model WorkerProfile {
+  userId              String       @id @map("user_id") @db.Uuid
+  headline            String       @default("") @db.VarChar(120)
+  bio                 String       @default("")
+  experienceYears     Int          @default(0) @map("experience_years") @db.SmallInt
+  qualificationLevel  String       @default("BASIC") @map("qualification_level")
+  verificationStatus  String       @default("UNVERIFIED") @map("verification_status")
+  identityStatus      String       @default("UNVERIFIED") @map("identity_status")
+  professionalStatus  String       @default("UNVERIFIED") @map("professional_status")
+  availability        String       @default("AVAILABLE")
+  serviceRadiusKm     Int          @default(15) @map("service_radius_km") @db.SmallInt
+  basePriceMinor      BigInt?      @map("base_price_minor")
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skills              WorkerSkill[]
+  qualifications      Qualification[]
+
+  @@map("worker_profiles")
+}
+
+model Business {
+  id                    String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                  String               @db.VarChar(140)
+  legalName             String?              @map("legal_name") @db.VarChar(180)
+  registrationCountry  String               @default("IN") @map("registration_country") @db.Char(2)
+  registrationNumberEncrypted Bytes?          @map("registration_number_encrypted")
+  email                 String?              @db.Citext
+  phoneE164             String?              @map("phone_e164")
+  status                String               @default("PENDING")
+  verificationStatus    String               @default("PENDING") @map("verification_status")
+  createdBy             String               @map("created_by") @db.Uuid
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  creator               User                 @relation("BusinessCreator", fields: [createdBy], references: [id])
+  memberships           BusinessMembership[]
+  bookings              Booking[]
+  paymentsLedger        CommissionLedger[]
+
+  @@map("businesses")
+}
+
+model BusinessMembership {
+  businessId String   @map("business_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  role       String   @map("membership_role")
+  permissions Json   @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([businessId, userId])
+  @@map("business_memberships")
+}
+
+model ServiceCategory {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String            @unique @db.VarChar(90)
+  name        String            @db.VarChar(90)
+  description String            @default("") @db.VarChar(500)
+  icon        String            @default("✦") @db.VarChar(16)
+  parentId    String?           @map("parent_id") @db.Uuid
+  active      Boolean           @default(true)
+  sortOrder   Int               @default(0) @map("sort_order")
+  launchStatus String           @default("AVAILABLE") @map("launch_status")
+  eligibilityNote String        @default("") @map("eligibility_note")
+  searchKeywords String         @default("") @map("search_keywords")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  parent      ServiceCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    ServiceCategory[] @relation("CategoryTree")
+  workerSkills WorkerSkill[]
+  bookings    Booking[]
+  interests   CategoryInterestRequest[]
+
+  @@index([parentId, active, sortOrder])
+  @@map("service_categories")
+}
+
+
+model CategoryInterestRequest {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  categoryId String         @map("category_id") @db.Uuid
+  note       String         @default("") @db.VarChar(500)
+  status     String         @default("OPEN")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@index([status, createdAt])
+  @@map("category_interest_requests")
+}
+
+model WorkerSkill {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerUserId String         @map("worker_user_id") @db.Uuid
+  categoryId   String         @map("category_id") @db.Uuid
+  skillName    String?        @map("skill_name") @db.VarChar(120)
+  proficiency  String?
+  worker       WorkerProfile  @relation(fields: [workerUserId], references: [userId], onDelete: Cascade)
+  category     ServiceCategory @relation(fields: [categoryId], references: [id])
+
+  @@unique([workerUserId, categoryId, skillName])
+  @@index([categoryId, workerUserId])
+  @@map("worker_skills")
+}
+
+model Qualification {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerUserId      String        @map("worker_user_id") @db.Uuid
+  qualificationType String        @map("qualification_type")
+  title             String        @db.VarChar(180)
+  issuer            String?       @db.VarChar(180)
+  issuedCountry     String?       @map("issued_country") @db.Char(2)
+  expiryDate        DateTime?     @map("expiry_date") @db.Date
+  verificationStatus String      @default("PENDING") @map("verification_status")
+  privateVaultReference String?   @map("private_vault_reference")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  worker            WorkerProfile @relation(fields: [workerUserId], references: [userId], onDelete: Cascade)
+
+  @@map("qualifications")
+}
+
+model Booking {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerUserId   String          @map("customer_user_id") @db.Uuid
+  workerUserId     String?         @map("worker_user_id") @db.Uuid
+  businessId       String?         @map("business_id") @db.Uuid
+  categoryId       String          @map("category_id") @db.Uuid
+  title            String          @db.VarChar(120)
+  description      String          @default("")
+  serviceAddress   String          @map("service_address") @db.VarChar(500)
+  agreedAmountMinor BigInt?        @map("agreed_amount_minor")
+  currency         String          @default("INR") @db.Char(3)
+  urgency          String          @default("NORMAL")
+  status           String          @default("REQUESTED")
+  scheduledAt      DateTime?       @map("scheduled_at") @db.Timestamptz(6)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer         User            @relation("BookingCustomer", fields: [customerUserId], references: [id])
+  worker           User?           @relation("BookingWorker", fields: [workerUserId], references: [id])
+  business         Business?       @relation(fields: [businessId], references: [id])
+  category         ServiceCategory @relation(fields: [categoryId], references: [id])
+  offers           BookingOffer[]
+  events           BookingEvent[]
+  changeRequests   BookingChangeRequest[]
+  reviews          Review[]
+  payments         Payment[]
+  commissionLedger CommissionLedger[]
+  attachments       BookingAttachment[]
+  callSessions      BookingCallSession[]
+
+  @@index([customerUserId, createdAt(sort: Desc)])
+  @@index([workerUserId, status, createdAt(sort: Desc)])
+  @@index([categoryId, status, createdAt(sort: Desc)])
+  @@map("bookings")
+}
+
+model BookingOffer {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId        String   @map("booking_id") @db.Uuid
+  workerUserId     String   @map("worker_user_id") @db.Uuid
+  message          String   @default("") @db.VarChar(1000)
+  amountMinor      BigInt   @map("amount_minor")
+  currency         String   @default("INR") @db.Char(3)
+  estimatedMinutes Int?     @map("estimated_minutes")
+  estimatedMinMinutes Int?  @map("estimated_min_minutes")
+  estimatedMaxMinutes Int?  @map("estimated_max_minutes")
+  status           String   @default("PENDING")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  booking          Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  worker           User     @relation("OfferWorker", fields: [workerUserId], references: [id])
+  lineItems        BookingOfferLineItem[]
+
+  @@unique([bookingId, workerUserId])
+  @@index([bookingId, createdAt])
+  @@map("booking_offers")
+}
+
+
+model BookingOfferLineItem {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  offerId     String      @map("offer_id") @db.Uuid
+  itemType    String      @map("item_type")
+  description String      @db.VarChar(160)
+  amountMinor BigInt      @map("amount_minor")
+  sortOrder   Int         @default(0) @map("sort_order")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  offer       BookingOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@index([offerId, sortOrder])
+  @@map("booking_offer_line_items")
+}
+
+model BookingEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId   String   @map("booking_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  eventType   String   @map("event_type")
+  fromStatus  String?  @map("from_status")
+  toStatus    String?  @map("to_status")
+  note        String   @default("") @db.VarChar(500)
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  actor       User?    @relation("BookingEventActor", fields: [actorUserId], references: [id])
+
+  @@index([bookingId, createdAt])
+  @@map("booking_events")
+}
+
+model BookingChangeRequest {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId             String   @map("booking_id") @db.Uuid
+  workerUserId          String   @map("worker_user_id") @db.Uuid
+  description           String   @db.VarChar(1000)
+  additionalAmountMinor BigInt   @map("additional_amount_minor")
+  resumeStatus          String   @map("resume_status")
+  status                String   @default("PENDING")
+  respondedBy           String?  @map("responded_by") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  respondedAt           DateTime? @map("responded_at") @db.Timestamptz(6)
+  booking               Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  worker                User     @relation("ChangeRequestWorker", fields: [workerUserId], references: [id])
+  responder             User?    @relation("ChangeRequestResponder", fields: [respondedBy], references: [id])
+
+  @@index([bookingId, createdAt])
+  @@index([bookingId, status])
+  @@map("booking_change_requests")
+}
+
+model Review {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId      String   @map("booking_id") @db.Uuid
+  reviewerUserId String   @map("reviewer_user_id") @db.Uuid
+  revieweeUserId String   @map("reviewee_user_id") @db.Uuid
+  overallRating  Int      @map("overall_rating") @db.SmallInt
+  qualityRating  Int?     @map("quality_rating") @db.SmallInt
+  punctualityRating Int?  @map("punctuality_rating") @db.SmallInt
+  communicationRating Int? @map("communication_rating") @db.SmallInt
+  valueRating    Int?     @map("value_rating") @db.SmallInt
+  comment        String   @default("") @db.VarChar(2000)
+  moderationStatus String @default("PUBLISHED") @map("moderation_status")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  booking        Booking  @relation(fields: [bookingId], references: [id])
+  reviewer       User     @relation("ReviewAuthor", fields: [reviewerUserId], references: [id])
+  reviewee       User     @relation("ReviewTarget", fields: [revieweeUserId], references: [id])
+
+  @@unique([bookingId, reviewerUserId])
+  @@map("reviews")
+}
+
+model Payment {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId           String   @map("booking_id") @db.Uuid
+  payerUserId         String   @map("payer_user_id") @db.Uuid
+  provider            String
+  providerPaymentId   String?  @map("provider_payment_id")
+  amountMinor         BigInt   @map("amount_minor")
+  currency            String   @db.Char(3)
+  status              String
+  idempotencyKey      String   @unique @map("idempotency_key")
+  webhookVerifiedAt   DateTime? @map("webhook_verified_at") @db.Timestamptz(6)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  booking             Booking  @relation(fields: [bookingId], references: [id])
+  payer               User     @relation("PaymentPayer", fields: [payerUserId], references: [id])
+
+  @@map("payments")
+}
+
+model CommissionLedger {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId      String   @map("booking_id") @db.Uuid
+  workerUserId   String?  @map("worker_user_id") @db.Uuid
+  businessId     String?  @map("business_id") @db.Uuid
+  grossMinor     BigInt   @map("gross_minor")
+  commissionMinor BigInt  @map("commission_minor")
+  currency       String   @db.Char(3)
+  status         String
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  booking        Booking  @relation(fields: [bookingId], references: [id])
+  business       Business? @relation(fields: [businessId], references: [id])
+
+  @@map("commission_ledger")
+}
+
+model Vehicle {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerUserId             String   @map("owner_user_id") @db.Uuid
+  businessId              String?  @map("business_id") @db.Uuid
+  vehicleType             String   @map("vehicle_type")
+  make                    String?  @db.VarChar(100)
+  model                   String?  @db.VarChar(100)
+  variant                 String?  @db.VarChar(100)
+  registrationNumberEncrypted Bytes? @map("registration_number_encrypted")
+  fuelType                String?  @map("fuel_type")
+  year                    Int?     @db.SmallInt
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner                   User     @relation(fields: [ownerUserId], references: [id])
+
+  @@map("vehicles")
+}
+
+model AdminAuditLog {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorUserId  String?  @map("actor_user_id") @db.Uuid
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String?  @map("resource_id")
+  metadata     Json     @default("{}")
+  ipHash       Bytes?   @map("ip_hash")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  actor        User?    @relation(fields: [actorUserId], references: [id])
+
+  @@index([createdAt(sort: Desc)])
+  @@map("admin_audit_logs")
+}
+
+
+model BookingAttachment {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String   @map("booking_id") @db.Uuid
+  uploaderUserId    String   @map("uploader_user_id") @db.Uuid
+  originalFilename  String   @map("original_filename") @db.VarChar(120)
+  storageKey        String   @unique @map("storage_key") @db.VarChar(180)
+  mediaType         String   @map("media_type")
+  mediaKind         String   @map("media_kind")
+  fileSizeBytes     BigInt   @map("file_size_bytes")
+  durationSeconds   Int?     @map("duration_seconds")
+  sha256Hex         String   @map("sha256_hex") @db.Char(64)
+  caption           String   @default("") @db.VarChar(240)
+  shareWithProviders Boolean @default(false) @map("share_with_providers")
+  scanStatus        String   @default("BASIC_VALIDATED_UNSCANNED") @map("scan_status")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  booking           Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  uploader          User     @relation(fields: [uploaderUserId], references: [id])
+  @@index([bookingId, createdAt])
+  @@index([uploaderUserId, createdAt])
+  @@map("booking_attachments")
+}
+
+
+model BookingCallSession {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String   @map("booking_id") @db.Uuid
+  initiatorUserId   String   @map("initiator_user_id") @db.Uuid
+  recipientUserId   String   @map("recipient_user_id") @db.Uuid
+  provider          String   @db.VarChar(40)
+  providerReference String?  @map("provider_reference") @db.VarChar(200)
+  status            String
+  expiresAt         DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  connectedAt       DateTime? @map("connected_at") @db.Timestamptz(6)
+  endedAt           DateTime? @map("ended_at") @db.Timestamptz(6)
+  booking           Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  initiator         User     @relation("CallInitiator", fields: [initiatorUserId], references: [id])
+  recipient         User     @relation("CallRecipient", fields: [recipientUserId], references: [id])
+  events             BookingCallEvent[]
+
+  @@index([bookingId, createdAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@unique([provider, providerReference])
+  @@map("booking_call_sessions")
+}
+
+
+model BookingCallEvent {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  callSessionId  String   @map("call_session_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  eventType      String   @map("event_type")
+  providerEventId String? @unique @map("provider_event_id") @db.VarChar(120)
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  callSession    BookingCallSession @relation(fields: [callSessionId], references: [id], onDelete: Cascade)
+  actor          User?    @relation("CallEventActor", fields: [actorUserId], references: [id])
+  @@index([callSessionId, createdAt])
+  @@map("booking_call_events")
+}
+
+model PhoneVerificationChallenge {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  phoneE164         String   @map("phone_e164") @db.VarChar(16)
+  provider          String   @db.VarChar(40)
+  providerReference String   @map("provider_reference") @db.VarChar(200)
+  status            String
+  attempts          Int      @default(0) @db.SmallInt
+  expiresAt         DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([phoneE164, createdAt(sort: Desc)])
+  @@index([status, expiresAt])
+  @@map("phone_verification_challenges")
+}
+
+model WorkerProtectionInterest {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerUserId   String   @map("worker_user_id") @db.Uuid
+  productCode    String   @map("product_code")
+  status         String   @default("WAITLISTED_PARTNER_REQUIRED")
+  consentVersion String   @map("consent_version")
+  consentAt      DateTime @map("consent_at") @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@unique([workerUserId, productCode])
+  @@index([workerUserId, createdAt])
+  @@map("worker_protection_interests")
+}
+
+model WorkerIncident {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerUserId      String   @map("worker_user_id") @db.Uuid
+  bookingId         String?  @map("booking_id") @db.Uuid
+  incidentType      String   @map("incident_type")
+  occurredAt        DateTime @map("occurred_at") @db.Timestamptz(6)
+  description       String
+  locationText      String   @default("") @map("location_text")
+  assistanceRequired Boolean @default(false) @map("assistance_required")
+  status            String   @default("REPORTED_TO_USEME")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([workerUserId, createdAt])
+  @@index([status, createdAt])
+  @@map("worker_incidents")
+}
+
+model WorkerSupportCase {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  incidentId           String   @map("incident_id") @db.Uuid
+  caseType             String   @map("case_type")
+  status               String   @default("PENDING_HUMAN_REVIEW")
+  assignedAdminUserId  String?  @map("assigned_admin_user_id") @db.Uuid
+  resolutionNote       String   @default("") @map("resolution_note")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@unique([incidentId, caseType])
+  @@index([status, createdAt])
+  @@map("worker_support_cases")
+}
+
+model TravelPartner {
+  code          String   @id
+  name          String
+  travelMode    String   @map("travel_mode")
+  integrationMode String @map("integration_mode")
+  status        String   @default("PARTNER_REQUIRED")
+  statusNote    String   @default("") @map("status_note")
+  lastCheckedAt DateTime? @map("last_checked_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@map("travel_partners")
+}
+
+model TravelAgency {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String   @unique @map("user_id") @db.Uuid
+  agencyName         String   @map("agency_name")
+  registrationType   String   @map("registration_type")
+  licenseReference   String   @map("license_reference")
+  verificationStatus String   @default("PENDING_REVIEW") @map("verification_status")
+  verificationNote   String   @default("") @map("verification_note")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@map("travel_agencies")
+}
+
+model TravelRequest {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterUserId          String   @map("requester_user_id") @db.Uuid
+  travelMode               String   @map("travel_mode")
+  origin                   String
+  destination              String
+  departureDate            DateTime @map("departure_date") @db.Date
+  returnDate               DateTime? @map("return_date") @db.Date
+  adults                   Int      @db.SmallInt
+  children                 Int      @default(0) @db.SmallInt
+  notes                    String   @default("")
+  shareWithVerifiedAgencies Boolean @default(false) @map("share_with_verified_agencies")
+  status                   String   @default("OPEN")
+  selectedOfferId          String?  @map("selected_offer_id") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([requesterUserId, createdAt])
+  @@index([travelMode, status, departureDate])
+  @@map("travel_requests")
+}
+
+model TravelOffer {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  travelRequestId     String   @map("travel_request_id") @db.Uuid
+  agencyId            String   @map("agency_id") @db.Uuid
+  partnerCode         String   @map("partner_code")
+  summary             String
+  farePaise           BigInt   @map("fare_paise")
+  taxesPaise          BigInt   @default(0) @map("taxes_paise")
+  serviceFeePaise     BigInt   @default(0) @map("service_fee_paise")
+  totalPaise          BigInt   @map("total_paise")
+  currency            String   @default("INR") @db.Char(3)
+  availabilityCheckedAt DateTime @map("availability_checked_at") @db.Timestamptz(6)
+  validUntil          DateTime @map("valid_until") @db.Timestamptz(6)
+  cancellationSummary String   @map("cancellation_summary")
+  status              String   @default("OFFERED")
+  bookingReferenceMasked String? @map("booking_reference_masked")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([travelRequestId, status, totalPaise])
+  @@map("travel_offers")
+}
+
+model TravelSupportCase {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  travelRequestId String   @map("travel_request_id") @db.Uuid
+  requesterUserId String   @map("requester_user_id") @db.Uuid
+  caseType        String   @map("case_type")
+  description     String
+  status          String   @default("OPEN")
+  resolutionNote  String   @default("") @map("resolution_note")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([travelRequestId, createdAt])
+  @@index([status, createdAt])
+  @@map("travel_support_cases")
+}
+
+model RevenueRule {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  division              String   @unique
+  providerCommissionBps Int      @default(0) @map("provider_commission_bps")
+  customerFeePaise      BigInt   @default(0) @map("customer_fee_paise")
+  collectionMode        String   @map("collection_mode")
+  enabled               Boolean  @default(false)
+  disclosure            String   @default("")
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@map("revenue_rules")
+}
+
+
+model PoolMarketRule {
+  regionCode                 String   @map("region_code") @db.VarChar(12)
+  poolKind                   String   @map("pool_kind") @db.VarChar(12)
+  vehicleClass               String   @map("vehicle_class") @db.VarChar(32)
+  operatingMode              String   @default("DIRECT_AGGREGATOR") @map("operating_mode")
+  status                     String   @default("PENDING_LEGAL_REVIEW")
+  legalReviewReference       String   @default("") @map("legal_review_reference")
+  transportAuthorityReference String  @default("") @map("transport_authority_reference")
+  aggregatorLicenceReference String   @default("") @map("aggregator_licence_reference")
+  insuranceReviewReference   String   @default("") @map("insurance_review_reference")
+  reviewNote                 String   @default("") @map("review_note")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@id([regionCode, poolKind, vehicleClass])
+  @@map("pool_market_rules")
+}
+
+model PoolVehicle {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerUserId              String   @map("owner_user_id") @db.Uuid
+  vehicleClass             String   @map("vehicle_class") @db.VarChar(32)
+  usageType                String   @map("usage_type") @db.VarChar(32)
+  registrationEncrypted    String   @map("registration_encrypted")
+  registrationFingerprint String   @unique @map("registration_fingerprint") @db.Char(64)
+  registrationLast4       String   @map("registration_last4") @db.Char(4)
+  seatCapacity             Int?     @map("seat_capacity") @db.SmallInt
+  payloadCapacityKg        Int?     @map("payload_capacity_kg")
+  verificationStatus       String   @default("PENDING_REVIEW") @map("verification_status")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  owner                    User     @relation("PoolVehicleOwner", fields: [ownerUserId], references: [id])
+  documents                PoolVehicleDocument[]
+  trips                    PoolTrip[]
+  @@index([ownerUserId, createdAt])
+  @@map("pool_vehicles")
+}
+
+model PoolVehicleDocument {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  vehicleId         String   @map("vehicle_id") @db.Uuid
+  documentType      String   @map("document_type") @db.VarChar(40)
+  status            String   @default("PENDING_REVIEW")
+  providerReference String   @map("provider_reference") @db.VarChar(160)
+  reviewNote        String   @default("") @map("review_note")
+  reviewedBy        String?  @map("reviewed_by") @db.Uuid
+  expiresAt         DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  vehicle           PoolVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  reviewer          User?    @relation("PoolDocumentReviewer", fields: [reviewedBy], references: [id])
+  @@unique([vehicleId, documentType])
+  @@index([vehicleId, status])
+  @@map("pool_vehicle_documents")
+}
+
+model PoolTrip {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hostUserId               String   @map("host_user_id") @db.Uuid
+  vehicleId                String   @map("vehicle_id") @db.Uuid
+  regionCode               String   @map("region_code") @db.VarChar(12)
+  poolKind                 String   @map("pool_kind") @db.VarChar(12)
+  vehicleClass             String   @map("vehicle_class") @db.VarChar(32)
+  originArea               String   @map("origin_area") @db.VarChar(140)
+  destinationArea          String   @map("destination_area") @db.VarChar(140)
+  departureAt              DateTime @map("departure_at") @db.Timestamptz(6)
+  notes                    String   @default("") @db.VarChar(500)
+  contributionMode         String   @map("contribution_mode")
+  contributionAmountPaise  BigInt   @default(0) @map("contribution_amount_paise")
+  estimatedTripCostPaise   BigInt?  @map("estimated_trip_cost_paise")
+  seatsOffered             Int?     @map("seats_offered") @db.SmallInt
+  seatsRemaining           Int?     @map("seats_remaining") @db.SmallInt
+  cargoCapacityKg          Int?     @map("cargo_capacity_kg")
+  cargoRemainingKg         Int?     @map("cargo_remaining_kg")
+  status                   String   @default("DRAFT")
+  publicationReason        String   @default("") @map("publication_reason") @db.VarChar(300)
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  host                     User     @relation("PoolTripHost", fields: [hostUserId], references: [id])
+  vehicle                  PoolVehicle @relation(fields: [vehicleId], references: [id])
+  joinRequests             PoolJoinRequest[]
+  events                   PoolTripEvent[]
+  @@index([regionCode, poolKind, status, departureAt])
+  @@index([hostUserId, departureAt])
+  @@map("pool_trips")
+}
+
+model PoolJoinRequest {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  poolTripId      String   @map("pool_trip_id") @db.Uuid
+  requesterUserId String   @map("requester_user_id") @db.Uuid
+  quantity        Int
+  message         String   @default("") @db.VarChar(500)
+  amountPaise     BigInt   @map("amount_paise")
+  status          String   @default("PENDING")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  trip            PoolTrip @relation(fields: [poolTripId], references: [id], onDelete: Cascade)
+  requester       User     @relation("PoolRequester", fields: [requesterUserId], references: [id])
+  @@unique([poolTripId, requesterUserId])
+  @@index([poolTripId, status, createdAt])
+  @@index([requesterUserId, createdAt])
+  @@map("pool_join_requests")
+}
+
+model PoolTripEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  poolTripId  String   @map("pool_trip_id") @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  eventType   String   @map("event_type") @db.VarChar(40)
+  metadata    Json     @default("{}") @map("metadata_json")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  trip        PoolTrip @relation(fields: [poolTripId], references: [id], onDelete: Cascade)
+  actor       User?    @relation("PoolTripActor", fields: [actorUserId], references: [id])
+  @@index([poolTripId, createdAt])
+  @@map("pool_trip_events")
+}
+
+// Cross-division operations models. Foreign-key enforcement for these scalar IDs is
+// installed by db/postgres/migrations/009_platform_operations.sql.
+model PlatformPartner {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicantUserId       String   @unique @map("applicant_user_id") @db.Uuid
+  partnerType           String   @map("partner_type") @db.VarChar(40)
+  displayName           String   @map("display_name") @db.VarChar(140)
+  registrationType      String   @default("") @map("registration_type") @db.VarChar(80)
+  regionCode            String   @default("IN") @map("region_code") @db.VarChar(12)
+  description           String   @default("") @db.VarChar(800)
+  status                String   @default("PENDING_REVIEW") @db.VarChar(24)
+  authorizationConfirmed Boolean @default(false) @map("authorization_confirmed")
+  reviewNote            String   @default("") @map("review_note") @db.VarChar(1000)
+  reviewedBy            String?  @map("reviewed_by") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([status, partnerType, regionCode])
+  @@map("platform_partners")
+}
+
+model PlatformPartnerService {
+  partnerId   String   @map("partner_id") @db.Uuid
+  divisionCode String @map("division_code") @db.VarChar(40)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@id([partnerId, divisionCode])
+  @@map("platform_partner_services")
+}
+
+model VerificationCase {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectType      String   @map("subject_type") @db.VarChar(20)
+  subjectId        String   @map("subject_id") @db.Uuid
+  verificationType String   @map("verification_type") @db.VarChar(40)
+  status           String   @default("PENDING_REVIEW") @db.VarChar(24)
+  evidenceReference String? @map("evidence_reference") @db.VarChar(220)
+  reviewNote       String   @default("") @map("review_note") @db.VarChar(1000)
+  reviewedBy       String?  @map("reviewed_by") @db.Uuid
+  reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([subjectType, subjectId, verificationType, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("verification_cases")
+}
+
+model SupportCase {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterUserId     String   @map("requester_user_id") @db.Uuid
+  bookingId           String?  @map("booking_id") @db.Uuid
+  divisionCode        String   @default("GENERAL") @map("division_code") @db.VarChar(40)
+  caseType            String   @map("case_type") @db.VarChar(50)
+  subject             String   @db.VarChar(140)
+  descriptionEncrypted String  @map("description_encrypted")
+  priority            String   @default("NORMAL") @db.VarChar(12)
+  status              String   @default("OPEN") @db.VarChar(24)
+  assignedAdminUserId String?  @map("assigned_admin_user_id") @db.Uuid
+  resolutionSummary   String   @default("") @map("resolution_summary") @db.VarChar(1200)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([requesterUserId, createdAt(sort: Desc)])
+  @@index([status, priority, createdAt])
+  @@map("support_cases")
+}
+
+model SupportCaseMessage {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId        String   @map("case_id") @db.Uuid
+  authorUserId  String   @map("author_user_id") @db.Uuid
+  bodyEncrypted String   @map("body_encrypted")
+  isInternal    Boolean  @default(false) @map("is_internal")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([caseId, createdAt])
+  @@map("support_case_messages")
+}
+
+model SafetyIncident {
+  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporterUserId             String   @map("reporter_user_id") @db.Uuid
+  bookingId                  String?  @map("booking_id") @db.Uuid
+  divisionCode               String   @default("GENERAL") @map("division_code") @db.VarChar(40)
+  incidentType               String   @map("incident_type") @db.VarChar(32)
+  severity                   String   @default("MEDIUM") @db.VarChar(12)
+  occurredAt                 DateTime @map("occurred_at") @db.Timestamptz(6)
+  detailsEncrypted           String   @map("details_encrypted")
+  locationEncrypted          String   @default("") @map("location_encrypted")
+  immediateAssistanceRequested Boolean @default(false) @map("immediate_assistance_requested")
+  status                     String   @default("REPORTED") @db.VarChar(32)
+  assignedAdminUserId        String?  @map("assigned_admin_user_id") @db.Uuid
+  reviewNoteEncrypted        String   @default("") @map("review_note_encrypted")
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([reporterUserId, createdAt(sort: Desc)])
+  @@index([status, severity, createdAt])
+  @@map("safety_incidents")
+}
+
+model PrivacyConsentEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  purposeCode   String   @map("purpose_code") @db.VarChar(40)
+  granted       Boolean
+  noticeVersion String   @map("notice_version") @db.VarChar(40)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([userId, purposeCode, createdAt(sort: Desc)])
+  @@map("privacy_consent_events")
+}
+
+model PrivacyRequest {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  requestType    String   @map("request_type") @db.VarChar(24)
+  reasonEncrypted String  @default("") @map("reason_encrypted")
+  status         String   @default("PENDING_REVIEW") @db.VarChar(32)
+  resolutionNote String   @default("") @map("resolution_note") @db.VarChar(1200)
+  reviewedBy     String?  @map("reviewed_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("privacy_requests")
+}
+
+model ServiceWarranty {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId      String   @unique @map("booking_id") @db.Uuid
+  customerUserId String   @map("customer_user_id") @db.Uuid
+  providerUserId String   @map("provider_user_id") @db.Uuid
+  title          String   @db.VarChar(140)
+  terms          String   @db.VarChar(2000)
+  startsAt       DateTime @map("starts_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+  status         String   @default("ACTIVE") @db.VarChar(16)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([customerUserId, expiresAt])
+  @@index([providerUserId, expiresAt])
+  @@map("service_warranties")
+}
+
+model WarrantyClaim {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  warrantyId               String   @map("warranty_id") @db.Uuid
+  requesterUserId          String   @map("requester_user_id") @db.Uuid
+  descriptionEncrypted     String   @map("description_encrypted")
+  status                   String   @default("OPEN") @db.VarChar(24)
+  providerResponseEncrypted String  @default("") @map("provider_response_encrypted")
+  resolutionNote           String   @default("") @map("resolution_note")
+  reviewedBy               String?  @map("reviewed_by") @db.Uuid
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([warrantyId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("warranty_claims")
+}
+
+model LedgerJournal {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotencyKey   String   @unique @map("idempotency_key") @db.VarChar(100)
+  requestHash      String   @map("request_hash") @db.Char(64)
+  authorizationNoteEncrypted String @default("") @map("authorization_note_encrypted")
+  sourceType       String   @map("source_type") @db.VarChar(24)
+  externalReference String  @map("external_reference") @db.VarChar(160)
+  currency         String   @default("INR") @db.Char(3)
+  description      String   @db.VarChar(500)
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([externalReference, createdAt(sort: Desc)])
+  @@unique([sourceType, externalReference])
+  @@map("ledger_journals")
+}
+
+model LedgerEntry {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  journalId   String   @map("journal_id") @db.Uuid
+  accountCode String   @map("account_code") @db.VarChar(32)
+  userId      String?  @map("user_id") @db.Uuid
+  direction   String   @db.VarChar(6)
+  amountPaise BigInt   @map("amount_paise")
+  currency    String   @default("INR") @db.Char(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([journalId])
+  @@map("ledger_entries")
+}
+
+
+model ContentRightsReport {
+  id                         String   @id @db.Uuid
+  referenceCode              String   @unique @map("reference_code")
+  reportType                 String   @map("report_type") @db.VarChar(20)
+  claimantNameEncrypted      String   @map("claimant_name_encrypted")
+  claimantEmailEncrypted     String   @map("claimant_email_encrypted")
+  claimantPhoneEncrypted     String   @default("") @map("claimant_phone_encrypted")
+  workDescriptionEncrypted  String   @map("work_description_encrypted")
+  reportedContentUrlEncrypted String @map("reported_content_url_encrypted")
+  originalWorkUrlEncrypted   String   @default("") @map("original_work_url_encrypted")
+  rightsBasisEncrypted       String   @map("rights_basis_encrypted")
+  agentRelationshipEncrypted String   @default("") @map("agent_relationship_encrypted")
+  referenceEvidenceEncrypted String   @default("") @map("reference_evidence_encrypted")
+  isAuthorizedAgent          Boolean  @default(false) @map("is_authorized_agent")
+  authorityConfirmed         Boolean  @map("authority_confirmed")
+  goodFaithConfirmed         Boolean  @map("good_faith_confirmed")
+  accuracyConfirmed          Boolean  @map("accuracy_confirmed")
+  status                     String   @default("RECEIVED") @db.VarChar(24)
+  actionTaken                String   @default("NONE") @map("action_taken") @db.VarChar(40)
+  reviewNoteEncrypted        String   @default("") @map("review_note_encrypted")
+  reviewedBy                 String?  @map("reviewed_by") @db.Uuid
+  reviewedAt                 DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  sourceIpHash               String   @default("") @map("source_ip_hash")
+  createdAt                  DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt                  DateTime @map("updated_at") @db.Timestamptz(6)
+  @@index([status, createdAt(sort: Desc)])
+  @@index([referenceCode])
+  @@map("content_rights_reports")
+}

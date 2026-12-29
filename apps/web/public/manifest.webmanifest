@@ -1,0 +1,10 @@
+{
+  "name": "USEME — Your Need. Their Skills. Our Responsibility.",
+  "short_name": "USEME",
+  "description": "A universal service and skills marketplace.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fb",
+  "theme_color": "#111b2c",
+  "icons": [{ "src": "/assets/useme-mark.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

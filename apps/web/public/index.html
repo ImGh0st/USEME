@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111b2c">
+  <meta name="description" content="Find trusted local services and discover genuine work opportunities with USEME.">
+  <title>USEME — Your Need. Their Skills. Our Responsibility.</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/assets/useme-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="USEME home"><span class="brand-mark">u<span>·</span></span><span class="brand-name">useme<span class="brand-dot">.</span><small>Your Need. Their Skills. Our Responsibility.</small></span></a>
+    <nav class="desktop-nav" aria-label="Main navigation">
+      <button class="nav-link active" data-action="home">Discover</button>
+      <button class="nav-link" data-action="bookings">My activity</button>
+      <button class="nav-link" data-action="worker">Earn with USEME</button>
+      <button class="nav-link" data-action="business">For business</button><a class="nav-link" href="/travel">Travel Connect</a><a class="nav-link" href="/protection">Worker Protection</a><a class="nav-link" href="/pool">USEME Pool</a>
+    </nav>
+    <div class="top-actions">
+      <span id="header-user" class="header-user hidden"></span>
+      <button class="button button-quiet" id="auth-open" data-action="auth">Sign in</button>
+      <button class="button button-primary button-small" data-action="join-worker">Become a provider <span aria-hidden="true">↗</span></button>
+      <button class="mobile-menu" data-action="menu" aria-label="Open navigation">☰</button>
+    </div>
+  </header>
+
+  <main id="app-main">
+    <section class="hero section-wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse-dot"></span> YOUR NEED. THEIR SKILLS. OUR RESPONSIBILITY.</div>
+        <h1>Good people.<br><span class="gradient-text">Great work.</span><br>Made possible.</h1>
+        <p class="hero-intro">From the first spark of a need to the final touch of a job well done — find the right people, or let the right opportunities find you.</p>
+        <div class="hero-actions">
+          <button class="button button-primary button-large" data-action="new-booking">Find a service <span>↗</span></button>
+          <button class="button button-outline button-large" data-action="join-worker">I have skills to share</button>
+        </div>
+        <div class="hero-proof"><div class="avatar-stack"><span>R</span><span>A</span><span>M</span><span>+</span></div><span><strong>Every skill has value.</strong><br>Build your reputation one job at a time.</span></div>
+      </div>
+      <div class="hero-visual" aria-label="Illustration of a customer and a skilled service provider connecting">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="hero-center"><div class="hero-symbol">u<span>·</span></div><div class="hero-center-label">OUR RESPONSIBILITY</div></div>
+        <div class="float-card float-card-top"><span class="float-icon violet">⌂</span><div><strong>Home, sorted.</strong><small>Discover local skills</small></div><span class="tiny-check">✓</span></div>
+        <div class="float-card float-card-left"><span class="float-icon amber">⚙</span><div><strong>Skills at work.</strong><small>Real earning opportunities</small></div></div>
+        <div class="float-card float-card-right"><span class="float-icon mint">↗</span><div><strong>It's a match.</strong><small>One request, better choices</small></div><span class="rating-pill">Suggested</span></div>
+        <div class="hero-location"><span class="location-pin">⌖</span><span>Built for your neighbourhood<br><strong>Launching in India</strong></span></div>
+      </div>
+    </section>
+
+    <section class="search-section section-wrap">
+      <div class="search-shell">
+        <div class="search-icon">⌕</div>
+        <div class="search-field"><label for="service-search">What do you need help with?</label><input id="service-search" type="search" placeholder="Try “AC repair”, “plumber”, “car service”…" autocomplete="off"></div>
+        <div class="search-divider"></div>
+        <div class="search-place"><span class="pin-small">⌖</span><div><label for="service-location">Your location</label><input id="service-location" placeholder="City or area" value="India"></div></div>
+        <button class="button button-primary search-submit" data-action="search">Find help <span>↗</span></button>
+      </div>
+      <div class="search-hint"><span>✦</span> Describe the problem in your own words. We'll help you find the right category.</div>
+    </section>
+
+    <section class="section-wrap category-section" id="services">
+      <div class="section-heading"><div><div class="eyebrow muted-eyebrow">A PLACE TO START</div><h2>What can we help <span class="serif-accent">you with?</span></h2><p>Your need, matched to their skills—with our responsibility at every step.</p></div><button class="text-button" data-action="all-categories">Explore all services <span>→</span></button></div>
+      <div id="category-grid" class="category-grid"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
+    </section>
+
+    <section class="section-wrap split-promo">
+      <div class="promo-card promo-worker"><div class="promo-topline"><span class="eyebrow">FOR SKILLED PEOPLE</span><span class="promo-icon">↗</span></div><div class="promo-art worker-art"><span class="art-ring"></span><span class="art-person">✦</span><span class="art-chip chip-one">Your next client</span><span class="art-chip chip-two">Your next chapter</span></div><h3>Your skill deserves<br>a bigger stage.</h3><p>No degree? No problem. Build a profile, show what you can do, and grow through genuine work.</p><button class="button button-light" data-action="join-worker">Start earning with USEME <span>↗</span></button><div class="promo-footnote">Practical skills. Verified work. Fair opportunity.</div></div>
+      <div class="promo-card promo-business"><div class="promo-topline"><span class="eyebrow">FOR TEAMS & COMPANIES</span><span class="promo-icon">▦</span></div><div class="promo-art business-art"><span class="building-shape"></span><span class="building-window"></span><span class="building-window second"></span><span class="art-spark">✧</span></div><h3>Bring your whole<br>operation together.</h3><p>Find talent, coordinate jobs, manage service requests and build reliable business relationships.</p><button class="button button-dark" data-action="business">Explore business tools <span>↗</span></button><div class="promo-footnote">One workspace. Your people. Your operations.</div></div>
+    </section>
+
+    <section class="section-wrap platform-divisions">
+      <div class="section-heading"><div><div class="eyebrow muted-eyebrow">MORE THAN SERVICE BOOKINGS</div><h2>One middleman. <span class="serif-accent">More ways to connect.</span></h2><p>USEME helps connect people with authorized providers across everyday needs.</p></div></div>
+      <div class="division-grid">
+        <a class="division-card" href="/travel"><span class="division-icon">✈</span><strong>USEME Travel Connect</strong><small>Train, bus and flight ticket assistance through authorized travel agents and partner channels.</small><span class="division-link">Explore travel ↗</span></a>
+        <a class="division-card" href="/protection"><span class="division-icon">♧</span><strong>USEME Worker Protection</strong><small>Work-accident reporting, health-cover discovery and claim-support coordination.</small><span class="division-link">Explore protection ↗</span></a>
+        <a class="division-card" href="/pool"><span class="division-icon">⇄</span><strong>USEME Pool</strong><small>Passenger ride-sharing and shared goods capacity through locally authorized pooling.</small><span class="division-link">Explore pooling ↗</span></a>
+      </div>
+    </section>
+
+    <section class="section-wrap provider-section" id="providers">
+      <div class="section-heading"><div><div class="eyebrow muted-eyebrow">PEOPLE MAKE THE DIFFERENCE</div><h2>Meet the <span class="serif-accent">skill behind the service.</span></h2><p>Discover capable people and growing local professionals.</p></div><button class="text-button" data-action="providers">View providers <span>→</span></button></div>
+      <div class="provider-grid" id="provider-grid"><div class="empty-inline">Provider profiles will appear here as people join USEME.</div></div>
+    </section>
+
+    <section class="section-wrap trust-strip"><div class="trust-item"><span class="trust-icon">◎</span><div><strong>One identity, many roles</strong><small>Switch between customer and worker.</small></div></div><div class="trust-item"><span class="trust-icon">◇</span><div><strong>Skills over degrees</strong><small>Practical ability has a place here.</small></div></div><div class="trust-item"><span class="trust-icon">⌁</span><div><strong>Transparent choices</strong><small>Compare quotes before you decide.</small></div></div><div class="trust-item"><span class="trust-icon">♧</span><div><strong>Safety by design</strong><small>Privacy and trust built into the journey.</small></div></div></section>
+  </main>
+
+  <footer class="footer"><div class="footer-brand"><div class="brand-mark">u<span>·</span></div><div><strong>useme.</strong><small>Your Need. Their Skills. Our Responsibility.</small></div></div><span>Made for people. Built for possibility.</span><nav class="footer-links" aria-label="Legal"><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/copyright">Copyright</a><a href="/community">Community</a><a href="/safety">Safety</a></nav><span>© <span id="year"></span> USEME</span></footer>
+
+  <dialog id="auth-dialog" class="modal"><form id="auth-form" method="dialog" class="modal-card"><button class="modal-close" type="button" data-action="close-modal" aria-label="Close">×</button><div class="modal-kicker">WELCOME TO USEME</div><h2 id="auth-title">Good to have you here.</h2><p id="auth-subtitle">Sign in to continue your journey.</p><div id="auth-error" class="form-error hidden" role="alert"></div><div id="register-fields" class="hidden"><label class="form-label" for="signup-name">Your name</label><input class="form-input" id="signup-name" name="displayName" minlength="2" maxlength="80" autocomplete="name"><label class="form-label" for="signup-phone">Phone (optional)</label><input class="form-input" id="signup-phone" name="phone" autocomplete="tel" placeholder="+91"><label class="form-label" for="signup-role">How will you use USEME?</label><select class="form-input" id="signup-role" name="role"><option value="customer">Find services / use as a customer</option><option value="worker">Earn with USEME / register as a worker</option><option value="business">Register a company / manage a business</option></select><div id="business-name-wrap" class="hidden"><label class="form-label" for="signup-business">Business name</label><input class="form-input" id="signup-business" name="businessName" maxlength="120"></div><div id="worker-skills-wrap" class="hidden"><label class="form-label">What services can you provide?</label><div id="worker-skills" class="skill-picks"></div></div></div><fieldset id="register-consents" class="legal-consents hidden" disabled><label><input type="checkbox" id="signup-terms" required> I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a>.</label><label><input type="checkbox" id="signup-privacy" required> I have read the <a href="/privacy" target="_blank" rel="noopener">Privacy Notice</a>.</label><label><input type="checkbox" id="signup-community" required> I agree to the <a href="/community" target="_blank" rel="noopener">Community Guidelines</a>.</label></fieldset><label class="form-label" for="auth-email">Email address</label><input class="form-input" type="email" id="auth-email" name="email" required autocomplete="email"><label class="form-label" for="auth-password">Password</label><input class="form-input" type="password" id="auth-password" name="password" required minlength="10" autocomplete="current-password"><div id="password-help" class="form-help">Use at least 10 characters.</div><button class="button button-primary button-full" id="auth-submit" type="submit">Sign in <span>↗</span></button><p class="modal-switch"><span id="auth-switch-copy">New to USEME?</span> <button type="button" class="inline-button" data-action="toggle-auth">Create an account</button></p><p class="legal-note">By continuing, you agree to use USEME respectfully and lawfully. Verification status is shown separately from skill assessment.</p></form></dialog>
+
+  <dialog id="booking-dialog" class="modal"><form id="booking-form" method="dialog" class="modal-card modal-wide"><button class="modal-close" type="button" data-action="close-modal" aria-label="Close">×</button><div class="modal-kicker">LET'S GET IT SORTED</div><h2>Tell us what you need.</h2><p>Share a few details. You can compare provider quotations before choosing anyone.</p><div id="booking-error" class="form-error hidden" role="alert"></div><label class="form-label" for="booking-category">Service category</label><select class="form-input" id="booking-category" name="categoryId" required></select><label class="form-label" for="booking-title">What needs doing?</label><input class="form-input" id="booking-title" name="title" minlength="5" maxlength="120" placeholder="e.g. Kitchen tap is leaking" required><label class="form-label" for="booking-description">A little more detail</label><textarea class="form-input" id="booking-description" name="description" rows="3" maxlength="2000" placeholder="Describe the issue, preferred time, or anything the provider should know."></textarea><label class="form-label" for="booking-files">Add photos or a short video (optional)</label><input class="form-input evidence-input" id="booking-files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" multiple><div id="booking-file-list" class="form-help">Up to 5 photos (8 MB each) and 1 small video (20 MB). Images are resized and re-encoded before upload.</div><label class="evidence-consent"><input id="booking-share-evidence" type="checkbox"> Share these attachments with eligible providers while they prepare quotations. If unchecked, only you and the provider you select can view them.</label><label class="form-label" for="booking-evidence-note">What should the provider look for? (optional)</label><textarea class="form-input" id="booking-evidence-note" maxlength="240" rows="2" placeholder="Example: leak appears only when the washing machine drains."></textarea><p class="form-help">Do not include Aadhaar/PAN, passwords, payment details, private documents or anything unrelated. Check that photos/video do not reveal sensitive personal information.</p><label class="form-label" for="booking-address">Where is the service needed?</label><input class="form-input" id="booking-address" name="serviceAddress" minlength="5" maxlength="300" placeholder="Area, city, landmark" required><label class="form-label" for="booking-urgency">How urgent is it?</label><select class="form-input" id="booking-urgency" name="urgency"><option value="NORMAL">Flexible / normal</option><option value="LOW">Not urgent</option><option value="HIGH">Need it soon</option><option value="EMERGENCY">Emergency</option></select><button class="button button-primary button-full" type="submit">Send service request <span>↗</span></button><p class="legal-note">No payment is taken when you post a request. Any final price must be agreed before work begins.</p></form></dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111b2c"><title>Travel Connect — USEME</title>
+  <link rel="stylesheet" href="/assets/styles.css"><script src="/assets/travel.js" defer></script>
+</head>
+<body class="admin-body">
+  <header class="topbar admin-topbar"><a class="brand" href="/"><span class="brand-mark">u<span>·</span></span><span class="brand-name">useme<span class="brand-dot">.</span><small>Your Need. Their Skills. Our Responsibility.</small></span></a><nav class="desktop-nav"><a class="nav-link" href="/">Discover</a><a class="nav-link active" href="/travel">Travel Connect</a><a class="nav-link" href="/protection">Worker Protection</a></nav><div class="top-actions"><a class="button button-quiet" href="/">Account / Sign in</a></div></header>
+  <main class="page-panel">
+    <div class="eyebrow muted-eyebrow">TRAVEL CONNECT · YOUR JOURNEY, OUR CONNECTION</div>
+    <h1>Tickets and travel, <span class="serif-accent">made easier.</span></h1>
+    <p class="page-subtitle">USEME connects travellers with verified ticketing partners and travel agents. We do not operate trains, buses or airlines.</p>
+    <div class="admin-panel-card" style="margin-top:22px">
+      <h3>Request a travel booking</h3>
+      <p class="muted-note">Choose a mode, route and date. A verified agent can provide a time-limited quote when an authorized booking partner is available. This form does not reserve a seat or ticket.</p>
+      <div id="travel-auth" class="form-error" role="status">Checking your USEME account…</div>
+      <form id="travel-form" class="admin-inline-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end">
+        <label class="form-label">Travel mode<select class="form-input" name="travelMode"><option value="TRAIN">Train</option><option value="BUS">Bus</option><option value="FLIGHT">Flight</option></select></label>
+        <label class="form-label">From<input class="form-input" name="origin" required maxlength="120" placeholder="Vijayawada"></label>
+        <label class="form-label">To<input class="form-input" name="destination" required maxlength="120" placeholder="Hyderabad"></label>
+        <label class="form-label">Departure date<input class="form-input" type="date" name="departureDate" required></label>
+        <label class="form-label">Return date (optional)<input class="form-input" type="date" name="returnDate"></label>
+        <label class="form-label">Adults<input class="form-input" type="number" name="adults" min="1" max="9" value="1" required></label>
+        <label class="form-label">Children<input class="form-input" type="number" name="children" min="0" max="8" value="0"></label>
+        <label class="form-label" style="grid-column:1/-1">Preferences (optional)<textarea class="form-input" name="notes" maxlength="800" placeholder="Preferred time, accessibility needs, luggage, etc."></textarea></label>
+        <label class="consent-row" style="grid-column:1/-1"><input type="checkbox" name="shareWithVerifiedAgencies" required> I consent to share this route, travel dates, passenger count and preferences with verified USEME travel agencies so they can prepare offers. No passenger identity documents, passwords or OTPs are shared at this stage.</label>
+        <button class="button button-primary" type="submit">Send travel request ↗</button>
+      </form>
+      <div id="travel-message" class="muted-note" aria-live="polite"></div>
+    </div>
+    <div class="admin-panel-card" id="agency-onboarding-card" hidden>
+      <h3>Travel agency onboarding</h3><p class="muted-note">Only registered travel agents with verifiable authorizations should apply. Verification is performed by USEME before access to opt-in requests or quote submission.</p>
+      <form id="travel-agency-form" class="admin-inline-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end">
+        <label class="form-label">Agency / legal name<input class="form-input" name="agencyName" required maxlength="140"></label>
+        <label class="form-label">Registration / accreditation type<input class="form-input" name="registrationType" required maxlength="80" placeholder="IRCTC RSP via PSP / IATA / bus operator, etc."></label>
+        <label class="form-label">License / partner reference<input class="form-input" name="licenseReference" required maxlength="100"></label>
+        <button class="button button-outline" type="submit">Submit for verification</button>
+      </form><div id="agency-message" class="muted-note" aria-live="polite"></div>
+    </div>
+    <div class="admin-panel-card">
+      <h3>My travel requests</h3><div id="travel-requests" class="activity-list"><div class="admin-loading">Sign in to view your requests.</div></div>
+    </div>
+    <div class="admin-panel-card">
+      <h3>Partner connection status</h3><p class="muted-note">These are integration routes, not confirmations that USEME is connected today. Live inventory, ticket issuance, changes and refunds remain disabled until an agreement, authority, credentials and end-to-end tests are complete.</p>
+      <div id="travel-partners" class="activity-list">Loading partner registry…</div>
+    </div>
+    <div class="admin-panel-card">
+      <h3>How USEME earns</h3><div id="travel-revenue" class="activity-list"><div class="admin-loading">Loading fee disclosures…</div></div>
+      <p class="muted-note">USEME does not charge a ticket fare in this development build. Any future agency commission or customer assistance fee requires a written partner agreement, legal review and a separate disclosure before confirmation. Ticket fares stay with the authorized ticketing channel unless an approved collection arrangement exists.</p>
+    </div>
+    <div class="admin-panel-card">
+      <h3>How ticket booking works</h3>
+      <ol><li>Send a travel request with route and dates.</li><li>A verified travel agent checks inventory through their approved provider account or API.</li><li>Compare the fare, taxes, service fee, cancellation conditions and quote expiry.</li><li>Choose an offer. The agent completes booking through the authorized channel.</li><li>USEME records the booking reference and helps coordinate changes or refund support; official provider terms still govern the ticket.</li></ol>
+      <p class="muted-note">Never send passwords or OTPs for IRCTC, an airline, a bus provider or a bank to a USEME agent. Passenger identity details should be collected only when required for a confirmed booking and sent securely to the authorized provider. A booking is not considered ticketed until the official provider issues a valid confirmation.</p>
+    </div>
+  </main>
+  <footer class="footer"><span>USEME Travel Connect</span><span>Booking facilitation, not transport operation.</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/copyright">Copyright</a><a href="/community">Community</a><a href="/safety">Safety</a><a href="/">Back to USEME</a></footer>
+  <div id="travel-toast" class="toast" role="status"></div>
+</body></html>

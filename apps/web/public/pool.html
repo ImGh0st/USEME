@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111b2c"><title>USEME Pool — Shared journeys and capacity</title>
+  <link rel="stylesheet" href="/assets/styles.css"><script src="/assets/pool.js" defer></script>
+</head>
+<body class="admin-body">
+<header class="topbar admin-topbar">
+  <a class="brand" href="/"><span class="brand-mark">u<span>·</span></span><span class="brand-name">useme<span class="brand-dot">.</span><small>Your Need. Their Skills. Our Responsibility.</small></span></a>
+  <nav class="desktop-nav"><a class="nav-link" href="/">Discover</a><a class="nav-link" href="/travel">Travel Connect</a><a class="nav-link" href="/protection">Worker Protection</a><a class="nav-link active" href="/pool">USEME Pool</a></nav>
+  <div class="top-actions"><a class="button button-quiet" href="/">Account / Sign in</a></div>
+</header>
+<main class="page-panel pool-page">
+  <div class="eyebrow muted-eyebrow">SHARED MOBILITY · SHARED CAPACITY</div>
+  <h1>Going the same way? <span class="serif-accent">Connect through USEME.</span></h1>
+  <p class="page-subtitle">Find a shared journey or unused cargo capacity, or list a trip you are already making. USEME connects participants; it does not own vehicles or operate transport.</p>
+  <div class="admin-panel-card pool-notice"><strong>Availability and legal status</strong><p class="muted-note">Passenger pooling and goods pooling are regulated differently by vehicle, operating model and State. Andhra Pradesh listings remain unavailable until the required legal review, transport authorization, licence and insurance checks are completed. You may save a draft; a draft is not a confirmed trip, booking or permission to carry passengers or goods.</p><div id="pool-market-status" class="pool-status-list">Checking local market rules…</div></div>
+
+  <section class="admin-panel-card">
+    <div class="pool-section-heading"><div><h2>Find a shared trip</h2><p class="muted-note">Only verified, legally enabled listings can appear here.</p></div><span class="pool-tag">Passengers + goods</span></div>
+    <form id="pool-search-form" class="pool-form-grid">
+      <label class="form-label">From / area<input class="form-input" name="origin" maxlength="140" placeholder="Vijayawada"></label>
+      <label class="form-label">To / area<input class="form-input" name="destination" maxlength="140" placeholder="Guntur"></label>
+      <label class="form-label">Travel date<input class="form-input" name="date" type="date"></label>
+      <label class="form-label">Pooling type<select class="form-input" name="kind"><option value="">All types</option><option value="PASSENGER">Passenger ride</option><option value="GOODS">Goods / cargo capacity</option></select></label>
+      <button class="button button-primary" type="submit">Search available pools</button>
+    </form>
+    <div id="pool-search-results" class="pool-results" aria-live="polite"><div class="panel-empty">Search for available shared journeys and loads.</div></div>
+  </section>
+
+  <section class="admin-panel-card">
+    <div class="pool-section-heading"><div><h2>List a vehicle</h2><p class="muted-note">One account can be both a customer and a trip host. Vehicle registration is encrypted; the interface shows only its last four characters.</p></div></div>
+    <div id="pool-auth" class="muted-note">Checking your account…</div>
+    <form id="pool-vehicle-form" class="pool-form-grid">
+      <label class="form-label">Vehicle type<select class="form-input" name="vehicleClass" required><option value="">Select vehicle</option><option>MOTORCYCLE</option><option>SCOOTER</option><option>AUTO_RICKSHAW</option><option>CAR</option><option>SUV</option><option>ELECTRIC_CAR</option><option>VAN</option><option>MINIBUS</option><option>BUS</option><option>PICKUP</option><option>TRUCK</option><option>TRACTOR</option><option>AGRICULTURAL_MACHINE</option><option>CONSTRUCTION_MACHINE</option><option>OTHER</option></select></label>
+      <label class="form-label">Registered use<select class="form-input" name="usageType" required><option value="">Select registered use</option><option value="PRIVATE_NON_TRANSPORT">Private / non-transport</option><option value="COMMERCIAL_TRANSPORT">Commercial transport</option><option value="AGRICULTURAL">Agricultural</option><option value="CONSTRUCTION">Construction</option></select></label>
+      <label class="form-label">Registration number<input class="form-input" name="registrationNumber" required maxlength="16" placeholder="AP39AB1234" autocomplete="off"></label>
+      <label class="form-label">Passenger seats (including driver)<input class="form-input" name="seatCapacity" type="number" min="2" max="80" placeholder="5"></label>
+      <label class="form-label">Payload capacity (kg)<input class="form-input" name="payloadCapacityKg" type="number" min="1" max="100000" placeholder="1000"></label>
+      <button class="button button-primary" type="submit">Register vehicle securely</button>
+    </form>
+    <div class="muted-note pool-warning">A vehicle record is not a verified vehicle. Document upload, expiry checks, authority validation and insurance checks must complete before a trip can be published. Secure document-vault upload is a production integration still required.</div>
+    <div id="pool-my-vehicles" class="pool-results"><div class="panel-empty">Sign in and add a worker capability to register a vehicle.</div></div>
+  </section>
+
+  <section class="admin-panel-card">
+    <div class="pool-section-heading"><div><h2>Create a trip or shared load</h2><p class="muted-note">A trip is saved as a draft unless the market and vehicle are fully authorized.</p></div></div>
+    <form id="pool-trip-form" class="pool-form-grid">
+      <label class="form-label">Pooling type<select class="form-input" name="poolKind" required><option value="PASSENGER">Passenger ride</option><option value="GOODS">Goods / cargo capacity</option></select></label>
+      <label class="form-label">Verified vehicle<select class="form-input" name="vehicleId" id="pool-vehicle-select" required><option value="">Register or select a vehicle</option></select></label>
+      <label class="form-label">From / pickup area<input class="form-input" name="originArea" required maxlength="140" placeholder="Benz Circle, Vijayawada"></label>
+      <label class="form-label">To / destination area<input class="form-input" name="destinationArea" required maxlength="140" placeholder="Guntur bus stand"></label>
+      <label class="form-label">Departure date and time<input class="form-input" name="departureAt" required type="datetime-local"></label>
+      <label class="form-label pool-passenger-field">Seats offered (excluding driver)<input class="form-input" name="seatsOffered" type="number" min="1" max="80" value="1"></label>
+      <label class="form-label pool-goods-field">Cargo capacity offered (kg)<input class="form-input" name="cargoCapacityKg" type="number" min="1" max="100000" placeholder="250"></label>
+      <label class="form-label">Contribution model<select class="form-input" name="contributionMode"><option value="COST_SHARE">Expense sharing only</option><option value="REGULATED_FARE">Regulated fare (commercial only)</option><option value="COMMERCIAL_QUOTE">Commercial quote (commercial only)</option></select></label>
+      <label class="form-label">Contribution / quote<input class="form-input" name="contributionRupees" type="number" min="0" step="0.01" placeholder="e.g. 100"></label>
+      <label class="form-label pool-passenger-field">Estimated total trip cost (₹)<input class="form-input" name="estimatedTripCostRupees" type="number" min="1" step="0.01" placeholder="Fuel + tolls etc."></label>
+      <label class="form-label" style="grid-column:1/-1">Trip details (optional)<textarea class="form-input" name="notes" maxlength="500" placeholder="Luggage limits, pickup point, accessibility details…"></textarea></label>
+      <button class="button button-primary" type="submit">Save trip / load listing</button>
+    </form>
+    <div id="pool-trip-message" class="muted-note" aria-live="polite"></div>
+    <div id="pool-my-trips" class="pool-results"><div class="panel-empty">Your hosted and joined pools will appear here.</div></div>
+  </section>
+  <section class="pool-disclaimer"><strong>Pooling safeguards</strong><p>Do not pay or share private contact details outside a confirmed, legally enabled USEME flow. USEME currently does not collect pooling payments, provide live route verification, provide vehicle insurance, or guarantee a trip. Passenger and goods capacity are accepted only after the host approves; this development release is not a transport permit, ticket or policy.</p></section>
+</main>
+<footer class="footer"><span>USEME Pool</span><span>Shared mobility through authorized partners and verified providers.</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/copyright">Copyright</a><a href="/community">Community</a><a href="/safety">Safety</a><a href="/">Back to USEME</a></footer>
+<div id="pool-toast" class="toast" role="status"></div>
+</body></html>

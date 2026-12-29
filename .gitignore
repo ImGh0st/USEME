@@ -1,0 +1,43 @@
+# Environment secrets (keep the safe template)
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Dependencies and generated builds
+node_modules/
+coverage/
+dist/
+.expo/
+.next/
+.turbo/
+build/
+
+# Local databases, uploads, runtime state and logs
+data/
+uploads/
+storage/
+logs/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+npm-debug.log*
+
+# Private credentials and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local-only database connection string (never commit)
+DATABASE_URL
