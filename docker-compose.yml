@@ -1,4 +1,33 @@
 services:
+  api-production:
+    profiles: ["production"]
+    build:
+      context: .
+      dockerfile: apps/api-production/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: "4200"
+      DATABASE_URL: postgresql://useme:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}@postgres:5432/useme?schema=public
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in your environment}@redis:6379
+      COOKIE_SECURE: "true"
+      SESSION_DAYS: "30"
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to the deployed HTTPS web origin}
+      TRUST_PROXY: "true"
+      REQUIRE_POLICY_ACCEPTANCE: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "4200"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
   postgres:
     image: postgis/postgis:16-3.4
     environment:

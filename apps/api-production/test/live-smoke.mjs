@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+
+const baseUrl = process.env.USEME_API_URL || 'http://127.0.0.1:4200/api';
+const origin = new URL(baseUrl).origin;
+const email = `smoke-${Date.now()}@example.test`;
+const password = 'A-safe-useme-smoke-password-2027';
+const headers = {
+  'content-type': 'application/json',
+  'x-useme-client': 'web',
+  origin
+};
+
+async function get(path, options = {}) {
+  return fetch(new URL(path, baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'), options);
+}
+
+const live = await get('health/live');
+assert.equal(live.status, 200, 'liveness endpoint should return 200');
+const livePayload = await live.json();
+assert.equal(livePayload.status, 'ok');
+
+const ready = await get('health/ready');
+assert.equal(ready.status, 200, 'readiness endpoint should return 200 when PostgreSQL and Redis are available');
+
+const currenciesResponse = await get('global-markets/currencies?locale=te-IN');
+assert.equal(currenciesResponse.status, 200);
+const currencies = await currenciesResponse.json();
+assert.ok(currencies.currencies.some((item) => item.code === 'INR'));
+assert.ok(currencies.currencies.some((item) => item.code === 'USD'));
+
+const registerResponse = await get('auth/register', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    email,
+    displayName: 'Production Smoke Test',
+    password,
+    role: 'worker',
+    termsAccepted: true,
+    privacyAccepted: true,
+    communityGuidelinesAccepted: true
+  })
+});
+assert.equal(registerResponse.status, 201);
+const cookie = registerResponse.headers.get('set-cookie');
+assert.ok(cookie?.includes('useme_session='));
+assert.ok(cookie.includes('HttpOnly'));
+assert.ok(cookie.includes('SameSite=Lax'));
+const registered = await registerResponse.json();
+assert.equal(registered.user.email, email);
+assert.deepEqual(registered.user.roles.sort(), ['customer','worker']);
+
+const me = await get('me', { headers: { cookie } });
+assert.equal(me.status, 200);
+const mePayload = await me.json();
+assert.equal(mePayload.user.id, registered.user.id);
+
+const roleSwitch = await get('me/role', {
+  method: 'PATCH',
+  headers: { ...headers, cookie },
+  body: JSON.stringify({ role: 'customer' })
+});
+assert.equal(roleSwitch.status, 200);
+assert.equal((await roleSwitch.json()).user.activeRole, 'customer');
+const switchBack = await get('me/role', {
+  method: 'PATCH',
+  headers: { ...headers, cookie },
+  body: JSON.stringify({ role: 'worker' })
+});
+assert.equal(switchBack.status, 200);
+
+const mobileLogin = await get('auth/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-useme-client': 'mobile' },
+  body: JSON.stringify({ email, password })
+});
+assert.equal(mobileLogin.status, 200);
+const mobileCredentials = await mobileLogin.json();
+assert.ok(mobileCredentials.accessToken);
+const mobileHeaders = {
+  'content-type': 'application/json',
+  'x-useme-client': 'mobile',
+  authorization: `Bearer ${mobileCredentials.accessToken}`
+};
+const sessionList = await get('me/sessions', { headers: mobileHeaders });
+assert.equal(sessionList.status, 200);
+const sessions = await sessionList.json();
+assert.ok(sessions.sessions.length >= 2);
+const otherSession = sessions.sessions.find((item) => !item.isCurrent);
+assert.ok(otherSession);
+const revokeOther = await get(`me/sessions/${otherSession.id}/revoke`, {
+  method: 'POST',
+  headers: mobileHeaders
+});
+assert.equal(revokeOther.status, 201);
+const revokedSession = await get('auth/me', { headers: { cookie } });
+assert.equal(revokedSession.status, 401);
+
+const defaultPreferences = await get('me/preferences', { headers: mobileHeaders });
+assert.equal(defaultPreferences.status, 200);
+const prefPayload = await defaultPreferences.json();
+assert.equal(prefPayload.preferences.currency, 'INR');
+
+const updatePreferences = await get('me/preferences', {
+  method: 'PATCH',
+  headers: mobileHeaders,
+  body: JSON.stringify({
+    locale: 'te-IN',
+    currency: 'INR',
+    languageProfile: {
+      display: 'te-IN',
+      reading: 'te-IN',
+      speaking: 'te-IN'
+    }
+  })
+});
+assert.equal(updatePreferences.status, 200);
+const updated = await updatePreferences.json();
+assert.equal(updated.preferences.locale, 'te-IN');
+assert.equal(updated.preferences.languageProfile.display, 'te-IN');
+
+
+const categories = await get('services/categories');
+assert.equal(categories.status, 200);
+const categoryPayload = await categories.json();
+assert.ok(Array.isArray(categoryPayload.categories));
+function flatten(items) {
+  return items.flatMap((item) => [item, ...flatten(item.children || [])]);
+}
+const bookableCategory = flatten(categoryPayload.categories)
+  .find((item) => item.launchStatus === 'AVAILABLE' && (!item.children || item.children.length === 0));
+assert.ok(bookableCategory, 'service catalogue should contain at least one bookable service');
+
+const workerSkill = await get('workers/me/skills', { headers: mobileHeaders });
+assert.equal(workerSkill.status, 200);
+
+const customerEmail = `customer-${Date.now()}@example.test`;
+const customerRegister = await get('auth/register', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    email: customerEmail,
+    displayName: 'Booking Smoke Customer',
+    password,
+    termsAccepted: true,
+    privacyAccepted: true,
+    communityGuidelinesAccepted: true
+  })
+});
+assert.equal(customerRegister.status, 201);
+const customerCookie = customerRegister.headers.get('set-cookie');
+assert.ok(customerCookie?.includes('useme_session='));
+
+const passwordChange = await get('me/password', {
+  method: 'PATCH',
+  headers: { ...headers, cookie: customerCookie },
+  body: JSON.stringify({
+    currentPassword: password,
+    newPassword: 'Another-safe-useme-smoke-password-2027'
+  })
+});
+assert.equal(passwordChange.status, 200);
+const oldPasswordLogin = await get('auth/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-useme-client': 'mobile' },
+  body: JSON.stringify({ email: customerEmail, password })
+});
+assert.equal(oldPasswordLogin.status, 401);
+const newPasswordLogin = await get('auth/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-useme-client': 'mobile' },
+  body: JSON.stringify({ email: customerEmail, password: 'Another-safe-useme-smoke-password-2027' })
+});
+assert.equal(newPasswordLogin.status, 200);
+
+const bookingAddress = 'Smoke Test Street 123, Vijayawada';
+const addSkill = await get('workers/me/skills', {
+  method: 'POST',
+  headers: mobileHeaders,
+  body: JSON.stringify({ categoryId: bookableCategory.id, proficiency: 'BASIC' })
+});
+assert.equal(addSkill.status, 201);
+
+const bookingCreate = await get('bookings', {
+  method: 'POST',
+  headers: { ...headers, cookie: customerCookie },
+  body: JSON.stringify({
+    categoryId: bookableCategory.id,
+    title: 'Production smoke test repair',
+    description: 'A test request used to verify the complete booking flow.',
+    serviceAddress: bookingAddress,
+    urgency: 'NORMAL'
+  })
+});
+assert.equal(bookingCreate.status, 201);
+const createdBooking = await bookingCreate.json();
+const bookingId = createdBooking.booking.id;
+
+const opportunitiesResponse = await get('bookings/opportunities', { headers: mobileHeaders });
+assert.equal(opportunitiesResponse.status, 200);
+const opportunities = await opportunitiesResponse.json();
+assert.ok(opportunities.opportunities.some((item) => item.id === bookingId));
+assert.equal(JSON.stringify(opportunities).includes(bookingAddress), false, 'unassigned worker discovery must never reveal the exact address');
+
+const quote = await get(`bookings/${bookingId}/offers`, {
+  method: 'POST',
+  headers: mobileHeaders,
+  body: JSON.stringify({
+    message: 'Itemised test quotation',
+    estimatedMinMinutes: 30,
+    estimatedMaxMinutes: 60,
+    lineItems: [
+      { itemType: 'LABOUR', description: 'Inspection and labour', amountMinor: 120000 },
+      { itemType: 'PARTS', description: 'Replacement part', amountMinor: 45000 }
+    ]
+  })
+});
+assert.equal(quote.status, 201);
+const quotePayload = await quote.json();
+assert.equal(quotePayload.offer.amountMinor, '165000');
+
+const customerDetail = await get(`bookings/${bookingId}`, { headers: { cookie: customerCookie } });
+assert.equal(customerDetail.status, 200);
+const customerBooking = await customerDetail.json();
+assert.equal(customerBooking.booking.serviceAddress, bookingAddress);
+assert.equal(customerBooking.booking.offers.length, 1);
+
+const accept = await get(`bookings/${bookingId}/select-offer`, {
+  method: 'POST',
+  headers: { ...headers, cookie: customerCookie },
+  body: JSON.stringify({ offerId: quotePayload.offer.id })
+});
+assert.equal(accept.status, 201);
+const assigned = await accept.json();
+assert.equal(assigned.selection.status, 'CONFIRMED');
+
+for (const nextStatus of ['EN_ROUTE', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED']) {
+  const update = await get(`bookings/${bookingId}/status`, {
+    method: 'PATCH',
+    headers: mobileHeaders,
+    body: JSON.stringify({ nextStatus, note: 'Production smoke workflow.' })
+  });
+  assert.equal(update.status, 200, `worker transition to ${nextStatus} should succeed`);
+}
+const finalBooking = await get(`bookings/${bookingId}`, { headers: mobileHeaders });
+assert.equal(finalBooking.status, 200);
+const finalPayload = await finalBooking.json();
+assert.equal(finalPayload.booking.status, 'COMPLETED');
+assert.equal(finalPayload.booking.serviceAddress, bookingAddress);
+
+const logout = await get('auth/logout', {
+  method: 'POST',
+  headers: mobileHeaders
+});
+assert.equal(logout.status, 200);
+const afterLogout = await get('me', { headers: mobileHeaders });
+assert.equal(afterLogout.status, 401);
+
+console.log('Production API smoke test passed: health, currency catalogue, signup/session, preferences, skills, address-safe discovery, itemised quote, selection, job lifecycle and logout.');

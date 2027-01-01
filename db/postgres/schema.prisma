@@ -3,7 +3,7 @@
 // Run `prisma migrate deploy` only after configuring a PostgreSQL/PostGIS database.
 generator client {
   provider = "prisma-client"
-  output   = "./generated/client"
+  output   = "../../apps/api-production/src/generated/prisma"
 }
 
 datasource db {

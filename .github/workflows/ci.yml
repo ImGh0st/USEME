@@ -212,3 +212,133 @@ jobs:
 
       - name: Export iOS bundle
         run: npx expo export --platform ios --output-dir dist-ios
+
+  api-production:
+    name: PostgreSQL-backed production API integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: useme
+          POSTGRES_USER: useme
+          POSTGRES_PASSWORD: useme_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U useme -d useme"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://useme:useme_ci_password@localhost:5432/useme?schema=public
+      PGPASSWORD: useme_ci_password
+      REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.13.0
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Apply every PostgreSQL migration to a clean PostGIS database
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          migrations=(db/postgres/migrations/*.sql)
+          if [[ ${#migrations[@]} -eq 0 ]]; then
+            echo "No PostgreSQL migrations found."
+            exit 1
+          fi
+          for migration in "${migrations[@]}"; do
+            echo "Applying ${migration}"
+            psql --no-psqlrc --set ON_ERROR_STOP=1 \\
+              --host=127.0.0.1 --port=5432 --username=useme --dbname=useme \\
+              --file="${migration}"
+          done
+
+      - name: Seed the service catalogue
+        run: |
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \\
+            --username=useme --dbname=useme --file=db/postgres/seeds/001_service_catalog.sql
+
+      - name: Verify production database contract
+        run: |
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \\
+            --username=useme --dbname=useme --command="
+              DO \\$\\$
+              BEGIN
+                IF to_regclass('public.users') IS NULL
+                   OR to_regclass('public.bookings') IS NULL
+                   OR to_regclass('public.native_refresh_tokens') IS NULL
+                   OR to_regclass('public.regional_preferences') IS NULL THEN
+                  RAISE EXCEPTION 'Required USEME production tables are missing';
+                END IF;
+              END
+              \\$\\$;
+            "
+
+      - name: Validate and generate Prisma client
+        run: |
+          npm install --no-save --no-package-lock prisma@7.10.1 @prisma/client@7.10.1
+          npx prisma validate --config=prisma.config.mjs
+          npx prisma generate --config=prisma.config.mjs
+
+      - name: Install and audit production API dependencies
+        working-directory: apps/api-production
+        run: |
+          npm install --no-audit --no-fund
+          npm audit --audit-level=high
+
+      - name: Build and run production API unit tests
+        working-directory: apps/api-production
+        run: npm test
+
+      - name: Start production API and verify live HTTP workflows
+        working-directory: apps/api-production
+        env:
+          NODE_ENV: test
+          PORT: 4200
+          COOKIE_SECURE: false
+          REQUIRE_POLICY_ACCEPTANCE: true
+          SESSION_DAYS: 30
+        shell: bash
+        run: |
+          set -euo pipefail
+          node dist/main.js > /tmp/useme-production-api.log 2>&1 &
+          api_pid=$!
+          cleanup() {
+            kill "$api_pid" 2>/dev/null || true
+            wait "$api_pid" 2>/dev/null || true
+            cat /tmp/useme-production-api.log
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:4200/api/health/live >/dev/null; then
+              break
+            fi
+            if ! kill -0 "$api_pid" 2>/dev/null; then
+              cat /tmp/useme-production-api.log
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:4200/api/health/ready
+          node test/live-smoke.mjs
