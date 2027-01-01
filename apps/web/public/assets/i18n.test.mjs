@@ -9,7 +9,7 @@ test('web UI language packs include the initial supported regional languages', (
   assert.deepEqual(codes, ['en','te','hi','ta','bn','kn','ml','mr','gu','pa','ur']);
 });
 
-test('every reviewed UI pack covers the primary service and preferences journey', () => {
+test('every shipped UI pack covers the primary service and preferences journey', () => {
   for (const { code } of i18n.availableLanguages) {
     for (const key of [
       'nav.discover',
