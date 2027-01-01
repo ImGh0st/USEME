@@ -183,7 +183,7 @@ CREATE TABLE IF NOT EXISTS booking_offer_line_items (
   offer_id TEXT NOT NULL REFERENCES booking_offers(id) ON DELETE CASCADE,
   item_type TEXT NOT NULL CHECK (item_type IN ('INSPECTION','LABOUR','PARTS','TRAVEL','TAX','OTHER')),
   description TEXT NOT NULL,
-  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
   amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
@@ -209,7 +209,7 @@ CREATE TABLE IF NOT EXISTS booking_change_requests (
   booking_id TEXT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
   worker_user_id TEXT NOT NULL REFERENCES users(id),
   description TEXT NOT NULL,
-  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise > 0),
+  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise >= 0),
   additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),
   resume_status TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
