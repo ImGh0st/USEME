@@ -483,6 +483,36 @@ paths:
       responses:
         '200': { description: Platform counters }
         '403': { description: Admin capability required }
+  /ai/assist:
+    post:
+      summary: Request bounded, consent-gated AI text assistance
+      description: Does not perform diagnosis, safety/legal/financial decisions, worker ranking, verification or booking actions. The user must review all output.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - in: header
+          name: X-USEME-Client
+          required: true
+          schema: { type: string, const: web }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task, text, aiProcessingConsent]
+              properties:
+                task: { type: string, enum: [SERVICE_REQUEST_DRAFT, NEED_CLARIFICATION, ACCESSIBLE_REWRITE, TRANSLATE] }
+                text: { type: string, minLength: 1, maxLength: 6000 }
+                targetLanguage: { type: string, minLength: 2, maxLength: 64 }
+                aiProcessingConsent: { type: boolean, const: true }
+      responses:
+        '200': { description: Suggested text with human-review metadata }
+        '400': { description: Invalid task, language or consent }
+        '401': { description: Authentication required }
+        '403': { description: Protected task is not permitted }
+        '429': { description: Per-user AI rate limit reached }
+        '503': { description: AI provider is not configured or credentials are invalid }
   /global-markets/capabilities:
     get:
       summary: Read implemented globalization and provider capability coverage
