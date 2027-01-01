@@ -143,6 +143,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   status TEXT NOT NULL DEFAULT 'REQUESTED',
   selected_offer_id TEXT,
   agreed_amount_paise INTEGER CHECK (agreed_amount_paise IS NULL OR agreed_amount_paise >= 0),
+  agreed_amount_minor INTEGER CHECK (agreed_amount_minor IS NULL OR agreed_amount_minor >= 0),
   currency TEXT NOT NULL DEFAULT 'INR',
   scheduled_at TEXT,
   created_at TEXT NOT NULL,
@@ -158,6 +159,8 @@ CREATE TABLE IF NOT EXISTS booking_offers (
   worker_user_id TEXT NOT NULL REFERENCES users(id),
   message TEXT NOT NULL DEFAULT '',
   amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
+  currency TEXT NOT NULL DEFAULT 'INR' CHECK (length(currency) = 3),
   estimated_minutes INTEGER CHECK (estimated_minutes IS NULL OR estimated_minutes BETWEEN 1 AND 10080),
   estimated_min_minutes INTEGER CHECK (estimated_min_minutes IS NULL OR estimated_min_minutes BETWEEN 1 AND 10080),
   estimated_max_minutes INTEGER CHECK (estimated_max_minutes IS NULL OR estimated_max_minutes BETWEEN 1 AND 10080),
@@ -172,6 +175,7 @@ CREATE TABLE IF NOT EXISTS booking_offer_line_items (
   item_type TEXT NOT NULL CHECK (item_type IN ('INSPECTION','LABOUR','PARTS','TRAVEL','TAX','OTHER')),
   description TEXT NOT NULL,
   amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
@@ -197,6 +201,7 @@ CREATE TABLE IF NOT EXISTS booking_change_requests (
   worker_user_id TEXT NOT NULL REFERENCES users(id),
   description TEXT NOT NULL,
   additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise > 0),
+  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),
   resume_status TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
   responded_by TEXT REFERENCES users(id),
