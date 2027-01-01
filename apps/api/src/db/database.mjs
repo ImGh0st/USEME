@@ -13,6 +13,32 @@ export function createDatabase(dbPath) {
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SQLITE_SCHEMA);
+  // Generic ISO-4217 minor-unit columns are additive; legacy *_paise columns stay
+  // dual-written for existing clients and are only exposed for INR transactions.
+  const bookingMoneyColumns = db.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name);
+  if (!bookingMoneyColumns.includes('agreed_amount_minor')) {
+    db.exec('ALTER TABLE bookings ADD COLUMN agreed_amount_minor INTEGER');
+    db.exec('UPDATE bookings SET agreed_amount_minor = agreed_amount_paise WHERE agreed_amount_paise IS NOT NULL');
+  }
+  const offerMoneyColumns = db.prepare('PRAGMA table_info(booking_offers)').all().map((column) => column.name);
+  if (!offerMoneyColumns.includes('amount_minor')) {
+    db.exec('ALTER TABLE booking_offers ADD COLUMN amount_minor INTEGER');
+    db.exec('UPDATE booking_offers SET amount_minor = amount_paise');
+  }
+  if (!offerMoneyColumns.includes('currency')) {
+    db.exec("ALTER TABLE booking_offers ADD COLUMN currency TEXT NOT NULL DEFAULT 'INR' CHECK (length(currency) = 3)");
+    db.exec('UPDATE booking_offers SET currency = (SELECT currency FROM bookings WHERE bookings.id = booking_offers.booking_id)');
+  }
+  const lineMoneyColumns = db.prepare('PRAGMA table_info(booking_offer_line_items)').all().map((column) => column.name);
+  if (!lineMoneyColumns.includes('amount_minor')) {
+    db.exec('ALTER TABLE booking_offer_line_items ADD COLUMN amount_minor INTEGER');
+    db.exec('UPDATE booking_offer_line_items SET amount_minor = amount_paise');
+  }
+  const changeMoneyColumns = db.prepare('PRAGMA table_info(booking_change_requests)').all().map((column) => column.name);
+  if (!changeMoneyColumns.includes('additional_amount_minor')) {
+    db.exec('ALTER TABLE booking_change_requests ADD COLUMN additional_amount_minor INTEGER');
+    db.exec('UPDATE booking_change_requests SET additional_amount_minor = additional_amount_paise');
+  }
   // Additive compatibility migration for existing development databases.
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
   if (!userColumns.includes('phone_verified_at')) db.exec('ALTER TABLE users ADD COLUMN phone_verified_at TEXT');
