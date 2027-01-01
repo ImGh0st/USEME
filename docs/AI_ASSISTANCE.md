@@ -2,7 +2,7 @@
 
 ## Provider boundary
 
-The optional assistant uses the OpenAI Responses API from the server. The API key must be supplied through `AI_PROVIDER_API_KEY` in the server secret manager or local server environment. Never place it in a browser bundle, mobile `EXPO_PUBLIC_*` variable, repository, or logs. The default model is configurable with `AI_MODEL`; the request timeout is configurable with `AI_REQUEST_TIMEOUT_MS`.
+The optional assistant uses the OpenAI Responses API from the server. The API key must be supplied through `AI_PROVIDER_API_KEY` in the server secret manager or local server environment. Never place it in a browser bundle, mobile `EXPO_PUBLIC_*` variable, repository, or logs. The default model is configurable with `AI_MODEL`; the request timeout is configurable with `AI_REQUEST_TIMEOUT_MS`. The request sets `store: false` so the Responses API does not retain a stored response object for application-state retrieval; this is not a blanket zero-retention guarantee. Provider abuse-monitoring and applicable data-control policies may still apply. A launch handling sensitive personal data must complete provider privacy/legal review and confirm the required data-retention controls for its organization.
 
 ## Supported tasks
 
