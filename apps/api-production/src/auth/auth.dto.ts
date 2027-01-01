@@ -54,6 +54,13 @@ export class LoginDto {
   password!: string;
 }
 
+export class RefreshDto {
+  @IsString()
+  @MinLength(40)
+  @MaxLength(128)
+  refreshToken!: string;
+}
+
 export class SwitchRoleDto {
   @IsIn(['customer', 'worker', 'business'])
   role!: 'customer' | 'worker' | 'business';
