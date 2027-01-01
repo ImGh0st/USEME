@@ -52,6 +52,10 @@ model User {
   poolTripEvents        PoolTripEvent[]     @relation("PoolTripActor")
   categoryInterests     CategoryInterestRequest[]
   regionalPreference    RegionalPreference?
+  universalNeeds          UniversalNeed[]       @relation("UniversalNeedCustomer")
+  middlemanshipCases      MiddlemanshipCase[]   @relation("MiddlemanshipCaseCustomer")
+  providerAssignments     ProviderAssignment[]  @relation("MiddlemanshipAssignmentProvider")
+  universalAuditEvents    UniversalAuditEvent[] @relation("UniversalAuditActor")
 
   @@map("users")
 }
@@ -989,4 +993,76 @@ model ContentRightsReport {
   @@index([status, createdAt(sort: Desc)])
   @@index([referenceCode])
   @@map("content_rights_reports")
+}
+
+model UniversalNeed {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference             String   @unique @db.VarChar(32)
+  customerUserId        String   @map("customer_id") @db.Uuid
+  customer              User     @relation("UniversalNeedCustomer", fields: [customerUserId], references: [id], onDelete: Cascade)
+  description           String   @db.Text
+  category              String   @default("GENERAL") @db.VarChar(80)
+  matchedCategories     Json     @default("[]") @map("matched_categories")
+  location              Json?    @map("location_json")
+  budgetMinor           BigInt?  @map("budget_minor")
+  currency              String?  @db.Char(3)
+  urgency               String   @default("NORMAL") @db.VarChar(16)
+  status                String   @default("REQUESTED") @db.VarChar(32)
+  originalLanguage      String?  @map("original_language") @db.VarChar(64)
+  classificationMethod String   @default("RULE_BASED") @map("classification_method") @db.VarChar(32)
+  requiresClarification Boolean  @default(false) @map("requires_clarification")
+  requiresHumanReview   Boolean  @default(true) @map("requires_human_review")
+  metadata              Json     @default("{}") @map("metadata_json")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([customerUserId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("universal_needs")
+}
+
+model MiddlemanshipCase {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseNumber     String               @unique @map("case_number") @db.VarChar(32)
+  needId         String               @map("need_id") @db.Uuid
+  customerUserId String               @map("customer_id") @db.Uuid
+  customer       User                 @relation("MiddlemanshipCaseCustomer", fields: [customerUserId], references: [id], onDelete: Cascade)
+  status         String               @default("REQUESTED") @db.VarChar(32)
+  version        Int                  @default(1)
+  assignments    ProviderAssignment[]
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([customerUserId, createdAt(sort: Desc)])
+  @@index([status, updatedAt(sort: Desc)])
+  @@map("middlemanship_cases")
+}
+
+model ProviderAssignment {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId          String           @map("case_id") @db.Uuid
+  case            MiddlemanshipCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  serviceCategory String           @map("service_category") @db.VarChar(120)
+  providerUserId  String           @map("provider_id") @db.Uuid
+  provider        User             @relation("MiddlemanshipAssignmentProvider", fields: [providerUserId], references: [id], onDelete: Restrict)
+  contractingModel String          @default("FACILITATOR") @map("contracting_model") @db.VarChar(24)
+  status          String           @default("PROPOSED") @db.VarChar(24)
+  quoteMinor      BigInt?          @map("quote_minor")
+  currency        String?          @db.Char(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([caseId, createdAt])
+  @@index([providerUserId, status])
+  @@map("provider_assignments")
+}
+
+model UniversalAuditEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  aggregateType String   @map("aggregate_type") @db.VarChar(32)
+  aggregateId   String   @map("aggregate_id") @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  actor         User?    @relation("UniversalAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  eventType     String   @map("event_type") @db.VarChar(48)
+  eventJson     Json     @default("{}") @map("event_json")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([aggregateType, aggregateId, createdAt])
+  @@map("universal_audit_events")
 }
