@@ -46,8 +46,8 @@ function validateAiEndpoint(value, allowedHosts) {
   let endpoint;
   try { endpoint = new URL(String(value)); }
   catch { throw new Error('AI_ENDPOINT must be a valid HTTPS URL.'); }
-  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.hash) {
-    throw new Error('AI_ENDPOINT must use HTTPS and must not contain credentials or a fragment.');
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+    throw new Error('AI_ENDPOINT must use HTTPS and must not contain credentials, query parameters or a fragment.');
   }
   if (!allowedHosts.includes(endpoint.hostname.toLowerCase())) {
     throw new Error('AI_ENDPOINT host is not in AI_ALLOWED_ENDPOINT_HOSTS. Add the exact provider hostname explicitly.');
