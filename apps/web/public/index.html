@@ -9,6 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/assets/useme-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js" defer></script>
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
@@ -16,16 +17,16 @@
   <header class="topbar">
     <a class="brand" href="/" aria-label="USEME home"><span class="brand-mark">u<span>·</span></span><span class="brand-name">useme<span class="brand-dot">.</span><small>Your Need. Their Skills. Our Responsibility.</small></span></a>
     <nav class="desktop-nav" aria-label="Main navigation">
-      <button class="nav-link active" data-action="home">Discover</button>
-      <button class="nav-link" data-action="bookings">My activity</button>
-      <button class="nav-link" data-action="worker">Earn with USEME</button>
-      <button class="nav-link" data-action="business">For business</button><a class="nav-link" href="/travel">Travel Connect</a><a class="nav-link" href="/protection">Worker Protection</a><a class="nav-link" href="/pool">USEME Pool</a>
+      <button class="nav-link active" data-action="home" data-i18n="nav.discover">Discover</button>
+      <button class="nav-link" data-action="bookings" data-i18n="nav.activity">My activity</button>
+      <button class="nav-link" data-action="worker" data-i18n="nav.worker">Earn with USEME</button>
+      <button class="nav-link" data-action="business" data-i18n="nav.business">For business</button><a class="nav-link" href="/travel" data-i18n="nav.travel">Travel Connect</a><a class="nav-link" href="/protection" data-i18n="nav.protection">Worker Protection</a><a class="nav-link" href="/pool" data-i18n="nav.pool">USEME Pool</a>
     </nav>
     <div class="top-actions">
       <span id="header-user" class="header-user hidden"></span>
-      <button class="button button-quiet button-small global-preferences-trigger" data-action="preferences" aria-haspopup="dialog">Language &amp; currency</button>
+      <button class="button button-quiet button-small global-preferences-trigger" data-action="preferences" data-i18n="header.preferences" aria-haspopup="dialog">Language &amp; currency</button>
       <button class="button button-quiet" id="auth-open" data-action="auth">Sign in</button>
-      <button class="button button-primary button-small" data-action="join-worker">Become a provider <span aria-hidden="true">↗</span></button>
+      <button class="button button-primary button-small" data-action="join-worker" data-i18n="header.join">Become a provider <span aria-hidden="true">↗</span></button>
       <button class="mobile-menu" data-action="menu" aria-label="Open navigation">☰</button>
     </div>
   </header>
@@ -33,14 +34,14 @@
   <main id="app-main">
     <section class="hero section-wrap">
       <div class="hero-copy">
-        <div class="eyebrow"><span class="pulse-dot"></span> YOUR NEED. THEIR SKILLS. OUR RESPONSIBILITY.</div>
-        <h1>Good people.<br><span class="gradient-text">Great work.</span><br>Made possible.</h1>
-        <p class="hero-intro">From the first spark of a need to the final touch of a job well done — find the right people, or let the right opportunities find you.</p>
+        <div class="eyebrow"><span class="pulse-dot"></span><span data-i18n="hero.eyebrow">YOUR NEED. THEIR SKILLS. OUR RESPONSIBILITY.</span></div>
+        <h1><span data-i18n="hero.title1">Good people.</span><br><span class="gradient-text" data-i18n="hero.title2">Great work.</span><br><span data-i18n="hero.title3">Made possible.</span></h1>
+        <p class="hero-intro" data-i18n="hero.intro">From the first spark of a need to the final touch of a job well done — find the right people, or let the right opportunities find you.</p>
         <div class="hero-actions">
-          <button class="button button-primary button-large" data-action="new-booking">Find a service <span>↗</span></button>
-          <button class="button button-outline button-large" data-action="join-worker">I have skills to share</button>
+          <button class="button button-primary button-large" data-action="new-booking" data-i18n="hero.find">Find a service <span>↗</span></button>
+          <button class="button button-outline button-large" data-action="join-worker" data-i18n="hero.skills">I have skills to share</button>
         </div>
-        <div class="hero-proof"><div class="avatar-stack"><span>R</span><span>A</span><span>M</span><span>+</span></div><span><strong>Every skill has value.</strong><br>Build your reputation one job at a time.</span></div>
+        <div class="hero-proof"><div class="avatar-stack"><span>R</span><span>A</span><span>M</span><span>+</span></div><span><strong data-i18n="hero.proofTitle">Every skill has value.</strong><br><span data-i18n="hero.proofBody">Build your reputation one job at a time.</span></span></div>
       </div>
       <div class="hero-visual" aria-label="Illustration of a customer and a skilled service provider connecting">
         <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
@@ -55,16 +56,16 @@
     <section class="search-section section-wrap">
       <div class="search-shell">
         <div class="search-icon">⌕</div>
-        <div class="search-field"><label for="service-search">What do you need help with?</label><input id="service-search" type="search" placeholder="Try “AC repair”, “plumber”, “car service”…" autocomplete="off"></div>
+        <div class="search-field"><label for="service-search" data-i18n="search.label">What do you need help with?</label><input id="service-search" type="search" data-i18n-placeholder="search.placeholder" placeholder="Try “AC repair”, “plumber”, “car service…”" autocomplete="off"></div>
         <div class="search-divider"></div>
-        <div class="search-place"><span class="pin-small">⌖</span><div><label for="service-location">Your location</label><input id="service-location" placeholder="City or area" value="India"></div></div>
-        <button class="button button-primary search-submit" data-action="search">Find help <span>↗</span></button>
+        <div class="search-place"><span class="pin-small">⌖</span><div><label for="service-location" data-i18n="search.location">Your location</label><input id="service-location" data-i18n-placeholder="search.locationPlaceholder" placeholder="City or area" value="India"></div></div>
+        <button class="button button-primary search-submit" data-action="search" data-i18n="search.button">Find help <span>↗</span></button>
       </div>
-      <div class="search-hint"><span>✦</span> Describe the problem in your own words. We'll help you find the right category.</div>
+      <div class="search-hint"><span>✦</span> <span data-i18n="search.hint">Describe the problem in your own words. We'll help you find the right category.</span></div>
     </section>
 
     <section class="section-wrap category-section" id="services">
-      <div class="section-heading"><div><div class="eyebrow muted-eyebrow">A PLACE TO START</div><h2>What can we help <span class="serif-accent">you with?</span></h2><p>Your need, matched to their skills—with our responsibility at every step.</p></div><button class="text-button" data-action="all-categories">Explore all services <span>→</span></button></div>
+      <div class="section-heading"><div><div class="eyebrow muted-eyebrow" data-i18n="category.eyebrow">A PLACE TO START</div><h2>What can we help <span class="serif-accent">you with?</span></h2><p data-i18n="category.subtitle">Your need, matched to their skills—with our responsibility at every step.</p></div><button class="text-button" data-action="all-categories" data-i18n="category.explore">Explore all services <span>→</span></button></div>
       <div id="category-grid" class="category-grid"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
     </section>
 
@@ -98,18 +99,18 @@
     <form id="preferences-form" method="dialog" class="modal-card modal-wide">
       <button class="modal-close" type="button" data-action="close-modal" aria-label="Close">×</button>
       <div class="modal-kicker">YOUR ACCOUNT</div>
-      <h2>Language, region &amp; currency</h2>
-      <p>Choose how USEME should format regional information and which languages you prefer across reading, speaking and assistance.</p>
+      <h2 data-i18n="preferences.title">Language, region &amp; currency</h2>
+      <p data-i18n="preferences.intro">Choose how USEME should format regional information and which languages you prefer across reading, speaking and assistance.</p>
       <div id="preferences-error" class="form-error hidden" role="alert"></div>
       <div class="regional-preference-grid">
-        <div><label class="form-label" for="preferences-country">Country / market</label><input class="form-input" id="preferences-country" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="country" required></div>
-        <div><label class="form-label" for="preferences-locale">Number and date locale (BCP 47)</label><input class="form-input" id="preferences-locale" maxlength="64" placeholder="en-IN, te-IN, hi-IN" required></div>
-        <div><label class="form-label" for="preferences-currency">Preferred currency</label><select class="form-input" id="preferences-currency" required><option value="INR">INR — Indian Rupee</option></select></div>
-        <div><label class="form-label" for="preferences-timezone">Time zone (IANA)</label><input class="form-input" id="preferences-timezone" maxlength="80" placeholder="Asia/Kolkata" required></div>
+        <div><label class="form-label" for="preferences-country" data-i18n="preferences.country">Country / market</label><input class="form-input" id="preferences-country" maxlength="2" pattern="[A-Za-z]{2}" autocomplete="country" required></div>
+        <div><label class="form-label" for="preferences-locale" data-i18n="preferences.locale">Number and date locale (BCP 47)</label><input class="form-input" id="preferences-locale" maxlength="64" placeholder="en-IN, te-IN, hi-IN" required></div>
+        <div><label class="form-label" for="preferences-currency" data-i18n="preferences.currency">Preferred currency</label><select class="form-input" id="preferences-currency" required><option value="INR">INR — Indian Rupee</option></select></div>
+        <div><label class="form-label" for="preferences-timezone" data-i18n="preferences.timezone">Time zone (IANA)</label><input class="form-input" id="preferences-timezone" maxlength="80" placeholder="Asia/Kolkata" required></div>
       </div>
-      <h3 class="regional-language-title">Language preferences</h3>
+      <h3 class="regional-language-title" data-i18n="preferences.languages">Language preferences</h3>
       <div class="regional-language-grid">
-        <div><label class="form-label" for="language-display">Display</label><input class="form-input" id="language-display" placeholder="te-IN"></div>
+        <div><label class="form-label" for="language-display">Display</label><input class="form-input" id="language-display" list="supported-ui-languages" placeholder="te-IN"><datalist id="supported-ui-languages"><option value="en">English</option><option value="te-IN">తెలుగు</option><option value="hi-IN">हिन्दी</option><option value="ta-IN">தமிழ்</option><option value="bn-IN">বাংলা</option><option value="kn-IN">ಕನ್ನಡ</option><option value="ml-IN">മലയാളം</option><option value="mr-IN">मराठी</option><option value="gu-IN">ગુજરાતી</option><option value="pa-IN">ਪੰਜਾਬੀ</option><option value="ur-IN">اردو</option></datalist></div>
         <div><label class="form-label" for="language-reading">Reading</label><input class="form-input" id="language-reading" placeholder="te-IN"></div>
         <div><label class="form-label" for="language-speaking">Speaking</label><input class="form-input" id="language-speaking" placeholder="te-IN"></div>
         <div><label class="form-label" for="language-translation">Translation target</label><input class="form-input" id="language-translation" placeholder="hi-IN"></div>
@@ -119,16 +120,16 @@
         <div><label class="form-label" for="language-subtitles">Subtitles</label><input class="form-input" id="language-subtitles" placeholder="te-IN"></div>
       </div>
       <p class="form-help">Valid BCP 47 language tags are accepted. The current web interface translation pack is English only; other language preferences are saved for future reviewed translations and language services. Currency selection does not perform foreign-exchange conversion: existing amounts stay in their transaction currency.</p>
-      <button class="button button-primary button-full" type="submit">Save preferences <span>↗</span></button>
+      <button class="button button-primary button-full" type="submit" data-i18n="preferences.save">Save preferences <span>↗</span></button>
     </form>
   </dialog>
 
-  <dialog id="booking-dialog" class="modal"><form id="booking-form" method="dialog" class="modal-card modal-wide"><button class="modal-close" type="button" data-action="close-modal" aria-label="Close">×</button><div class="modal-kicker">LET'S GET IT SORTED</div><h2>Tell us what you need.</h2><p>Share a few details. You can compare provider quotations before choosing anyone.</p><div id="booking-error" class="form-error hidden" role="alert"></div><label class="form-label" for="booking-category">Service category</label><select class="form-input" id="booking-category" name="categoryId" required></select><label class="form-label" for="booking-title">What needs doing?</label><input class="form-input" id="booking-title" name="title" minlength="5" maxlength="120" placeholder="e.g. Kitchen tap is leaking" required><label class="form-label" for="booking-description">A little more detail</label><textarea class="form-input" id="booking-description" name="description" rows="3" maxlength="2000" placeholder="Describe the issue, preferred time, or anything the provider should know."></textarea>
+  <dialog id="booking-dialog" class="modal"><form id="booking-form" method="dialog" class="modal-card modal-wide"><button class="modal-close" type="button" data-action="close-modal" aria-label="Close">×</button><div class="modal-kicker" data-i18n="booking.eyebrow">LET'S GET IT SORTED</div><h2 data-i18n="booking.title">Tell us what you need.</h2><p data-i18n="booking.intro">Share a few details. You can compare provider quotations before choosing anyone.</p><div id="booking-error" class="form-error hidden" role="alert"></div><label class="form-label" for="booking-category" data-i18n="booking.category">Service category</label><select class="form-input" id="booking-category" name="categoryId" required></select><label class="form-label" for="booking-title" data-i18n="booking.question">What needs doing?</label><input class="form-input" id="booking-title" name="title" minlength="5" maxlength="120" placeholder="e.g. Kitchen tap is leaking" required><label class="form-label" for="booking-description" data-i18n="booking.more">A little more detail</label><textarea class="form-input" id="booking-description" name="description" rows="3" maxlength="2000" data-i18n-placeholder="booking.morePlaceholder" placeholder="Describe the issue, preferred time, or anything the provider should know."></textarea>
       <div class="ai-assist-box">
         <label class="ai-consent-label"><input type="checkbox" id="booking-ai-consent"> I explicitly agree to send only this description to the USEME AI provider for a suggested rewrite. Do not include identity numbers, addresses, passwords or payment information. This consent applies to this request only.</label>
         <button class="button button-outline ai-assist-button" type="button" data-action="ai-improve-request">Improve request wording with AI</button>
         <p class="form-help" id="ai-assist-note">AI suggestions are optional. Review and edit the result before sending. AI assistance may be unavailable until configured by USEME.</p>
-      </div><label class="form-label" for="booking-files">Add photos or a short video (optional)</label><input class="form-input evidence-input" id="booking-files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" multiple><div id="booking-file-list" class="form-help">Up to 5 photos (8 MB each) and 1 small video (20 MB). Images are resized and re-encoded before upload.</div><label class="evidence-consent"><input id="booking-share-evidence" type="checkbox"> Share these attachments with eligible providers while they prepare quotations. If unchecked, only you and the provider you select can view them.</label><label class="form-label" for="booking-evidence-note">What should the provider look for? (optional)</label><textarea class="form-input" id="booking-evidence-note" maxlength="240" rows="2" placeholder="Example: leak appears only when the washing machine drains."></textarea><p class="form-help">Do not include Aadhaar/PAN, passwords, payment details, private documents or anything unrelated. Check that photos/video do not reveal sensitive personal information.</p><label class="form-label" for="booking-address">Where is the service needed?</label><input class="form-input" id="booking-address" name="serviceAddress" minlength="5" maxlength="300" placeholder="Area, city, landmark" required><label class="form-label" for="booking-urgency">How urgent is it?</label><select class="form-input" id="booking-urgency" name="urgency"><option value="NORMAL">Flexible / normal</option><option value="LOW">Not urgent</option><option value="HIGH">Need it soon</option><option value="EMERGENCY">Emergency</option></select><button class="button button-primary button-full" type="submit">Send service request <span>↗</span></button><p class="legal-note">No payment is taken when you post a request. Any final price must be agreed before work begins.</p></form></dialog>
+      </div><label class="form-label" for="booking-files">Add photos or a short video (optional)</label><input class="form-input evidence-input" id="booking-files" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" multiple><div id="booking-file-list" class="form-help">Up to 5 photos (8 MB each) and 1 small video (20 MB). Images are resized and re-encoded before upload.</div><label class="evidence-consent"><input id="booking-share-evidence" type="checkbox"> Share these attachments with eligible providers while they prepare quotations. If unchecked, only you and the provider you select can view them.</label><label class="form-label" for="booking-evidence-note">What should the provider look for? (optional)</label><textarea class="form-input" id="booking-evidence-note" maxlength="240" rows="2" placeholder="Example: leak appears only when the washing machine drains."></textarea><p class="form-help">Do not include Aadhaar/PAN, passwords, payment details, private documents or anything unrelated. Check that photos/video do not reveal sensitive personal information.</p><label class="form-label" for="booking-address" data-i18n="booking.address">Where is the service needed?</label><input class="form-input" id="booking-address" name="serviceAddress" minlength="5" maxlength="300" data-i18n-placeholder="booking.addressPlaceholder" placeholder="Area, city, landmark" required><label class="form-label" for="booking-urgency" data-i18n="booking.urgency">How urgent is it?</label><select class="form-input" id="booking-urgency" name="urgency"><option value="NORMAL">Flexible / normal</option><option value="LOW">Not urgent</option><option value="HIGH">Need it soon</option><option value="EMERGENCY">Emergency</option></select><button class="button button-primary button-full" type="submit" data-i18n="booking.submit">Send service request <span>↗</span></button><p class="legal-note" data-i18n="booking.legal">No payment is taken when you post a request. Any final price must be agreed before work begins.</p></form></dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
