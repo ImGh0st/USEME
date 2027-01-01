@@ -308,6 +308,28 @@ document.addEventListener('click', async (event) => {
     if (action === 'providers') { await loadProviders(); $('#providers').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'search') { state.filter = $('#service-search').value; renderCategories(state.filter); $('#services').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'signout') { await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; state.preferences = null; updateHeader(); toast('You have signed out.'); setView('home'); $('#dynamic-page')?.classList.add('hidden'); }
+    if (action === 'ai-improve-request') {
+      const description = $('#booking-description').value.trim();
+      if (!description) { toast('Describe the service issue first.'); return; }
+      if (!$('#booking-ai-consent').checked) { toast('Tick the AI-processing consent box before using AI assistance.'); return; }
+      const button = event.target.closest('[data-action="ai-improve-request"]');
+      if (button) { button.disabled = true; button.textContent = 'Preparing suggestion…'; }
+      try {
+        const result = await api('/api/ai/assist', {
+          method: 'POST',
+          body: JSON.stringify({
+            task: 'SERVICE_REQUEST_DRAFT',
+            text: description,
+            aiProcessingConsent: true
+          })
+        });
+        $('#booking-description').value = result.assistance.outputText;
+        $('#ai-assist-note').textContent = 'AI suggestion inserted. Review every detail and edit it before sending your request.';
+        toast('Suggestion ready. Please review it before sending.');
+      } finally {
+        if (button) { button.disabled = false; button.textContent = 'Improve request wording with AI'; }
+      }
+    }
     if (action === 'private-call') {
       const result = await api(`/api/bookings/${button.dataset.booking}/calls`, { method: 'POST', body: JSON.stringify({}) });
       toast(`Private call requested. USEME call reference ${result.call.sessionId.slice(0, 8)}. Personal numbers stay hidden.`);
