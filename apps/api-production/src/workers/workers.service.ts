@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { AddWorkerSkillDto, WorkerAvailabilityDto } from './workers.dto.js';
+import { AddWorkerSkillDto, UpdateWorkerProfileDto, WorkerAvailabilityDto } from './workers.dto.js';
 
 @Injectable()
 export class WorkersService {
@@ -56,6 +56,46 @@ export class WorkersService {
       skillName: item.skillName,
       proficiency: item.proficiency
     }));
+  }
+
+  async updateProfile(userId: string, input: UpdateWorkerProfileDto) {
+    const categoryIds = [...new Set(input.categoryIds)];
+    const categories = categoryIds.length
+      ? await this.prisma.serviceCategory.findMany({
+          where: {
+            id: { in: categoryIds }, active: true, launchStatus: 'AVAILABLE',
+            OR: [{ parentId: null }, { parent: { is: { active: true } } }]
+          },
+          select: { id: true }
+        })
+      : [];
+    if (categories.length !== categoryIds.length) {
+      throw new BadRequestException('One or more selected services are unavailable for worker onboarding.');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await tx.workerProfile.update({
+        where: { userId },
+        data: {
+          headline: input.headline.trim(),
+          bio: input.bio.trim(),
+          experienceYears: input.experienceYears
+        },
+        select: {
+          headline: true, bio: true, experienceYears: true, qualificationLevel: true,
+          verificationStatus: true, availability: true, serviceRadiusKm: true
+        }
+      });
+      await tx.workerSkill.deleteMany({ where: { workerUserId: userId } });
+      if (categoryIds.length) {
+        await tx.workerSkill.createMany({
+          data: categoryIds.map((categoryId) => ({
+            workerUserId: userId, categoryId, skillName: null, proficiency: 'BASIC'
+          }))
+        });
+      }
+      return { ...profile, categoryIds };
+    });
   }
 
   async updateAvailability(userId: string, input: WorkerAvailabilityDto) {
