@@ -50,6 +50,18 @@ test('HTTP parser ignores Host for routing and safely rejects malformed or netwo
     rmSync(directory, { recursive: true, force: true });
   });
 
+  const live = await request(port, '/healthz');
+  assert.equal(live.status, 200, 'liveness probes are public and do not require a session');
+  assert.deepEqual(JSON.parse(live.body).status, 'ok');
+
+  const ready = await request(port, '/readyz');
+  assert.equal(ready.status, 200, 'readiness probes confirm that the configured database can be queried');
+  assert.equal(JSON.parse(ready.body).service, 'useme-api');
+
+  const legacyReady = await request(port, '/api/health');
+  assert.equal(legacyReady.status, 200, 'the existing health route remains available without authentication');
+  assert.equal(Object.hasOwn(JSON.parse(legacyReady.body), 'environment'), false, 'health must not disclose deployment configuration');
+
   const ordinary = await request(port, '/', 'attacker-controlled.example');
   assert.equal(ordinary.status, 200);
   assert.match(ordinary.headers['content-security-policy'] ?? '', /default-src 'self'/);
