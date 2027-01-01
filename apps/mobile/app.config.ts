@@ -25,7 +25,7 @@ function resolveApiBaseUrl() {
       || hostname.endsWith('.example')
       || hostname.endsWith('.test')
       || hostname.endsWith('.invalid')
-      || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(hostname)
+      || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)
       || !hostname.includes('.')) {
       throw new Error('A production mobile build requires a public DNS API hostname over HTTPS, not a local or placeholder address.');
     }
