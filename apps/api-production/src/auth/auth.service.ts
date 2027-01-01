@@ -145,7 +145,13 @@ export class AuthService {
     return this.createAccount(input, meta, true);
   }
 
-  private async createAccount(input: RegisterDto, meta: AuthMeta, native: boolean) {
+  private async createAccount(input: RegisterDto, meta: AuthMeta, native: false): Promise<{ user: unknown; token: string; expiresAt: Date }>;
+  private async createAccount(input: RegisterDto, meta: AuthMeta, native: true): Promise<{ user: unknown; tokens: NativeTokens }>;
+  private async createAccount(
+    input: RegisterDto,
+    meta: AuthMeta,
+    native: boolean
+  ): Promise<{ user: unknown; token: string; expiresAt: Date } | { user: unknown; tokens: NativeTokens }> {
     const email = input.email.trim().toLowerCase();
     const role = input.role ?? 'customer';
     if (!['customer', 'worker', 'business'].includes(role)) throw new ForbiddenException('Unsupported account capability.');
