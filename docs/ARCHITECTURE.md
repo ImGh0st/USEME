@@ -35,6 +35,10 @@ The current runnable slice uses Node's built-in HTTP server and `node:sqlite` be
 
 Participants may cancel permitted pre-completion states. A worker can progress only an assignment selected by the requesting customer. A customer may select one pending quotation; other pending quotations are rejected transactionally. State transitions are recorded in booking_events and audit_logs. Both customer and assigned worker may review the other participant after completion; public provider aggregates include published reviews only.
 
+## PostgreSQL migration boundary
+
+The checked-in PostgreSQL 16/PostGIS migrations and Prisma schema are a data-contract foundation. CI applies every SQL migration to a clean PostgreSQL service, asserts required extensions/tables, validates the Prisma 7.10.1 schema and generates a typed client. The API is not yet using that client: `apps/api/server.mjs` still composes synchronous SQLite services. Do not point this entry point at PostgreSQL, and do not deploy it as a PostgreSQL-backed production service. The next architectural increment must introduce asynchronous repository interfaces and port each domain module with transactional, authorization and compatibility tests before moving traffic.
+
 ## Production hardening still required
 
 - Move the runtime repository layer to PostgreSQL and use the checked-in PostGIS migration.
