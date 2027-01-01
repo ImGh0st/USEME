@@ -31,8 +31,20 @@ export function createDatabase(dbPath) {
   }
   const lineMoneyColumns = db.prepare('PRAGMA table_info(booking_offer_line_items)').all().map((column) => column.name);
   if (!lineMoneyColumns.includes('amount_minor')) {
-    db.exec('ALTER TABLE booking_offer_line_items ADD COLUMN amount_minor INTEGER');
-    db.exec('UPDATE booking_offer_line_items SET amount_minor = amount_paise');
+    // Quote line items are immutable. Temporarily replace only the update guard
+    // inside one transaction so the one-time schema backfill can complete safely.
+    db.exec('BEGIN IMMEDIATE;');
+    try {
+      db.exec('DROP TRIGGER IF EXISTS trg_offer_line_items_no_update;');
+      db.exec('ALTER TABLE booking_offer_line_items ADD COLUMN amount_minor INTEGER');
+      db.exec('UPDATE booking_offer_line_items SET amount_minor = amount_paise');
+      db.exec(`CREATE TRIGGER IF NOT EXISTS trg_offer_line_items_no_update BEFORE UPDATE ON booking_offer_line_items
+        BEGIN SELECT RAISE(ABORT, 'Quote line items are immutable'); END;`);
+      db.exec('COMMIT;');
+    } catch (error) {
+      try { db.exec('ROLLBACK;'); } catch {}
+      throw error;
+    }
   }
   const changeMoneyColumns = db.prepare('PRAGMA table_info(booking_change_requests)').all().map((column) => column.name);
   if (!changeMoneyColumns.includes('additional_amount_minor')) {
