@@ -33,3 +33,8 @@ Future translation providers must preserve source text, language direction, prov
 ## Runtime compatibility
 
 The currency list is built from `Intl.supportedValuesOf('currency')` where available and formatted with ECMA-402. The project Node engine is 22.13 or later. A future mobile/web split should use the same server-provided preference contract and must not independently invent exchange rates or currency minor-unit rules.
+
+
+## Optional language assistance
+
+When the server-side AI provider is configured, the authenticated `POST /api/ai/assist` endpoint also supports a `TRANSLATE` task with a BCP 47 target-language tag. Translation is an optional per-request service, not a replacement for reviewed interface translation packs. The user must explicitly consent each time, and generated text always requires human review. USEME does not store the prompt or response. The current UI remains English-only; machine translation quality across all languages has not yet been validated.
