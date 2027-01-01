@@ -70,3 +70,21 @@ export class ChangePasswordDto {
   @MaxLength(128)
   newPassword!: string;
 }
+
+export class NativeRefreshDto {
+  @IsString()
+  @MinLength(32)
+  @MaxLength(128)
+  refreshToken!: string;
+}
+
+export class AddRoleDto {
+  @IsIn(['worker', 'business'])
+  role!: 'worker' | 'business';
+
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(140)
+  businessName?: string;
+}
