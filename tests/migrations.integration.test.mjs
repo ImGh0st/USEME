@@ -1,9 +1,11 @@
 import test from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createDatabase } from '../apps/api/src/db/database.mjs';
+import { SQLITE_SCHEMA } from '../apps/api/src/db/schema.mjs';
 
 test('legacy SQLite revenue rules migrate without losing existing settings', (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'useme-migration-'));
@@ -38,4 +40,46 @@ test('legacy SQLite revenue rules migrate without losing existing settings', (t)
   assert.ok(divisions.includes('POOL_GOODS'));
   assert.ok(divisions.includes('MEMBERSHIP'));
   assert.ok(divisions.includes('PAY_PER_USE'));
+});
+
+
+test('legacy booking money migration backfills quote values and restores quote immutability', (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'useme-booking-money-migration-'));
+  const dbPath = path.join(root, 'legacy-booking.sqlite');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const oldSchema = SQLITE_SCHEMA
+    .replace('  agreed_amount_minor INTEGER CHECK (agreed_amount_minor IS NULL OR agreed_amount_minor >= 0),\n', '')
+    .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),\n', '')
+    .replace("  currency TEXT NOT NULL DEFAULT 'INR' CHECK (length(currency) = 3),\n", '')
+    .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n', '')
+    .replace('  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n', '');
+
+  const oldDb = new DatabaseSync(dbPath);
+  oldDb.exec(oldSchema);
+  oldDb.prepare(`INSERT INTO bookings (
+    id, customer_user_id, category_id, title, description, service_address, status, currency, created_at, updated_at
+  ) VALUES ('legacy-booking','legacy-customer','legacy-category','Legacy booking','Legacy description','Legacy address','REQUESTED','USD','2026-01-01','2026-01-01')`).run();
+  oldDb.prepare(`INSERT INTO booking_offers (id, booking_id, worker_user_id, message, amount_paise, created_at)
+    VALUES ('legacy-offer','legacy-booking','legacy-worker','Legacy offer',1250,'2026-01-01')`).run();
+  oldDb.prepare(`INSERT INTO booking_offer_line_items (
+    id, offer_id, item_type, description, amount_paise, sort_order, created_at
+  ) VALUES ('legacy-line','legacy-offer','LABOUR','Legacy labour',1250,0,'2026-01-01')`).run();
+  oldDb.close();
+
+  const db = createDatabase(dbPath);
+  t.after(() => db.close());
+
+  const offer = db.prepare('SELECT amount_minor AS amountMinor, currency FROM booking_offers WHERE id = ?').get('legacy-offer');
+  assert.deepEqual({ ...offer }, { amountMinor: 1250, currency: 'USD' });
+  const line = db.prepare('SELECT amount_minor AS amountMinor FROM booking_offer_line_items WHERE id = ?').get('legacy-line');
+  assert.deepEqual({ ...line }, { amountMinor: 1250 });
+  assert.throws(
+    () => db.prepare('UPDATE booking_offer_line_items SET amount_minor = amount_minor WHERE id = ?').run('legacy-line'),
+    /Quote line items are immutable/
+  );
+  assert.throws(
+    () => db.prepare('DELETE FROM booking_offer_line_items WHERE id = ?').run('legacy-line'),
+    /Quote line items are immutable/
+  );
 });
