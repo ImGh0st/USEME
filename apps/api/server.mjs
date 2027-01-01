@@ -239,6 +239,11 @@ export function createApp(overrides = {}) {
             throw new AuthError('Explicit AI-processing consent is required for each request.', 400);
           }
           const task = String(body.task ?? '').toUpperCase();
+          // Append the user's explicit, per-request consent before sending text to the provider.
+          platformOps.setConsent(current.userId, 'AI_ASSISTANCE', {
+            granted: true,
+            noticeVersion: '2027-01'
+          });
           let assistance;
           try {
             assistance = await aiAssistant.assist({
@@ -251,10 +256,6 @@ export function createApp(overrides = {}) {
             if (error instanceof AIServiceError) throw new AuthError(error.message, error.status);
             throw error;
           }
-          platformOps.setConsent(current.userId, 'AI_ASSISTANCE', {
-            granted: true,
-            noticeVersion: '2027-01'
-          });
           recordAudit(db, {
             actorUserId: current.userId,
             action: 'AI_ASSISTANCE_COMPLETED',
