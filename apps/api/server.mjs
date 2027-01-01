@@ -264,20 +264,18 @@ export function createApp(overrides = {}) {
         }
 
         if (method === 'POST' && pathname === '/api/auth/register') {
-          const attempts = loginAttempts.get(`register:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
-          if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
-          attempts.count += 1; loginAttempts.set(`register:${ip}`, attempts);
-          if (attempts.count > 8) throw new AuthError('Too many registration attempts. Try again shortly.', 429);
+          if (!consumeAuthAttempt(`browser-register:${ip}`, 8, 60_000)) {
+            throw new AuthError('Too many registration attempts. Try again shortly.', 429);
+          }
           const body = await readJson(req);
           const result = auth.createAccount(body);
           setSessionCookie(res, result.token, config);
           return json(res, 201, { user: result.user });
         }
         if (method === 'POST' && pathname === '/api/auth/login') {
-          const attempts = loginAttempts.get(`login:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
-          if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
-          attempts.count += 1; loginAttempts.set(`login:${ip}`, attempts);
-          if (attempts.count > 12) throw new AuthError('Too many sign-in attempts. Try again shortly.', 429);
+          if (!consumeAuthAttempt(`browser-login:${ip}`, 12, 60_000)) {
+            throw new AuthError('Too many sign-in attempts. Try again shortly.', 429);
+          }
           const result = auth.login(await readJson(req), { userAgent: req.headers['user-agent'], ip });
           setSessionCookie(res, result.token, config);
           return json(res, 200, { user: result.user });
