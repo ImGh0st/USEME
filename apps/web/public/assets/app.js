@@ -163,14 +163,85 @@ const LANGUAGE_FIELD_IDS = {
   notifications: 'language-notifications',
   subtitles: 'language-subtitles'
 };
+const GUEST_PREFERENCES_KEY = 'useme.regional-preferences.v1';
+
+function defaultGuestPreferences() {
+  const locale = globalThis.USEME_I18N?.canonicalize(navigator.language || 'en-IN') || 'en-IN';
+  let timeZone = 'Asia/Kolkata';
+  try { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || timeZone; } catch {}
+  const language = locale;
+  return {
+    countryCode: 'IN',
+    locale,
+    currency: 'INR',
+    timeZone,
+    languageProfile: Object.fromEntries(Object.keys(LANGUAGE_FIELD_IDS).map((key) => [key, language]))
+  };
+}
+
+function readGuestPreferences() {
+  const defaults = defaultGuestPreferences();
+  try {
+    const stored = JSON.parse(localStorage.getItem(GUEST_PREFERENCES_KEY) || 'null');
+    if (!stored || typeof stored !== 'object') return defaults;
+    return {
+      ...defaults,
+      ...stored,
+      languageProfile: { ...defaults.languageProfile, ...(stored.languageProfile || {}) }
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function canonicalGuestPreferences(input) {
+  const canonicalLanguage = (value) => {
+    try { return Intl.getCanonicalLocales(String(value || 'en').trim())[0]; }
+    catch { throw new Error('Enter a valid BCP 47 language tag, such as te-IN or hi-IN.'); }
+  };
+  const countryCode = String(input.countryCode || '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(countryCode)) throw new Error('Enter a two-letter country code.');
+  const locale = canonicalLanguage(input.locale);
+  const currency = String(input.currency || '').trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error('Choose a three-letter ISO currency code.');
+  try { new Intl.NumberFormat(locale, { style: 'currency', currency }).format(1); }
+  catch { throw new Error('Choose a valid locale and supported currency.'); }
+  let timeZone;
+  try { timeZone = new Intl.DateTimeFormat('en', { timeZone: input.timeZone }).resolvedOptions().timeZone; }
+  catch { throw new Error('Enter a valid IANA time zone, such as Asia/Kolkata.'); }
+  const languageProfile = Object.fromEntries(Object.entries(input.languageProfile || {}).map(([key, value]) => [key, canonicalLanguage(value)]));
+  return { countryCode, locale, currency, timeZone, languageProfile };
+}
+
+async function syncGuestPreferencesToAccount() {
+  if (!state.user) return null;
+  let guest = null;
+  try { guest = JSON.parse(localStorage.getItem(GUEST_PREFERENCES_KEY) || 'null'); } catch {}
+  if (guest) {
+    try {
+      const synced = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(guest) });
+      localStorage.removeItem(GUEST_PREFERENCES_KEY);
+      return synced.preferences;
+    } catch {
+      // Keep the device copy so a temporary network failure does not discard a guest's choice.
+    }
+  }
+  return (await api('/api/me/preferences')).preferences;
+}
+
 async function openRegionalPreferences() {
-  if (!state.user) { state.pendingIntent = { type: 'preferences' }; openAuth('login'); return; }
   clearError('#preferences-error');
   try {
-    const result = await api('/api/me/preferences');
-    state.preferences = result.preferences;
+    let prefs;
+    if (state.user) {
+      const result = await api('/api/me/preferences');
+      prefs = result.preferences;
+      state.preferences = prefs;
+    } else {
+      prefs = readGuestPreferences();
+      state.preferences = prefs;
+    }
     applyUiLanguage();
-    const prefs = result.preferences;
     $('#preferences-country').value = prefs.countryCode;
     $('#preferences-locale').value = prefs.locale;
     $('#preferences-timezone').value = prefs.timeZone;
@@ -195,9 +266,9 @@ async function refreshUser() {
   try { const result = await api('/api/me'); state.user = result.user; }
   catch { state.user = null; }
   if (state.user) {
-    try { state.preferences = (await api('/api/me/preferences')).preferences; }
+    try { state.preferences = await syncGuestPreferencesToAccount(); }
     catch { state.preferences = null; }
-  } else state.preferences = null;
+  } else state.preferences = readGuestPreferences();
   applyUiLanguage();
 }
 async function ensureRole(role, businessName = '') {
@@ -378,7 +449,7 @@ $('#auth-form').addEventListener('submit', async (event) => {
       const result = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       state.user = result.user; toast(`Welcome back, ${state.user.displayName}.`);
     }
-    try { state.preferences = (await api('/api/me/preferences')).preferences; } catch { state.preferences = null; }
+    try { state.preferences = await syncGuestPreferencesToAccount(); } catch { state.preferences = null; }
     $('#auth-dialog').close(); updateHeader();
     const intent = state.pendingIntent; state.pendingIntent = null;
     if (intent?.type === 'booking') { openBooking(intent.categoryId); return; }
@@ -400,11 +471,18 @@ $('#preferences-form').addEventListener('submit', async (event) => {
     languageProfile
   };
   try {
-    const result = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) });
-    state.preferences = result.preferences;
+    if (state.user) {
+      const result = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) });
+      state.preferences = result.preferences;
+    } else {
+      state.preferences = canonicalGuestPreferences(payload);
+      localStorage.setItem(GUEST_PREFERENCES_KEY, JSON.stringify(state.preferences));
+    }
     applyUiLanguage();
     $('#preferences-dialog').close();
-    toast('Preferences saved. Currency formatting is updated; no foreign-exchange conversion has been performed.');
+    toast(state.user
+      ? 'Preferences saved to your account. Transaction currencies are unchanged; no FX conversion was performed.'
+      : 'Preferences saved on this device. Sign in later to sync them with your USEME account.');
   } catch (error) { showError('#preferences-error', error.message); }
 });
 $('#booking-form').addEventListener('submit', async (event) => {
