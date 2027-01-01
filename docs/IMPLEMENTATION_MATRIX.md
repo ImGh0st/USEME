@@ -51,7 +51,8 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. â
 | Pool trip route matching / ETA | Not started | Google Maps Routes/Route Matrix, geocoding, geospatial index and verified navigation provider required |
 | Live mapping / routing / navigation / GPS | Blocked | Google Maps keys, enabled APIs, billing, device permissions and provider SDKs |
 | Identity / Aadhaar / DigiLocker / licence | Blocked | Authorized verifier agreements, consent and legal review |
-| AI assistant / visual AI / smart ETA | Blocked | Model provider, safety layer, evaluation dataset and human review |
+| AI assistant text drafting / clarification / accessible rewrite / translation | In progress | Server-side Responses API adapter, per-request consent, bounded tasks, `store:false`, no USEME prompt/response persistence, human review required; provider key is unconfigured by default; language-quality evaluation still pending |
+| AI visual diagnosis / smart ETA / autonomous decisions | Blocked | Separate visual-safety evaluation, maps/GPS providers, quality datasets, human review, and regulated decision prohibitions remain required |
 | USEME PULSE public intelligence | Not started | Source register, provider terms, provenance and moderation pipeline pending |
 | Matrimony / recruitment / property / other divisions | Not started | Separate consent, moderation, legal and domain workflows required |
 | CI test workflow | Complete (dev) | GitHub Actions runs syntax checks and integration tests on push / pull request; see `npm test` for the current test count. |
