@@ -26,7 +26,8 @@ export class MeController {
 
   @Get('sessions')
   async sessions(@CurrentUser() user: AuthenticatedUser) {
-    return { sessions: await this.auth.listSessions(user.userId) };
+    const sessions = await this.auth.listSessions(user.userId);
+    return { sessions: sessions.map((session) => ({ ...session, isCurrent: session.id === user.sessionId })) };
   }
 
   @Post('sessions/:id/revoke')
