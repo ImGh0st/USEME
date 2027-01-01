@@ -32,9 +32,13 @@ function userFixture(overrides = {}) {
 test('login creates a hashed session and returns only the raw bearer token once', async () => {
   const user = userFixture();
   const createdSessions = [];
+  const createdRefreshTokens = [];
   const prisma = {
     user: { findUnique: async () => user },
-    userSession: { create: async ({ data }) => { createdSessions.push(data); return { id: 'session-1' }; } }
+    $transaction: async (callback) => callback({
+      userSession: { create: async ({ data }) => { createdSessions.push(data); return { id: 'session-1' }; } },
+      nativeRefreshToken: { create: async ({ data }) => { createdRefreshTokens.push(data); return { id: 'refresh-1' }; } }
+    })
   };
   const service = new AuthService(prisma);
   const result = await service.login(
@@ -52,6 +56,13 @@ test('login creates a hashed session and returns only the raw bearer token once'
   assert.ok(result.expiresAt instanceof Date);
   assert.equal(createdSessions[0].deviceLabel, 'USEME Android Test');
   assert.equal(createdSessions[0].ipHash.byteLength, 32);
+  assert.equal(createdRefreshTokens.length, 1);
+  assert.equal(createdRefreshTokens[0].userId, user.id);
+  assert.equal(createdRefreshTokens[0].sessionId, 'session-1');
+  assert.equal(createdRefreshTokens[0].tokenHash.byteLength, 32);
+  assert.ok(result.refreshToken);
+  assert.ok(result.refreshExpiresAt instanceof Date);
+  assert.ok(result.expiresAt.getTime() <= Date.now() + 15 * 60_000 + 1000);
 });
 
 test('login rejects incorrect credentials without creating a session', async () => {
@@ -130,6 +141,7 @@ test('worker registration atomically creates roles, consent events and a session
   let capturedCreate;
   let capturedConsent;
   let capturedSession;
+  let capturedRefreshToken;
   let transactionOptions;
   const tx = {
     user: {
@@ -141,6 +153,9 @@ test('worker registration atomically creates roles, consent events and a session
     },
     userSession: {
       create: async (args) => { capturedSession = args; return { id: 'session-2' }; }
+    },
+    nativeRefreshToken: {
+      create: async (args) => { capturedRefreshToken = args; return { id: 'refresh-2' }; }
     }
   };
   const prisma = {
@@ -171,6 +186,12 @@ test('worker registration atomically creates roles, consent events and a session
     assert.ok(capturedConsent.data.every((item) => item.granted === true));
     assert.equal(capturedSession.data.userId, user.id);
     assert.equal(capturedSession.data.tokenHash.byteLength, 32);
+    assert.equal(capturedRefreshToken.data.userId, user.id);
+    assert.equal(capturedRefreshToken.data.sessionId, 'session-2');
+    assert.equal(capturedRefreshToken.data.tokenHash.byteLength, 32);
+    assert.ok(result.refreshToken);
+    assert.ok(result.refreshExpiresAt instanceof Date);
+    assert.ok(result.expiresAt.getTime() <= Date.now() + 15 * 60_000 + 1000);
     assert.equal(transactionOptions.isolationLevel, 'Serializable');
     assert.equal(result.user.email, user.email);
     assert.ok(result.token);
