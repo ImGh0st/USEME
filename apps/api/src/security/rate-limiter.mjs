@@ -19,7 +19,6 @@ export function createMemoryRateLimiter({ maxBuckets = 50_000, now = Date.now } 
       if (!bucket && buckets.size >= maxBuckets) {
         for (const [candidateKey, candidate] of buckets) {
           if (timestamp >= candidate.resetAt) buckets.delete(candidateKey);
-          if (buckets.size < maxBuckets) break;
         }
       }
       if (!bucket && buckets.size >= maxBuckets) return false;
