@@ -63,8 +63,8 @@ export function createAIService(config = {}, fetchImpl = globalThis.fetch) {
   function capabilities() {
     return Object.freeze({
       configured: Boolean(apiKey && model),
-      provider: apiKey ? 'openai-responses' : 'UNCONFIGURED',
-      model: apiKey ? model : null,
+      provider: apiKey && model ? 'openai-responses' : 'UNCONFIGURED',
+      model: apiKey && model ? model : null,
       tasks: Object.keys(TASK_INSTRUCTIONS),
       blockedTasks: [...BLOCKED_TASKS],
       storesPromptOrResponseInUSEME: false,
