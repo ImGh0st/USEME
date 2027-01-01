@@ -14,7 +14,7 @@ const FALLBACK_CURRENCIES = [
 const runtimeCurrencies = typeof Intl.supportedValuesOf === 'function'
   ? Intl.supportedValuesOf('currency')
   : FALLBACK_CURRENCIES;
-const CURRENCY_CODES = new Set([...runtimeCurrencies, ...FALLBACK_CURRENCIES]);
+const CURRENCY_CODES = new Set(runtimeCurrencies);
 const DEFAULT_LANGUAGE_PROFILE = Object.freeze(Object.fromEntries(LANGUAGE_SETTINGS.map((key) => [key, 'en'])));
 
 export const DEFAULT_REGIONAL_PREFERENCES = Object.freeze({
