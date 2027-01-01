@@ -51,13 +51,13 @@ test('legacy booking money migration backfills quote values and restores quote i
   const oldSchema = SQLITE_SCHEMA
     .replace('  agreed_amount_minor INTEGER CHECK (agreed_amount_minor IS NULL OR agreed_amount_minor >= 0),\n', '')
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),\n', '')
+    .replace('  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),\n  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n  sort_order', '  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),\n  sort_order')
+    .replace('  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise >= 0),\n  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n  resume_status', '  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise > 0),\n  resume_status')
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n', '')
     .replace('  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n', '')
-    .replace('  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),\n  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n  sort_order', '  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),\n  sort_order')
-    .replace('  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise >= 0),\n  resume_status', '  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise > 0),\n  resume_status')
-    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_currency_immutable[\s\S]*?END;\n/g, '')
-    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_matches_booking[\s\S]*?END;\n/g, '')
-    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_update_matches_booking[\s\S]*?END;\n/g, '');
+    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_currency_immutable[\\s\\S]*?END;\\n/g, '')
+    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_matches_booking[\\s\\S]*?END;\\n/g, '')
+    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_update_matches_booking[\\s\\S]*?END;\\n/g, '');
 
   const oldDb = new DatabaseSync(dbPath);
   oldDb.exec(oldSchema);
