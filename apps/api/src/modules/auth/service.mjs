@@ -35,6 +35,94 @@ export function createAuthService(db, config) {
     return rawToken;
   }
 
+  const accessTokenMs = 15 * 60 * 1000;
+  const nativeRefreshMs = 30 * 24 * 60 * 60 * 1000;
+
+  function createNativeSession(userId, meta = {}, familyId = randomUUID(), sessionId = randomUUID(), refreshExpiresAt = new Date(Date.now() + nativeRefreshMs).toISOString()) {
+    const accessToken = randomBytes(32).toString('base64url');
+    const refreshToken = randomBytes(48).toString('base64url');
+    const timestamp = now();
+    const accessExpiresAt = new Date(Math.min(Date.now() + accessTokenMs, Date.parse(refreshExpiresAt))).toISOString();
+    withTransaction(db, () => {
+      db.prepare(`INSERT INTO sessions (id,user_id,token_hash,expires_at,created_at,last_seen_at,user_agent,ip_hash)
+        VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET token_hash=excluded.token_hash, expires_at=excluded.expires_at,
+          last_seen_at=excluded.last_seen_at, user_agent=excluded.user_agent, ip_hash=excluded.ip_hash`)
+        .run(sessionId,userId,hashToken(accessToken),accessExpiresAt,timestamp,timestamp,
+          String(meta.userAgent ?? '').slice(0,300) || null,
+          meta.ip ? createHash('sha256').update(meta.ip).digest('hex') : null);
+      db.prepare(`INSERT INTO native_refresh_tokens
+        (id,user_id,session_id,family_id,token_hash,expires_at,status,created_at)
+        VALUES(?,?,?,?,?,?,'ACTIVE',?)`)
+        .run(randomUUID(),userId,sessionId,familyId,hashToken(refreshToken),refreshExpiresAt,timestamp);
+    });
+    return {
+      accessToken, refreshToken, tokenType: 'Bearer',
+      accessExpiresAt, refreshExpiresAt
+    };
+  }
+
+  function registerNative(input, meta = {}) {
+    const created = createAccount(input);
+    const legacy = authenticate(created.token);
+    if (legacy?.sessionId) logout(legacy.sessionId);
+    return { user: created.user, tokens: createNativeSession(created.user.id, meta) };
+  }
+
+  function loginNative(input, meta = {}) {
+    const loggedIn = login(input, meta);
+    const legacy = authenticate(loggedIn.token);
+    if (legacy?.sessionId) logout(legacy.sessionId);
+    return { user: loggedIn.user, tokens: createNativeSession(loggedIn.user.id, meta) };
+  }
+
+  function refreshNative(rawRefreshToken, meta = {}) {
+    if (typeof rawRefreshToken !== 'string' || rawRefreshToken.length < 32 || rawRefreshToken.length > 128) return null;
+    const tokenHash = hashToken(rawRefreshToken);
+    const initial = db.prepare(`SELECT id,user_id AS userId,session_id AS sessionId,family_id AS familyId,
+      expires_at AS expiresAt,status FROM native_refresh_tokens WHERE token_hash=?`).get(tokenHash);
+    if (!initial) return null;
+
+    return withTransaction(db, () => {
+      const row = db.prepare(`SELECT id,user_id AS userId,session_id AS sessionId,family_id AS familyId,
+        expires_at AS expiresAt,status FROM native_refresh_tokens WHERE id=?`).get(initial.id);
+      if (!row) return null;
+      if (row.status === 'ROTATED') {
+        // Refresh-token reuse indicates a copied/stolen token. Revoke the entire device family.
+        db.prepare("UPDATE native_refresh_tokens SET status='REVOKED' WHERE family_id=? AND status='ACTIVE'").run(row.familyId);
+        db.prepare('DELETE FROM sessions WHERE id=?').run(row.sessionId);
+        recordAudit(db,{actorUserId:row.userId,action:'NATIVE_REFRESH_REUSE_DETECTED',resourceType:'session',resourceId:row.sessionId});
+        return { replayDetected: true };
+      }
+      if (row.status !== 'ACTIVE' || Date.parse(row.expiresAt) <= Date.now()) {
+        db.prepare("UPDATE native_refresh_tokens SET status='REVOKED' WHERE id=? AND status='ACTIVE'").run(row.id);
+        return null;
+      }
+
+      const accessToken = randomBytes(32).toString('base64url');
+      const refreshToken = randomBytes(48).toString('base64url');
+      const timestamp = now();
+      const accessExpiresAt = new Date(Math.min(Date.now() + accessTokenMs, Date.parse(row.expiresAt))).toISOString();
+      const changed = db.prepare("UPDATE native_refresh_tokens SET status='ROTATED',used_at=? WHERE id=? AND status='ACTIVE'").run(timestamp,row.id);
+      if (Number(changed.changes) !== 1) return null;
+      db.prepare(`INSERT INTO sessions (id,user_id,token_hash,expires_at,created_at,last_seen_at,user_agent,ip_hash)
+        VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at,
+          last_seen_at=excluded.last_seen_at,user_agent=excluded.user_agent,ip_hash=excluded.ip_hash`)
+        .run(row.sessionId,row.userId,hashToken(accessToken),accessExpiresAt,timestamp,timestamp,
+          String(meta.userAgent ?? '').slice(0,300) || null,
+          meta.ip ? createHash('sha256').update(meta.ip).digest('hex') : null);
+      db.prepare(`INSERT INTO native_refresh_tokens
+        (id,user_id,session_id,family_id,token_hash,expires_at,status,created_at)
+        VALUES(?,?,?,?,?,?,'ACTIVE',?)`)
+        .run(randomUUID(),row.userId,row.sessionId,row.familyId,hashToken(refreshToken),row.expiresAt,timestamp);
+      return {
+        accessToken,refreshToken,tokenType:'Bearer',
+        accessExpiresAt,refreshExpiresAt:row.expiresAt
+      };
+    });
+  }
+
   function createAccount(input) {
     const email = String(input.email ?? '').trim().toLowerCase();
     const displayName = String(input.displayName ?? '').trim();
@@ -158,7 +246,10 @@ export function createAuthService(db, config) {
   }
 
   function logout(sessionId) {
-    if (sessionId) db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
+    if (sessionId) {
+      db.prepare("UPDATE native_refresh_tokens SET status='REVOKED' WHERE session_id=? AND status='ACTIVE'").run(sessionId);
+      db.prepare('DELETE FROM sessions WHERE id = ?').run(sessionId);
+    }
   }
 
   function bootstrapAdmin() {
@@ -185,5 +276,5 @@ export function createAuthService(db, config) {
     return true;
   }
 
-  return { createAccount, login, authenticate, getPublicUser, switchRole, addRole, logout, issueSession, bootstrapAdmin };
+  return { createAccount, login, registerNative, loginNative, refreshNative, authenticate, getPublicUser, switchRole, addRole, logout, issueSession, bootstrapAdmin };
 }
