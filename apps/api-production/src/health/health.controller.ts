@@ -17,7 +17,8 @@ export class HealthController {
   @Get('ready')
   async ready() {
     try {
-      await Promise.all([this.prisma.readiness(), this.redis.ping()]);
+      const [postgresReady, redisReady] = await Promise.all([this.prisma.readiness(), this.redis.ping()]);
+      if (!postgresReady || !redisReady) throw new Error('A dependency is not ready.');
       return { status: 'ready', service: 'useme-api-production', dependencies: { postgres: 'ready', redis: 'ready' } };
     } catch {
       throw new ServiceUnavailableException('A required service dependency is not ready.');
