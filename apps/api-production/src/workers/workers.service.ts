@@ -21,15 +21,22 @@ export class WorkersService {
     });
     if (existing) throw new ConflictException('This service is already listed on your worker profile.');
 
-    const skill = await this.prisma.workerSkill.create({
-      data: {
-        workerUserId: userId,
-        categoryId: category.id,
-        skillName,
-        proficiency: input.proficiency ?? 'BASIC'
+    try {
+      const skill = await this.prisma.workerSkill.create({
+        data: {
+          workerUserId: userId,
+          categoryId: category.id,
+          skillName,
+          proficiency: input.proficiency ?? 'BASIC'
+        }
+      });
+      return { id: skill.id, category, skillName: skill.skillName, proficiency: skill.proficiency };
+    } catch (error: unknown) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        throw new ConflictException('This service is already listed on your worker profile.');
       }
-    });
-    return { id: skill.id, category, skillName: skill.skillName, proficiency: skill.proficiency };
+      throw error;
+    }
   }
 
   async listMySkills(userId: string) {
