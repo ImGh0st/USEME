@@ -215,6 +215,38 @@ export function createApp(overrides = {}) {
           }
         }
 
+        if (method === 'POST' && pathname === '/api/auth/native/register') {
+          if (!consumeAuthAttempt(`native-register:${ip}`, 6, 60_000)) {
+            throw new AuthError('Too many registration attempts. Try again shortly.', 429);
+          }
+          const result = auth.registerNative(await readJson(req, 16 * 1024), {
+            userAgent: req.headers['user-agent'], ip
+          });
+          return json(res, 201, result);
+        }
+        if (method === 'POST' && pathname === '/api/auth/native/login') {
+          if (!consumeAuthAttempt(`native-login:${ip}`, 10, 60_000)) {
+            throw new AuthError('Too many sign-in attempts. Try again shortly.', 429);
+          }
+          const result = auth.loginNative(await readJson(req, 16 * 1024), {
+            userAgent: req.headers['user-agent'], ip
+          });
+          return json(res, 200, result);
+        }
+        if (method === 'POST' && pathname === '/api/auth/native/refresh') {
+          if (!consumeAuthAttempt(`native-refresh:${ip}`, 30, 5 * 60_000)) {
+            throw new AuthError('Too many refresh attempts. Sign in again.', 429);
+          }
+          const body = await readJson(req, 8 * 1024);
+          const tokens = auth.refreshNative(body.refreshToken, {
+            userAgent: req.headers['user-agent'], ip
+          });
+          if (!tokens || tokens.replayDetected) {
+            throw new AuthError('The mobile session is no longer valid. Sign in again.', 401);
+          }
+          return json(res, 200, { tokens });
+        }
+
         if (method === 'POST' && pathname === '/api/auth/register') {
           const attempts = loginAttempts.get(`register:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
           if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
