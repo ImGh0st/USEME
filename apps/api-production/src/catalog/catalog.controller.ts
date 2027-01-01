@@ -5,6 +5,11 @@ import { CatalogService } from './catalog.service.js';
 export class CatalogController {
   constructor(private readonly catalog: CatalogService) {}
 
+  @Get('marketplace/categories')
+  async marketplaceCategories() {
+    return { categories: await this.catalog.marketplaceCategories() };
+  }
+
   @Get('services/categories')
   async categories() {
     return { categories: await this.catalog.categories() };
