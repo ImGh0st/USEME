@@ -53,6 +53,8 @@ test('legacy booking money migration backfills quote values and restores quote i
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),\n', '')
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n', '')
     .replace('  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n', '')
+    .replace('  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),\n  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n  sort_order', '  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),\n  sort_order')
+    .replace('  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise >= 0),\n  resume_status', '  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise > 0),\n  resume_status')
     .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_currency_immutable[\s\S]*?END;\n/g, '')
     .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_matches_booking[\s\S]*?END;\n/g, '')
     .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_update_matches_booking[\s\S]*?END;\n/g, '');
@@ -73,6 +75,9 @@ test('legacy booking money migration backfills quote values and restores quote i
   oldDb.prepare(`INSERT INTO booking_offer_line_items (
     id, offer_id, item_type, description, amount_paise, sort_order, created_at
   ) VALUES ('legacy-line','legacy-offer','LABOUR','Legacy labour',1250,0,'2026-01-01')`).run();
+  oldDb.prepare(`INSERT INTO booking_change_requests (
+    id,booking_id,worker_user_id,description,additional_amount_paise,resume_status,status,created_at
+  ) VALUES ('legacy-change','legacy-booking','legacy-worker','Legacy approved extra work',300,'EN_ROUTE','PENDING','2026-01-01')`).run();
   oldDb.close();
 
   const db = createDatabase(dbPath);
@@ -82,6 +87,9 @@ test('legacy booking money migration backfills quote values and restores quote i
   assert.deepEqual({ ...offer }, { amountMinor: 1250, currency: 'USD' });
   const line = db.prepare('SELECT amount_minor AS amountMinor FROM booking_offer_line_items WHERE id = ?').get('legacy-line');
   assert.deepEqual({ ...line }, { amountMinor: 1250 });
+  const change = db.prepare(`SELECT additional_amount_paise AS legacyPaise,
+    additional_amount_minor AS amountMinor FROM booking_change_requests WHERE id = ?`).get('legacy-change');
+  assert.deepEqual({ ...change }, { legacyPaise: 0, amountMinor: 300 });
   assert.throws(
     () => db.prepare('UPDATE booking_offer_line_items SET amount_minor = amount_minor WHERE id = ?').run('legacy-line'),
     /Quote line items are immutable/
