@@ -182,3 +182,121 @@ test('worker registration atomically creates roles, consent events and a session
     else process.env.REQUIRE_POLICY_ACCEPTANCE = originalPolicy;
   }
 });
+
+
+test('native refresh rotates once even after the access-token expiry and keeps the family expiry fixed', async () => {
+  const user = userFixture();
+  const familyId = '0f9f6bb8-a9a4-4e03-b19c-8ee2172a51bb';
+  const refreshExpiresAt = new Date(Date.now() + 60 * 24 * 60 * 60_000);
+  const current = {
+    id: 'refresh-1',
+    userId: user.id,
+    sessionId: 'native-session-1',
+    familyId,
+    tokenHash: new Uint8Array(32),
+    expiresAt: refreshExpiresAt,
+    status: 'ACTIVE',
+    revokedAt: null,
+    session: {
+      id: 'native-session-1',
+      userId: user.id,
+      revokedAt: null,
+      expiresAt: new Date(Date.now() - 1000)
+    },
+    user
+  };
+  let refreshLookup;
+  let rotationUpdate;
+  let accessUpdate;
+  let nextRefresh;
+  const prisma = {
+    $transaction: async (callback) => callback({
+      nativeRefreshToken: {
+        findUnique: async (args) => { refreshLookup = args; return current; },
+        updateMany: async (args) => { rotationUpdate = args; return { count: 1 }; },
+        create: async (args) => { nextRefresh = args; return { id: 'refresh-2' }; }
+      },
+      userSession: {
+        updateMany: async (args) => { accessUpdate = args; return { count: 1 }; }
+      }
+    })
+  };
+
+  const service = new AuthService(prisma);
+  const result = await service.refreshNative('r'.repeat(64));
+
+  assert.equal(refreshLookup.where.tokenHash.byteLength, 32);
+  assert.equal(rotationUpdate.where.id, current.id);
+  assert.equal(rotationUpdate.data.status, 'ROTATED');
+  assert.ok(rotationUpdate.data.usedAt instanceof Date);
+  assert.equal(accessUpdate.where.id, current.sessionId);
+  assert.equal(accessUpdate.data.tokenHash.byteLength, 32);
+  assert.ok(accessUpdate.data.expiresAt.getTime() > Date.now());
+  assert.ok(accessUpdate.data.expiresAt.getTime() <= Date.now() + 15 * 60_000 + 1000);
+  assert.equal(nextRefresh.data.userId, user.id);
+  assert.equal(nextRefresh.data.sessionId, current.sessionId);
+  assert.equal(nextRefresh.data.familyId, familyId);
+  assert.equal(nextRefresh.data.expiresAt.getTime(), refreshExpiresAt.getTime());
+  assert.equal(nextRefresh.data.tokenHash.byteLength, 32);
+  assert.equal(result.user.id, user.id);
+  assert.ok(result.token);
+  assert.ok(result.refreshToken);
+  assert.equal(result.refreshExpiresAt.getTime(), refreshExpiresAt.getTime());
+});
+
+test('reusing a rotated native refresh token revokes its active family and session', async () => {
+  const user = userFixture();
+  const current = {
+    id: 'refresh-old',
+    userId: user.id,
+    sessionId: 'native-session-2',
+    familyId: 'a4e0d3a1-8898-4a31-8b21-6d4a1c8876b4',
+    status: 'ROTATED',
+    revokedAt: null,
+    expiresAt: new Date(Date.now() + 60_000),
+    session: { id: 'native-session-2', revokedAt: null, expiresAt: new Date(Date.now() + 60_000) },
+    user
+  };
+  const updates = [];
+  const prisma = {
+    $transaction: async (callback) => callback({
+      nativeRefreshToken: {
+        findUnique: async () => current,
+        updateMany: async (args) => { updates.push({ table: 'refresh', args }); return { count: 1 }; }
+      },
+      userSession: {
+        updateMany: async (args) => { updates.push({ table: 'session', args }); return { count: 1 }; }
+      }
+    })
+  };
+  const service = new AuthService(prisma);
+
+  await assert.rejects(
+    service.refreshNative('x'.repeat(64)),
+    (error) => error.getStatus?.() === 401
+  );
+  assert.equal(updates.length, 2);
+  assert.ok(updates.some((item) => item.table === 'refresh' && item.args.where.familyId === current.familyId));
+  assert.ok(updates.some((item) => item.table === 'session' && item.args.where.id === current.sessionId));
+  assert.ok(updates.every((item) => item.args.data.revokedAt instanceof Date));
+});
+
+test('logout revokes both the native access session and active refresh tokens', async () => {
+  const operations = [];
+  const prisma = {
+    userSession: {
+      updateMany: async (args) => { operations.push({ table: 'session', args }); return { count: 1 }; }
+    },
+    nativeRefreshToken: {
+      updateMany: async (args) => { operations.push({ table: 'refresh', args }); return { count: 1 }; }
+    },
+    $transaction: async (promises) => Promise.all(promises)
+  };
+  const service = new AuthService(prisma);
+  await service.logout('native-session-3');
+
+  assert.equal(operations.length, 2);
+  const refresh = operations.find((item) => item.table === 'refresh');
+  assert.equal(refresh.args.where.sessionId, 'native-session-3');
+  assert.equal(refresh.args.data.status, 'REVOKED');
+});
