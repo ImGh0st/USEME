@@ -211,11 +211,13 @@ export function createBookingService(db) {
     const offerId = randomUUID();
     const timestamp = now();
     withTransaction(db, () => {
+      const legacyAmountPaise = booking.currency === 'INR' ? amountMinor : 0;
       db.prepare(`INSERT INTO booking_offers (id, booking_id, worker_user_id, message, amount_paise, amount_minor, currency, estimated_minutes, estimated_min_minutes, estimated_max_minutes, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(offerId, bookingId, workerId, message, amountMinor, amountMinor, booking.currency, estimatedMinutes, estimatedMinMinutes, estimatedMaxMinutes, timestamp);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(offerId, bookingId, workerId, message, legacyAmountPaise, amountMinor, booking.currency, estimatedMinutes, estimatedMinMinutes, estimatedMaxMinutes, timestamp);
       const insertLine = db.prepare(`INSERT INTO booking_offer_line_items
         (id, offer_id, item_type, description, amount_paise, amount_minor, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
-      lineItems.forEach((item, index) => insertLine.run(randomUUID(), offerId, item.itemType, item.description, item.amountMinor, item.amountMinor, index, timestamp));
+      lineItems.forEach((item, index) => insertLine.run(randomUUID(), offerId, item.itemType, item.description,
+        booking.currency === 'INR' ? item.amountMinor : 0, item.amountMinor, index, timestamp));
       db.prepare(`UPDATE bookings SET status = 'OFFERS_RECEIVED', updated_at = ? WHERE id = ? AND status IN ('REQUESTED','MATCHING','OFFERS_RECEIVED')`)
         .run(timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, created_at)
@@ -272,7 +274,7 @@ export function createBookingService(db) {
       db.prepare(`INSERT INTO booking_change_requests (id, booking_id, worker_user_id, description,
         additional_amount_paise, additional_amount_minor, resume_status, status, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`)
-        .run(id, bookingId, workerId, description, amount, amount, booking.status, timestamp);
+        .run(id, bookingId, workerId, description, booking.currency === 'INR' ? amount : 0, amount, booking.status, timestamp);
       db.prepare("UPDATE bookings SET status = 'AWAITING_APPROVAL', updated_at = ? WHERE id = ?").run(timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, note, created_at)
         VALUES (?, ?, ?, 'ADDITIONAL_WORK_REQUESTED', ?, 'AWAITING_APPROVAL', ?, ?)`)
