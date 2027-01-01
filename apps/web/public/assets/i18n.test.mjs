@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import '../apps/web/public/assets/i18n.js';
+import './i18n.js';
 
 const i18n = globalThis.USEME_I18N;
 
