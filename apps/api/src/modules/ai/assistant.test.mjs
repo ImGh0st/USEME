@@ -67,6 +67,7 @@ test('AI calls Responses API with bounded instructions, store=false and human re
 
   assert.equal(request.url, 'https://api.openai.com/v1/responses');
   assert.equal(request.options.headers.Authorization, 'Bearer server-only-secret');
+  assert.equal(request.options.redirect, 'error');
   assert.equal(request.body.store, false);
   assert.equal(request.body.model, 'mock-model');
   assert.match(request.body.instructions, /do not diagnose|uncertain/i);
