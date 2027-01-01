@@ -9,7 +9,7 @@ const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:
 const REFRESH_KEY = 'useme.native.refresh.v1';
 
 function currencyMinorUnits(currency: string): number {
-  return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+  return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
 }
 
 function parseMoneyInputToMinorUnits(raw: string, currency: string): number {
@@ -116,7 +116,7 @@ async function saveNativeSession(tokens: Tokens) {
 
 function Field(props: {
   label: string; value: string; onChangeText: (value: string) => void;
-  placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric';
+  placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric' | 'decimal-pad';
   multiline?: boolean; autoCapitalize?: 'none' | 'sentences' | 'words';
 }) {
   return (
