@@ -4,12 +4,35 @@ const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => (
 const currencyPrecision = (currency) => new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
 const formatMoney = (minorUnits, currency = 'INR') => {
   const code = /^[A-Z]{3}$/.test(String(currency)) ? currency : 'INR';
-  const amount = Number(minorUnits);
-  if (!Number.isSafeInteger(amount) || amount < 0) return '—';
+  let amount;
+  if (typeof minorUnits === 'bigint') amount = minorUnits;
+  else if (Number.isSafeInteger(Number(minorUnits)) && String(minorUnits).trim() !== '') amount = BigInt(Number(minorUnits));
+  else return '—';
+  if (amount < 0n) return '—';
+  const locale = state.preferences?.locale || 'en-IN';
   const precision = currencyPrecision(code);
-  return new Intl.NumberFormat(state.preferences?.locale || 'en-IN', {
+  const scale = 10n ** BigInt(precision);
+  const whole = amount / scale;
+  const fraction = amount % scale;
+  const template = new Intl.NumberFormat(locale, {
     style: 'currency', currency: code, minimumFractionDigits: precision, maximumFractionDigits: precision
-  }).format(amount / (10 ** precision));
+  }).formatToParts(0);
+  const integerText = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(whole);
+  const fractionText = precision ? new Intl.NumberFormat(locale, {
+    useGrouping: false, minimumIntegerDigits: precision, maximumFractionDigits: 0
+  }).format(fraction) : '';
+  const output = [];
+  let integerInserted = false;
+  for (const part of template) {
+    if (part.type === 'integer') {
+      if (!integerInserted) output.push(integerText);
+      integerInserted = true;
+    } else if (part.type === 'group') {
+      // Integer grouping is already included in integerText.
+    } else if (part.type === 'fraction') output.push(fractionText);
+    else output.push(part.value);
+  }
+  return output.join('');
 };
 function parseMoneyInputToMinorUnits(raw, currency) {
   const value = String(raw ?? '').trim();
