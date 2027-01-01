@@ -56,6 +56,12 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. â
 | AI visual diagnosis / smart ETA / autonomous decisions | Blocked | Separate visual-safety evaluation, maps/GPS providers, quality datasets, human review, and regulated decision prohibitions remain required |
 | USEME PULSE public intelligence | Not started | Source register, provider terms, provenance and moderation pipeline pending |
 | Matrimony / recruitment / property / other divisions | Not started | Separate consent, moderation, legal and domain workflows required |
-| CI test workflow | Complete (dev) | GitHub Actions runs syntax checks and integration tests on push / pull request; see `npm test` for the current test count. |
-| Security test baseline | In progress | Auth/IDOR/media privacy/phone non-disclosure/call webhook tests included; external SAST/DAST/pentest pending |
-| Production deployment / observability | Not started | Docker and environment templates included; production infrastructure and credentials unavailable |
+| HTTP request parsing and security headers | Complete (dev) | Origin-form-only target parsing against a fixed base; malformed encoding/NUL/backslash/network-path rejection; bounded header/socket settings; strict CSP and security headers. |
+| Liveness / readiness endpoints | Complete (dev) | Public `/healthz`, database-backed `/readyz`, and a redacted `/api/health` alias; no unauthenticated deployment/configuration details. |
+| Local rate-limit memory bound | Complete (single process only) | Login, copyright-report and AI throttling share a capped 50,000-key store; expiry pruning and fail-closed capacity behavior. Redis-backed distributed limits remain required. |
+| Production configuration gates | Complete (gate only) | Production rejects placeholder/short encryption secrets, malformed public origin, insecure cookies, invalid numeric settings and unsupported database runtime. This does not make the runtime production-ready. |
+| AI endpoint boundary | Complete (guardrail) | Explicit provider-supported model required with credentials; HTTPS exact-host allowlist; endpoint credentials/query/fragment disallowed; redirects rejected. No provider model or API key is shipped. |
+| Native release API origin | Complete (gate only) | Production Expo profile requires a public HTTPS API origin and rejects missing, local, IP-literal or placeholder origins; CI exercises valid and invalid config. Native screen localization and store QA remain pending. |
+| CI test workflow | Complete (dev) | GitHub Actions runs syntax, API, security/config regression tests, clean PostGIS migration/Prisma validation and Expo typecheck/platform JS bundle exports. |
+| Security scanning baseline | In progress | CodeQL JS/TS analysis, weekly Dependabot updates and mobile npm audit gate configured. SAST/DAST, SBOM/policy evaluation and independent penetration testing remain pending. |
+| Production deployment / observability | Not started | Docker readiness healthcheck and templates included; PostgreSQL runtime, Redis, production infrastructure, external credentials, observability and recovery drills unavailable. |
