@@ -110,6 +110,13 @@ const customerCookie = customerRegister.headers.get('set-cookie');
 assert.ok(customerCookie?.includes('useme_session='));
 
 const bookingAddress = 'Smoke Test Street 123, Vijayawada';
+const addSkill = await get('workers/me/skills', {
+  method: 'POST',
+  headers: { ...headers, cookie },
+  body: JSON.stringify({ categoryId: bookableCategory.id, proficiency: 'BASIC' })
+});
+assert.equal(addSkill.status, 201);
+
 const bookingCreate = await get('bookings', {
   method: 'POST',
   headers: { ...headers, cookie: customerCookie },
@@ -130,13 +137,6 @@ assert.equal(opportunitiesResponse.status, 200);
 const opportunities = await opportunitiesResponse.json();
 assert.ok(opportunities.opportunities.some((item) => item.id === bookingId));
 assert.equal(JSON.stringify(opportunities).includes(bookingAddress), false, 'unassigned worker discovery must never reveal the exact address');
-
-const addSkill = await get('workers/me/skills', {
-  method: 'POST',
-  headers: { ...headers, cookie },
-  body: JSON.stringify({ categoryId: bookableCategory.id, proficiency: 'BASIC' })
-});
-assert.equal(addSkill.status, 201);
 
 const quote = await get(`bookings/${bookingId}/offers`, {
   method: 'POST',
