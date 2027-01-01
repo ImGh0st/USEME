@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
 import { SessionGuard } from '../common/http/session.guard.js';
 import { AuthService } from './auth.service.js';
@@ -31,7 +31,7 @@ export class MeController {
   }
 
   @Post('sessions/:id/revoke')
-  async revokeSession(@CurrentUser() user: AuthenticatedUser, @Param('id') sessionId: string) {
+  async revokeSession(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) sessionId: string) {
     return this.auth.revokeSession(user.userId, sessionId, user.sessionId);
   }
 }
