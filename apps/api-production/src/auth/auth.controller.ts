@@ -1,11 +1,11 @@
 import {
-  Body, Controller, Get, Headers, HttpCode, Post, Req, Res, UseGuards
+  Body, Controller, ForbiddenException, Get, Headers, HttpCode, Post, Req, Res, UseGuards
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { CurrentUser, AuthenticatedUser, AuthenticatedRequest } from '../common/http/current-user.decorator.js';
 import { SessionGuard } from '../common/http/session.guard.js';
 import { AuthService, AuthMeta } from './auth.service.js';
-import { LoginDto, RegisterDto } from './auth.dto.js';
+import { LoginDto, RegisterDto, RefreshDto } from './auth.dto.js';
 
 function authMeta(request: Request, client: string): AuthMeta {
   return {
@@ -22,11 +22,16 @@ export class AuthController {
   private deliverSession(
     response: Response,
     client: string,
-    result: { user: unknown; token: string; expiresAt: Date },
+    result: { user: unknown; token: string; expiresAt: Date; refreshToken?: string; refreshExpiresAt?: Date },
     statusCode: number
   ) {
     if (client === 'mobile') {
-      return response.status(statusCode).json({ user: result.user, accessToken: result.token, expiresAt: result.expiresAt });
+      return response.status(statusCode).json({
+        user: result.user,
+        accessToken: result.token,
+        expiresAt: result.expiresAt,
+        ...(result.refreshToken ? { refreshToken: result.refreshToken, refreshExpiresAt: result.refreshExpiresAt } : {})
+      });
     }
     const secure = process.env.COOKIE_SECURE === 'true' || (process.env.COOKIE_SECURE === undefined && process.env.NODE_ENV === 'production');
     response.cookie('useme_session', result.token, {
@@ -61,6 +66,25 @@ export class AuthController {
   ) {
     const result = await this.auth.login(body, authMeta(request, client));
     return this.deliverSession(response, client, result, 200);
+  }
+
+  @Post('refresh')
+  @HttpCode(200)
+  async refresh(
+    @Body() body: RefreshDto,
+    @Headers('x-useme-client') client = 'web'
+  ) {
+    if (client !== 'mobile') {
+      throw new ForbiddenException('Native refresh tokens are only accepted by mobile clients.');
+    }
+    const result = await this.auth.refreshNative(body.refreshToken);
+    return {
+      user: result.user,
+      accessToken: result.token,
+      expiresAt: result.expiresAt,
+      refreshToken: result.refreshToken,
+      refreshExpiresAt: result.refreshExpiresAt
+    };
   }
 
   @Post('logout')
