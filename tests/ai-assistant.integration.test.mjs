@@ -87,6 +87,7 @@ test('AI endpoint remains unavailable without a configured provider and does not
 test('AI endpoint requires a session, same-origin mutation guard and explicit per-request consent', async () => {
   await withApp({
     aiProviderApiKey: 'test-server-key',
+    aiModel: 'mock-model',
     aiFetchImpl: async () => aiResponse('Draft')
   }, async ({ app, baseUrl }) => {
     const account = createAccount(app);
@@ -119,7 +120,7 @@ test('AI API logs explicit consent and audit metadata without persisting prompt 
   let received;
   await withApp({
     aiProviderApiKey: 'test-server-key',
-    aiModel: 'gpt-6-luna',
+    aiModel: 'mock-model',
     aiFetchImpl: async (url, options) => {
       received = { url, options, body: JSON.parse(options.body) };
       return aiResponse('The kitchen tap leaks while running.');
