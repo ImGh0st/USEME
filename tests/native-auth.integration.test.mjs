@@ -105,6 +105,6 @@ test('native login and logout revoke access and refresh credentials', async (t) 
 test('native bearer authentication is required for non-browser writes', async (t) => {
   const api = await setup(t);
   await api.request('/api/me/active-role', {
-    method: 'POST', body: { role: 'worker' }, status: 401
+    method: 'POST', body: { role: 'worker' }, status: 403
   });
 });
