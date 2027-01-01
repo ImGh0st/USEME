@@ -12,6 +12,11 @@ import { RegisterDto, LoginDto } from './auth.dto.js';
 const scrypt = promisify(scryptCallback);
 const SESSION_COOKIE_NAME = 'useme_session';
 const NOTICE_VERSION = '2027-01';
+function policyAcceptanceRequired(): boolean {
+  const configured = process.env.REQUIRE_POLICY_ACCEPTANCE;
+  return configured === 'true' || (configured === undefined && process.env.NODE_ENV === 'production');
+}
+
 const DUMMY_HASH = 'scrypt$00000000000000000000000000000000$' + '00'.repeat(64);
 
 function tokenHash(token: string): Buffer {
@@ -91,7 +96,7 @@ export class AuthService {
     const email = input.email.trim().toLowerCase();
     const role = input.role ?? 'customer';
     if (!['customer', 'worker', 'business'].includes(role)) throw new ForbiddenException('Unsupported account capability.');
-    if (process.env.REQUIRE_POLICY_ACCEPTANCE !== 'false' &&
+    if (policyAcceptanceRequired() &&
         (input.termsAccepted !== true || input.privacyAccepted !== true || input.communityGuidelinesAccepted !== true)) {
       throw new ForbiddenException('Accept the Terms of Use, Privacy Notice and Community Guidelines before creating an account.');
     }
@@ -135,7 +140,7 @@ export class AuthService {
           });
         }
 
-        if (process.env.REQUIRE_POLICY_ACCEPTANCE !== 'false') {
+        if (policyAcceptanceRequired()) {
           await tx.privacyConsentEvent.createMany({
             data: [
               { userId: created.id, purposeCode: 'TERMS_OF_USE', granted: true, noticeVersion: NOTICE_VERSION },
