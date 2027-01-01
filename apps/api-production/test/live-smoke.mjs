@@ -66,6 +66,26 @@ assert.equal(replay.status, 401);
 const revokedNativeAccess = await get('auth/me', { headers: { ...nativeHeaders, authorization: `Bearer ${rotatedTokens.accessToken}` } });
 assert.equal(revokedNativeAccess.status, 401);
 
+const nativeLogin = await get('auth/native/login', {
+  method: 'POST', headers: nativeHeaders, body: JSON.stringify({ email: nativeEmail, password })
+});
+assert.equal(nativeLogin.status, 200, 'native login should issue access and refresh credentials');
+const nativeLoginTokens = (await nativeLogin.json()).tokens;
+assert.ok(nativeLoginTokens.accessToken && nativeLoginTokens.refreshToken);
+const nativeLogout = await get('auth/native/logout', {
+  method: 'POST',
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginTokens.accessToken}` }
+});
+assert.equal(nativeLogout.status, 200, 'native logout should revoke the session');
+const nativeAfterLogout = await get('auth/me', {
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginTokens.accessToken}` }
+});
+assert.equal(nativeAfterLogout.status, 401, 'logged-out native access token must be rejected');
+const refreshAfterNativeLogout = await get('auth/native/refresh', {
+  method: 'POST', headers: nativeHeaders, body: JSON.stringify({ refreshToken: nativeLoginTokens.refreshToken })
+});
+assert.equal(refreshAfterNativeLogout.status, 401, 'native logout must revoke refresh credentials');
+
 const registerResponse = await get('auth/register', {
   method: 'POST',
   headers,
