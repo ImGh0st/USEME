@@ -43,4 +43,4 @@ Thumbs.db
 DATABASE_URL
 
 # Generated Prisma client (recreated by prisma generate)
-db/postgres/generated/
+apps/api-production/src/generated/prisma/
