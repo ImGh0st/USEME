@@ -330,7 +330,11 @@
     en: 'English', te: 'తెలుగు', hi: 'हिन्दी', ta: 'தமிழ்', bn: 'বাংলা',
     kn: 'ಕನ್ನಡ', ml: 'മലയാളം', mr: 'मराठी', gu: 'ગુજરાતી', pa: 'ਪੰਜਾਬੀ', ur: 'اردو'
   };
-  const RTL_LANGUAGES = new Set(['ar', 'fa', 'he', 'ur']);
+  const RTL_LANGUAGES = new Set(['ur']);
+  const PACKED_SCRIPTS = Object.freeze({
+    en: 'Latn', te: 'Telu', hi: 'Deva', ta: 'Taml', bn: 'Beng',
+    kn: 'Knda', ml: 'Mlym', mr: 'Deva', gu: 'Gujr', pa: 'Guru', ur: 'Arab'
+  });
 
   function canonicalize(tag) {
     if (typeof tag !== 'string' || !tag.trim()) return 'en';
@@ -340,7 +344,10 @@
 
   function languageFor(tag) {
     const canonical = canonicalize(tag);
-    const base = canonical.split('-')[0].toLowerCase();
+    const parts = canonical.split('-');
+    const base = parts[0].toLowerCase();
+    const explicitScript = parts.find((part) => /^[A-Z][a-z]{3}$/.test(part));
+    if (explicitScript && PACKED_SCRIPTS[base] && explicitScript !== PACKED_SCRIPTS[base]) return 'en';
     return Object.hasOwn(PACKS, canonical) ? canonical : (Object.hasOwn(PACKS, base) ? base : 'en');
   }
 
@@ -354,7 +361,7 @@
     const canonical = canonicalize(tag);
     const language = languageFor(canonical);
     documentRef.documentElement?.setAttribute('lang', canonical);
-    documentRef.documentElement?.setAttribute('dir', RTL_LANGUAGES.has(canonical.split('-')[0]) ? 'rtl' : 'ltr');
+    documentRef.documentElement?.setAttribute('dir', RTL_LANGUAGES.has(language) ? 'rtl' : 'ltr');
     let translated = 0;
     documentRef.querySelectorAll('[data-i18n]').forEach((element) => {
       const value = translate(element.dataset.i18n, language);
