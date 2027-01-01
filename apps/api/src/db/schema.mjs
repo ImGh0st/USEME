@@ -169,6 +169,15 @@ CREATE TABLE IF NOT EXISTS booking_offers (
   UNIQUE (booking_id, worker_user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_offers_booking ON booking_offers(booking_id, created_at);
+CREATE TRIGGER IF NOT EXISTS trg_booking_currency_immutable BEFORE UPDATE OF currency ON bookings
+WHEN NEW.currency <> OLD.currency
+BEGIN SELECT RAISE(ABORT, 'Booking currency is immutable'); END;
+CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_matches_booking BEFORE INSERT ON booking_offers
+WHEN NOT EXISTS (SELECT 1 FROM bookings WHERE id = NEW.booking_id AND currency = NEW.currency)
+BEGIN SELECT RAISE(ABORT, 'Booking offer currency must match parent booking currency'); END;
+CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_update_matches_booking BEFORE UPDATE OF booking_id, currency ON booking_offers
+WHEN NOT EXISTS (SELECT 1 FROM bookings WHERE id = NEW.booking_id AND currency = NEW.currency)
+BEGIN SELECT RAISE(ABORT, 'Booking offer currency must match parent booking currency'); END;
 CREATE TABLE IF NOT EXISTS booking_offer_line_items (
   id TEXT PRIMARY KEY,
   offer_id TEXT NOT NULL REFERENCES booking_offers(id) ON DELETE CASCADE,
