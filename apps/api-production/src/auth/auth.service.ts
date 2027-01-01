@@ -212,4 +212,42 @@ export class AuthService {
     await this.prisma.user.update({ where: { id: userId }, data: { activeRole: role } });
     return this.me(userId);
   }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string, currentSessionId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
+    if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    if (currentPassword === newPassword) throw new ConflictException('Choose a new password different from the current password.');
+    const passwordHash = await hashPassword(newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+      this.prisma.userSession.updateMany({
+        where: { userId, id: { not: currentSessionId }, revokedAt: null },
+        data: { revokedAt: new Date() }
+      })
+    ]);
+    return { success: true, otherSessionsRevoked: true };
+  }
+
+  async listSessions(userId: string) {
+    const sessions = await this.prisma.userSession.findMany({
+      where: { userId, revokedAt: null },
+      select: {
+        id: true, deviceLabel: true, createdAt: true, lastSeenAt: true, expiresAt: true
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    return sessions;
+  }
+
+  async revokeSession(userId: string, sessionId: string, currentSessionId: string) {
+    if (sessionId === currentSessionId) throw new ConflictException('Use sign out to revoke the current session.');
+    const revoked = await this.prisma.userSession.updateMany({
+      where: { id: sessionId, userId, revokedAt: null },
+      data: { revokedAt: new Date() }
+    });
+    if (revoked.count !== 1) throw new NotFoundException('Active session not found.');
+    return { success: true };
+  }
 }
