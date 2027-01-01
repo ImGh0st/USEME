@@ -27,7 +27,7 @@ export function loadConfig(overrides = {}) {
     const candidate = path.resolve(rootDir, databaseSetting.slice(5));
     dbPath = resolveWritable(candidate) ?? resolveWritable(path.join('/tmp', 'useme', 'useme.sqlite'));
     if (!dbPath) throw new Error('No writable location is available for the SQLite database file.');
-  } else if (/^postgres(?:ql)?:\\/\\//i.test(databaseSetting)) {
+  } else if (/^postgres(?:ql)?:\/\//i.test(databaseSetting)) {
     databaseUrl = databaseSetting;
   } else {
     throw new Error('DATABASE_URL must use file:, postgres:// or postgresql://. Refusing to select a fallback database.');
