@@ -234,7 +234,8 @@ export function createBookingService(db) {
     withTransaction(db, () => {
       db.prepare("UPDATE booking_offers SET status = 'REJECTED' WHERE booking_id = ? AND status = 'PENDING'").run(bookingId);
       db.prepare("UPDATE booking_offers SET status = 'SELECTED' WHERE id = ?").run(offerId);
-      db.prepare(`UPDATE bookings SET worker_user_id = ?, selected_offer_id = ?, agreed_amount_paise = ?, agreed_amount_minor = ?,
+      db.prepare(`UPDATE bookings SET worker_user_id = ?, selected_offer_id = ?,
+        agreed_amount_paise = CASE WHEN currency = 'INR' THEN ? ELSE NULL END, agreed_amount_minor = ?,
         status = 'CONFIRMED', updated_at = ? WHERE id = ?`)
         .run(offer.workerId, offer.id, offer.amountMinor, offer.amountMinor, timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, note, created_at)
@@ -295,7 +296,7 @@ export function createBookingService(db) {
     withTransaction(db, () => {
       db.prepare(`UPDATE booking_change_requests SET status = ?, responded_by = ?, responded_at = ? WHERE id = ?`)
         .run(normalizedDecision === 'APPROVE' ? 'APPROVED' : 'REJECTED', customerId, timestamp, changeRequestId);
-      db.prepare(`UPDATE bookings SET status = ?, agreed_amount_paise = ?, agreed_amount_minor = ?, updated_at = ? WHERE id = ?`)
+      db.prepare(`UPDATE bookings SET status = ?, agreed_amount_paise = CASE WHEN currency = 'INR' THEN ? ELSE NULL END, agreed_amount_minor = ?, updated_at = ? WHERE id = ?`)
         .run(nextStatus, agreedAmountMinor, agreedAmountMinor, timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, note, created_at)
         VALUES (?, ?, ?, ?, 'AWAITING_APPROVAL', ?, ?, ?)`)
