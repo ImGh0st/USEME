@@ -17,6 +17,7 @@ import { createRevenueService } from './src/modules/revenue/service.mjs';
 import { createPoolingService } from './src/modules/pooling/service.mjs';
 import { createPlatformOperationsService } from './src/modules/platform-operations/service.mjs';
 import { createContentRightsService } from './src/modules/content-rights/service.mjs';
+import { createRegionalPreferencesService, getGlobalizationCapabilities, listSupportedCurrencies } from './src/modules/global-markets/regional-preferences.mjs';
 import { classifyNeed } from './src/modules/universal-needs/service.mjs';
 import {
   createPersistentNeed,
@@ -132,6 +133,7 @@ export function createApp(overrides = {}) {
   const pooling = createPoolingService(db, { sensitiveDataKey: config.sensitiveDataKey });
   const platformOps = createPlatformOperationsService(db, { sensitiveDataKey: config.sensitiveDataKey });
   const contentRights = createContentRightsService(db, { sensitiveDataKey: config.sensitiveDataKey });
+  const regionalPreferences = createRegionalPreferencesService(db);
   auth.bootstrapAdmin();
   const loginAttempts = new Map();
   const contentRightsAttempts = new Map();
@@ -179,6 +181,22 @@ export function createApp(overrides = {}) {
         if (method === 'GET' && pathname === '/api/health') {
           return json(res, 200, { status: 'ok', service: 'useme-api', environment: config.nodeEnv, database: 'sqlite-development-adapter', timestamp: now() });
         }
+        if (method === 'GET' && pathname === '/api/global-markets/capabilities') {
+          return json(res, 200, { capabilities: getGlobalizationCapabilities() });
+        }
+        if (method === 'GET' && pathname === '/api/global-markets/currencies') {
+          try {
+            const locale = requestUrl.searchParams.get('locale') || 'en-IN';
+            return json(res, 200, {
+              locale,
+              currencies: listSupportedCurrencies(locale),
+              exchangeRates: { configured: false, provider: 'UNCONFIGURED' }
+            });
+          } catch (error) {
+            throw new AuthError(error.message, 400);
+          }
+        }
+
         if (method === 'POST' && pathname === '/api/auth/register') {
           const attempts = loginAttempts.get(`register:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
           if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
@@ -207,6 +225,29 @@ export function createApp(overrides = {}) {
           const current = requireAuth(ctx);
           return json(res, 200, { user: auth.getPublicUser(current.userId) });
         }
+        if (method === 'GET' && pathname === '/api/me/preferences') {
+          const current = requireAuth(ctx);
+          return json(res, 200, { preferences: regionalPreferences.getForUser(current.userId) });
+        }
+        if (method === 'PATCH' && pathname === '/api/me/preferences') {
+          const current = requireAuth(ctx);
+          let preferences;
+          try {
+            preferences = regionalPreferences.updateForUser(current.userId, await readJson(req, 16 * 1024));
+          } catch (error) {
+            if (error instanceof TypeError) throw new AuthError(error.message, 400);
+            throw error;
+          }
+          recordAudit(db, {
+            actorUserId: current.userId,
+            action: 'REGIONAL_PREFERENCES_UPDATED',
+            resourceType: 'user',
+            resourceId: current.userId,
+            metadata: { countryCode: preferences.countryCode, currency: preferences.currency, locale: preferences.locale, timeZone: preferences.timeZone }
+          });
+          return json(res, 200, { preferences });
+        }
+
         const rightsStatusMatch = pathname.match(/^\/api\/content-rights\/reports\/([A-Z0-9-]+)$/i);
         if (method === 'GET' && rightsStatusMatch) return json(res, 200, { report: contentRights.publicStatus(rightsStatusMatch[1]) });
         if (method === 'POST' && pathname === '/api/me/phone-verification/start') {
