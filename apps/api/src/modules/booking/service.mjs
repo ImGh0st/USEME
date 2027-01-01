@@ -86,7 +86,8 @@ export function createBookingService(db) {
   function getBooking(id, viewerId, includePrivate = false) {
     const booking = db.prepare(`SELECT b.id, b.customer_user_id AS customerUserId, b.worker_user_id AS workerUserId,
       b.category_id AS categoryId, b.title, b.description, b.service_address AS serviceAddress, b.latitude, b.longitude,
-      b.urgency, b.status, b.agreed_amount_minor AS agreedAmountMinor,\n      CASE WHEN b.currency = 'INR' THEN b.agreed_amount_minor ELSE NULL END AS agreedAmountPaise, b.currency,
+      b.urgency, b.status, b.agreed_amount_minor AS agreedAmountMinor,
+      CASE WHEN b.currency = 'INR' THEN b.agreed_amount_minor ELSE NULL END AS agreedAmountPaise, b.currency,
       b.created_at AS createdAt, b.updated_at AS updatedAt, sc.name AS categoryName,
       customer.display_name AS customerName, worker.display_name AS workerName
       FROM bookings b JOIN service_categories sc ON sc.id = b.category_id
@@ -109,10 +110,13 @@ export function createBookingService(db) {
         .map((item) => ({ ...item, amountPaise: offer.currency === 'INR' ? item.amountMinor : null, currency: offer.currency })) }));
     booking.events = db.prepare(`SELECT event_type AS eventType, from_status AS fromStatus, to_status AS toStatus,
       note, created_at AS createdAt FROM booking_events WHERE booking_id = ? ORDER BY created_at`).all(id);
-    booking.changeRequests = db.prepare(`SELECT id, worker_user_id AS workerUserId, description,
-      additional_amount_paise AS additionalAmountPaise, resume_status AS resumeStatus, status,
-      created_at AS createdAt, responded_at AS respondedAt FROM booking_change_requests
-      WHERE booking_id = ? ORDER BY created_at`).all(id);
+    booking.changeRequests = db.prepare(`SELECT cr.id, cr.worker_user_id AS workerUserId, cr.description,
+      cr.additional_amount_minor AS additionalAmountMinor,
+      CASE WHEN b.currency = 'INR' THEN cr.additional_amount_minor ELSE NULL END AS additionalAmountPaise,
+      b.currency, cr.resume_status AS resumeStatus, cr.status,
+      cr.created_at AS createdAt, cr.responded_at AS respondedAt
+      FROM booking_change_requests cr JOIN bookings b ON b.id = cr.booking_id
+      WHERE cr.booking_id = ? ORDER BY cr.created_at`).all(id);
     booking.reviews = db.prepare(`SELECT r.id, r.reviewer_user_id AS reviewerUserId,
       r.reviewee_user_id AS revieweeUserId, r.overall_rating AS overallRating,
       r.comment, r.status, r.created_at AS createdAt, reviewer.display_name AS reviewerName,
@@ -158,6 +162,12 @@ export function createBookingService(db) {
     if (booking.customerId === workerId) throw new AuthError('You cannot quote on your own request.', 403);
     if (!db.prepare('SELECT 1 FROM worker_services WHERE worker_user_id = ? AND category_id = ?').get(workerId, booking.categoryId)) {
       throw new AuthError('Add this service to your worker profile before quoting.', 403);
+    }
+    if (input.currency !== undefined) {
+      let quotationCurrency;
+      try { quotationCurrency = normalizeCurrencyCode(input.currency); }
+      catch { throw new AuthError('Quotation currency must be a supported ISO 4217 code.'); }
+      if (quotationCurrency !== booking.currency) throw new AuthError('Quotation currency must match the booking currency (' + booking.currency + ').');
     }
     const allowedLineTypes = new Set(['INSPECTION','LABOUR','PARTS','TRAVEL','TAX','OTHER']);
     if (!Array.isArray(input.lineItems) || input.lineItems.length < 1 || input.lineItems.length > 8) {
