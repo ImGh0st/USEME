@@ -41,6 +41,8 @@ See `docs/SERVICE_CATALOG.md` for the complete service tree, activation controls
 
 ## AI assistance foundation
 
+AI remains disabled unless server-side credentials **and an explicitly selected provider-supported `AI_MODEL`** are configured. The HTTPS endpoint hostname must be in `AI_ALLOWED_ENDPOINT_HOSTS` (default `api.openai.com`); endpoint redirects are rejected. No model name is assumed by the repository.
+
 The API includes an optional, server-side text assistant using the Responses API. It can help draft a clearer service request, ask clarification questions, simplify wording or translate text into a chosen BCP 47 language. Every request requires explicit consent, credentials remain on the server, prompts/responses are not persisted by USEME, and the user must review any suggestion. Payments, refunds, legal/safety decisions, worker ranking/suspension, identity/licence verification and automated booking are blocked tasks. The provider remains disabled until `AI_PROVIDER_API_KEY` is configured; no fake AI response is returned. See [AI assistance and safety boundaries](docs/AI_ASSISTANCE.md).
 
 ## Globalization foundation
