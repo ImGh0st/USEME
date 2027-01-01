@@ -21,6 +21,10 @@ type Category = {
   id: string; slug: string; name: string; description: string; icon: string;
   parentId: string | null; availabilityStatus: string; eligibilityNote: string;
 };
+type RegionalPreferences = {
+  countryCode: string; locale: string; currency: string; timeZone: string;
+  languageProfile: Record<string, string | null>;
+};
 type Booking = {
   id: string; title: string; description: string; status: string; urgency: string;
   categoryName: string; serviceAddress: string; createdAt: string;
@@ -138,7 +142,7 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [activeTab, setActiveTab] = useState<'discover' | 'activity' | 'earn'>('discover');
+  const [activeTab, setActiveTab] = useState<'discover' | 'activity' | 'earn' | 'settings'>('discover');
   const [booting, setBooting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -157,6 +161,10 @@ export default function App() {
   const [quoteFor, setQuoteFor] = useState<Opportunity | null>(null);
   const [quoteAmount, setQuoteAmount] = useState('');
   const [quoteNote, setQuoteNote] = useState('');
+  const [regionalPreferences, setRegionalPreferences] = useState<RegionalPreferences | null>(null);
+  const [localeDraft, setLocaleDraft] = useState('en-IN');
+  const [currencyDraft, setCurrencyDraft] = useState('INR');
+  const [languageDraft, setLanguageDraft] = useState('en');
 
   const bookableCategories = useMemo(
     () => categories.filter((item) => item.parentId && item.availabilityStatus === 'AVAILABLE'),
@@ -164,12 +172,17 @@ export default function App() {
   );
 
   async function loadWorkspace(account: User) {
-    const [categoryData, bookingData] = await Promise.all([
+    const [categoryData, bookingData, preferenceData] = await Promise.all([
       apiRequest<{ categories: Category[] }>('/api/marketplace/categories'),
-      apiRequest<{ bookings: Booking[] }>('/api/bookings')
+      apiRequest<{ bookings: Booking[] }>('/api/bookings'),
+      apiRequest<{ preferences: RegionalPreferences }>('/api/me/preferences')
     ]);
     setCategories(categoryData.categories);
     setBookings(bookingData.bookings);
+    setRegionalPreferences(preferenceData.preferences);
+    setLocaleDraft(preferenceData.preferences.locale);
+    setCurrencyDraft(preferenceData.preferences.currency);
+    setLanguageDraft(preferenceData.preferences.languageProfile.display || 'en');
     const preferred = account.workerProfile?.categoryIds || [];
     setWorkerCategoryIds(preferred);
     if (!selectedCategory && categoryData.categories.length) {
@@ -229,6 +242,26 @@ export default function App() {
     try { await loadWorkspace(user); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Refresh failed.'); }
     finally { setRefreshing(false); }
+  }
+
+  async function saveRegionalPreferences() {
+    setBusy(true); setError('');
+    try {
+      const result = await apiRequest<{ preferences: RegionalPreferences }>('/api/me/preferences', {
+        method: 'PATCH',
+        body: {
+          locale: localeDraft.trim(),
+          currency: currencyDraft.trim().toUpperCase(),
+          languageProfile: { display: languageDraft.trim() }
+        }
+      });
+      setRegionalPreferences(result.preferences);
+      setLocaleDraft(result.preferences.locale);
+      setCurrencyDraft(result.preferences.currency);
+      setLanguageDraft(result.preferences.languageProfile.display || 'en');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save regional preferences.');
+    } finally { setBusy(false); }
   }
 
   async function signOut() {
@@ -379,7 +412,7 @@ export default function App() {
   }
 
   const selected = bookableCategories.find((item) => item.id === selectedCategory);
-  const activeTitle = activeTab === 'discover' ? 'Find the right help' : activeTab === 'activity' ? 'Your activity' : 'Earn with USEME';
+  const activeTitle = activeTab === 'discover' ? 'Find the right help' : activeTab === 'activity' ? 'Your activity' : activeTab === 'earn' ? 'Earn with USEME' : 'Language & region';
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -444,6 +477,19 @@ export default function App() {
               ))
             }
           </>
+        )}
+
+        {activeTab === 'settings' && (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Your regional preferences</Text>
+            <Text style={styles.muted}>Choose a locale, ISO currency and display-language tag. Valid BCP 47 tags and supported ISO currency codes are checked by the API.</Text>
+            <Field label="Number and date locale (BCP 47)" value={localeDraft} onChangeText={setLocaleDraft} placeholder="en-IN" autoCapitalize="none" />
+            <Field label="Preferred currency (ISO 4217)" value={currencyDraft} onChangeText={setCurrencyDraft} placeholder="INR" autoCapitalize="none" />
+            <Field label="Display language (BCP 47)" value={languageDraft} onChangeText={setLanguageDraft} placeholder="te-IN" autoCapitalize="none" />
+            <Text style={styles.disclosure}>The currency setting is a display preference, not a live exchange rate or permission to charge in that currency. Current service quotations are submitted in INR. Native screen translations are incomplete and fall back to English.</Text>
+            <ActionButton title={busy ? 'Saving…' : 'Save preferences'} onPress={saveRegionalPreferences} disabled={busy} />
+            {!!regionalPreferences && <Text style={styles.detailLine}>Current market: {regionalPreferences.countryCode} · Time zone: {regionalPreferences.timeZone}</Text>}
+          </View>
         )}
 
         {activeTab === 'earn' && (
@@ -512,7 +558,8 @@ export default function App() {
         {([
           ['discover', 'Discover', '⌕'],
           ['activity', 'Activity', '▤'],
-          ['earn', 'Earn', '↗']
+          ['earn', 'Earn', '↗'],
+          ['settings', 'Settings', '⚙']
         ] as const).map(([key, label, icon]) => (
           <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: activeTab === key }} onPress={() => { setActiveTab(key); setError(''); }} style={styles.tabItem}>
             <Text style={[styles.tabIcon, activeTab === key && styles.tabActive]}>{icon}</Text>
