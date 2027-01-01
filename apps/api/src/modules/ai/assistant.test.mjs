@@ -26,6 +26,28 @@ test('AI requires explicit consent, limits tasks and blocks protected decisions'
   await assert.rejects(service.assist({ task: 'UNLISTED_TASK', text: 'Hello', consent: true }), (error) => error.status === 400);
 });
 
+test('AI rejects obvious identity, payment and email data before contacting the provider', async () => {
+  let calls = 0;
+  const service = createAIService({ aiProviderApiKey: 'test-secret' }, async () => {
+    calls += 1;
+    return successfulResponse('should not be called');
+  });
+  const sensitiveInputs = [
+    'My Aadhaar number is 1234 5678 9012',
+    'PAN card is ABCDE1234F',
+    'The CVV is 829',
+    'Email me at person@example.com'
+  ];
+  for (const text of sensitiveInputs) {
+    await assert.rejects(service.assist({
+      task: 'SERVICE_REQUEST_DRAFT',
+      text,
+      consent: true
+    }), (error) => error instanceof AIServiceError && error.status === 400);
+  }
+  assert.equal(calls, 0);
+});
+
 test('AI calls Responses API with bounded instructions, store=false and human review metadata', async () => {
   let request;
   const service = createAIService({
