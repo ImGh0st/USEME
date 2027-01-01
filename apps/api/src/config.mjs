@@ -19,19 +19,26 @@ function resolveWritable(filePath) {
 export function loadConfig(overrides = {}) {
   const env = process.env;
   const databaseSetting = env.DATABASE_URL?.trim() || 'file:./data/useme.sqlite';
-  let dbPath;
+  let dbPath = null;
+  let databaseUrl = null;
   if (overrides.dbPath) {
     dbPath = path.resolve(overrides.dbPath);
   } else if (databaseSetting.startsWith('file:')) {
     const candidate = path.resolve(rootDir, databaseSetting.slice(5));
     dbPath = resolveWritable(candidate) ?? resolveWritable(path.join('/tmp', 'useme', 'useme.sqlite'));
     if (!dbPath) throw new Error('No writable location is available for the SQLite database file.');
+  } else if (/^postgres(?:ql)?:\\/\\//i.test(databaseSetting)) {
+    databaseUrl = databaseSetting;
   } else {
-    throw new Error('This build only supports the SQLite development adapter. A non-file DATABASE_URL was supplied, but the PostgreSQL runtime is not implemented; refusing to silently fall back to SQLite.');
+    throw new Error('DATABASE_URL must use file:, postgres:// or postgresql://. Refusing to select a fallback database.');
   }
   const config = {
     rootDir,
     dbPath,
+    databaseUrl,
+    databaseMode: databaseUrl ? 'postgresql' : 'sqlite',
+    postgresSslMode: String(env.PGSSL_MODE ?? (env.NODE_ENV === 'production' ? 'verify-full' : 'disable')).toLowerCase(),
+    postgresSslCa: env.PGSSL_CA ?? '',
     uploadDir: overrides.uploadDir ?? resolveWritable(path.resolve(rootDir, env.UPLOAD_DIR ?? 'data/private-uploads')) ?? resolveWritable(path.join('/tmp', 'useme', 'private-uploads')),
     sensitiveDataKey: overrides.sensitiveDataKey ?? env.SENSITIVE_DATA_KEY ?? 'DEVELOPMENT-ONLY-KEY-CHANGE-BEFORE-PRODUCTION',
     callBridgeAdapterUrl: overrides.callBridgeAdapterUrl ?? env.CALL_BRIDGE_ADAPTER_URL ?? '',
@@ -71,7 +78,9 @@ export function loadConfig(overrides = {}) {
     if (!/^https:\/\//i.test(config.publicBaseUrl)) throw new Error('PUBLIC_BASE_URL must be an HTTPS origin.');
     if (config.legalReviewApproved !== true) throw new Error('LEGAL_REVIEW_APPROVED=true is required only after India counsel has approved the public policies and launch scope.');
     if (![config.grievanceEmail, config.privacyEmail, config.copyrightContactEmail, config.safetyContactEmail].every((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw new Error('GRIEVANCE_EMAIL, PRIVACY_EMAIL, COPYRIGHT_CONTACT_EMAIL and SAFETY_CONTACT_EMAIL must be valid email addresses.');
-    if (databaseSetting.startsWith('file:')) throw new Error('Public production is blocked: SQLite is a local development adapter. Complete and validate the PostgreSQL runtime before accepting public traffic.');
+    if (!databaseUrl) throw new Error('Public production is blocked: SQLite is a local development adapter. Configure a PostgreSQL DATABASE_URL before accepting public traffic.');
+    if (!['verify-full','require'].includes(config.postgresSslMode)) throw new Error('Production PostgreSQL requires PGSSL_MODE=verify-full (recommended) or an explicitly approved PGSSL_MODE=require.');
+    if (config.postgresSslMode === 'require' && env.PRODUCTION_DATABASE_TLS_EXCEPTION !== 'approved') throw new Error('PGSSL_MODE=require needs PRODUCTION_DATABASE_TLS_EXCEPTION=approved. Prefer verify-full certificate validation.');
   }
   return config;
 }
