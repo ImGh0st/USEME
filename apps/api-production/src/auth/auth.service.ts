@@ -133,7 +133,6 @@ export class AuthService {
               }
             }
           });
-          created.businessMemberships = [{ role: 'OWNER', business }];
         }
 
         if (process.env.REQUIRE_POLICY_ACCEPTANCE !== 'false') {
@@ -155,7 +154,10 @@ export class AuthService {
             ipHash: meta.ip ? createHash('sha256').update(meta.ip).digest() : undefined
           }
         });
-        return created;
+        return tx.user.findUniqueOrThrow({
+          where: { id: created.id },
+          include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } }
+        });
       }, { isolationLevel: 'Serializable' });
 
       return { user: this.publicUser(user), token: rawToken, expiresAt };
