@@ -251,6 +251,14 @@ assert.equal(bookingCreate.status, 201);
 const createdBooking = await bookingCreate.json();
 const bookingId = createdBooking.booking.id;
 
+const customerBookingListResponse = await get('bookings', { headers: { cookie: customerCookie } });
+assert.equal(customerBookingListResponse.status, 200);
+const customerListItem = (await customerBookingListResponse.json()).bookings.find((item) => item.id === bookingId);
+assert.ok(customerListItem);
+assert.equal(customerListItem.categoryName, bookableCategory.name);
+assert.equal(customerListItem.relation, 'CUSTOMER');
+assert.equal(customerListItem.serviceAddress, bookingAddress);
+
 const opportunitiesResponse = await get('worker/opportunities', { headers: mobileHeaders });
 assert.equal(opportunitiesResponse.status, 200);
 const opportunities = await opportunitiesResponse.json();
@@ -287,6 +295,14 @@ const refreshedOpportunitiesResponse = await get('worker/opportunities', { heade
 assert.equal(refreshedOpportunitiesResponse.status, 200);
 const refreshedOpportunity = (await refreshedOpportunitiesResponse.json()).opportunities.find((item) => item.id === bookingId);
 assert.equal(refreshedOpportunity.offerCount, 1);
+
+const workerBookingListResponse = await get('bookings', { headers: mobileHeaders });
+assert.equal(workerBookingListResponse.status, 200);
+const workerListItem = (await workerBookingListResponse.json()).bookings.find((item) => item.id === bookingId);
+assert.ok(workerListItem);
+assert.equal(workerListItem.categoryName, bookableCategory.name);
+assert.equal(workerListItem.relation, 'QUOTED');
+assert.notEqual(workerListItem.serviceAddress, bookingAddress, 'quote-only worker must not receive exact address');
 const quotePayload = await quote.json();
 assert.equal(quotePayload.offer.amountMinor, '165000');
 assert.equal(quotePayload.offer.currency, 'INR');
@@ -305,6 +321,13 @@ const accept = await get(`bookings/${bookingId}/select-offer`, {
 assert.equal(accept.status, 201);
 const assigned = await accept.json();
 assert.equal(assigned.selection.status, 'CONFIRMED');
+
+const assignedWorkerBookingListResponse = await get('bookings', { headers: mobileHeaders });
+assert.equal(assignedWorkerBookingListResponse.status, 200);
+const assignedWorkerListItem = (await assignedWorkerBookingListResponse.json()).bookings.find((item) => item.id === bookingId);
+assert.ok(assignedWorkerListItem);
+assert.equal(assignedWorkerListItem.relation, 'WORKER');
+assert.equal(assignedWorkerListItem.serviceAddress, bookingAddress);
 
 for (const nextStatus of ['EN_ROUTE', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED']) {
   const update = await get(`bookings/${bookingId}/status`, {
