@@ -320,3 +320,19 @@ Request body fields:
 - `aiProcessingConsent`: must be `true` for this request.
 
 The endpoint rejects protected or unsupported decision tasks. USEME does not persist the submitted prompt or response; the provider request uses `store: false`. The user must review all generated text. API credentials remain server-side. The current per-user limit is process-local and must be replaced with a Redis-backed limit before multi-instance production deployment. This service is text-only; it does not process booking attachments, addresses or account profile fields.
+
+
+## Native mobile authentication
+
+The React Native client uses bearer authentication instead of browser cookies.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/auth/native/register` | Create a customer/worker/business account and native session |
+| POST | `/api/auth/native/login` | Verify credentials and create a native session |
+| POST | `/api/auth/native/refresh` | Rotate a one-time refresh token and issue a short-lived access token |
+| POST | `/api/auth/native/logout` | Revoke the device refresh-token family and access session |
+
+Access tokens expire after 15 minutes. Refresh tokens have a 30-day absolute lifetime; each refresh invalidates the prior token. Only token hashes are stored. Reuse of a rotated refresh token revokes the active refresh-token family. Native write requests require a valid bearer session; the browser's separate same-origin mutation guard remains in place. Refresh-token family history is retained until expiration for replay detection.
+
+The native client must send an HTTPS API origin outside local development. The API does not grant native clients any administrator capability or bypass existing role/booking authorization checks.
