@@ -4,7 +4,7 @@
 
 USEME is a universal service, employment and middlemanship marketplace. This repository contains a runnable first vertical slice with a persistent development database, same-origin web/PWA client, universal account roles, service discovery, quotations, booking lifecycle, and a protected admin foundation.
 
-> **Delivery status:** Core service-booking and shared control-plane foundations are implemented for local development. The public-launch branch adds legal-policy pages, production identity/contact gates and a rights-report intake, but this is still not a production launch. Payment, Google Maps, identity verification, AI, OSINT and native store integrations are not connected; only environment placeholders and setup notes are included where appropriate.
+> **Delivery status:** Core service-booking and shared control-plane foundations are implemented for local development. The public-launch branch adds legal-policy pages, production identity/contact gates and a rights-report intake, but this is still not a production launch. Payment processing, Google Maps, identity verification, public-source intelligence and provider-based FX/translation are not production-connected. The Expo native client now has real customer/worker API journeys and a rotating native session foundation; signed store binaries and device QA are still pending.
 
 ## PostgreSQL / Prisma status
 
@@ -15,7 +15,7 @@ The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a cl
 ## Requirements
 
 - Node.js 22.9+ (the development adapter uses the built-in `node:sqlite` module)
-- No npm packages are required for the local development slice.
+- The web/API local development slice has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
 - PostgreSQL 16+ with PostGIS and Redis are specified for the production architecture; neither service is required for local SQLite development.
 
 ## Run locally
@@ -50,6 +50,10 @@ Account-level country, locale, currency preference, time zone and eight language
 This is a foundation, not a claim of completed worldwide localization: the web/PWA currently has initial UI starter packs for 11 languages across its primary journeys; visitors may choose a display language before registration and sync device-stored guest preferences after signing in. Other pages and dynamic content may fall back to English; native-speaker review and terminology QA are still required before public launch. Machine translation and voice providers are not connected by default; live FX conversion is not configured. Existing transaction values must remain in their original transaction currency until a trusted rate and conversion/rounding policy is integrated.
 
 See [Globalization and regional preferences](docs/GLOBALIZATION.md) for data rules and integration boundaries.
+
+## Native mobile client
+
+The Expo application under `apps/mobile` connects to the existing API for registration/sign-in, service discovery, booking requests, activity and worker quotations. It stores a rotating refresh token with platform secure storage and keeps access tokens in memory. See [native app setup and known limits](apps/mobile/README.md). CI checks the Expo dependency set, TypeScript and Android/iOS bundle export; it does not create signed binaries or certify the app on physical devices.
 
 ## Test and validate
 

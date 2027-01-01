@@ -21,7 +21,7 @@
 - MFA, verified email, recovery tokens and device/session management UI. Phone verification is adapter-ready but no production SMS/telephony vendor is connected.
 - Centralized and distributed rate limits, bot defence, DDoS protection and abuse review.
 - Reverse proxy configuration, HSTS, secure cookie/origin policy and trusted proxy handling.
-- Access tokens/refresh rotation for native mobile, secure key storage, certificate/network policy review.
+- Independent security review of the new native session flow, access/refresh rotation, SecureStore use, certificate/network policy, and device/session-management UI. The current native slice issues 15-minute access tokens and one-time 30-day refresh tokens; only SHA-256 token hashes are persisted, rotated-token reuse revokes the device family, and integration tests cover login/register/refresh/replay/logout. This is not a substitute for MFA, recovery, device management or penetration testing.
 - Malware/AV scanning is not connected; uploaded media is labelled `BASIC_VALIDATED_UNSCANNED`. Production must quarantine all untrusted media, scan in an isolated service, decode/re-encode images server-side, strip video metadata, transcode and inspect video duration/codecs, use private object storage and short-lived signed URLs before provider delivery. Apply storage quotas and automated deletion/retention policies. Provider access is fail-closed in production until the scanner marks a file `SCANNED_CLEAN`.
 - Video metadata is not stripped in the current development implementation; users must review clips before sharing them with providers. A 20 MB limit does not prove a video is short; production must inspect duration and decode limits server-side.
 - Encryption/KMS policies and external secret manager.

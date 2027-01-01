@@ -141,6 +141,15 @@ export function createApp(overrides = {}) {
   const contentRightsAttempts = new Map();
   const aiAttempts = new Map();
 
+  function consumeAuthAttempt(key, limit, windowMs = 60_000) {
+    const timestamp = Date.now();
+    const bucket = loginAttempts.get(key) ?? { count: 0, reset: timestamp + windowMs };
+    if (timestamp > bucket.reset) { bucket.count = 0; bucket.reset = timestamp + windowMs; }
+    bucket.count += 1;
+    loginAttempts.set(key, bucket);
+    return bucket.count <= limit;
+  }
+
   const server = http.createServer(async (req, res) => {
     const requestUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
     const pathname = decodeURIComponent(requestUrl.pathname);
@@ -161,8 +170,14 @@ export function createApp(overrides = {}) {
           const rawBody = await readBinary(req, 64 * 1024);
           return json(res, 200, calls.applyProviderEvent(rawBody, req.headers['x-useme-signature']));
         }
-        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && req.headers['x-useme-client'] !== 'web') {
-          throw new AuthError('Missing same-origin request token.', 403);
+        const nativeAuthRoute = method === 'POST' && [
+          '/api/auth/native/register', '/api/auth/native/login', '/api/auth/native/refresh'
+        ].includes(pathname);
+        const bearerRequest = String(req.headers.authorization ?? '').startsWith('Bearer ');
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+          && req.headers['x-useme-client'] !== 'web'
+          && !bearerRequest && !nativeAuthRoute) {
+          throw new AuthError('Missing same-origin request token or native bearer credential.', 403);
         }
         if (method === 'POST' && pathname === '/api/content-rights/reports') {
           const bucket = contentRightsAttempts.get(ip) ?? { count: 0, resetAt: Date.now() + 60 * 60_000 };
@@ -200,6 +215,38 @@ export function createApp(overrides = {}) {
           }
         }
 
+        if (method === 'POST' && pathname === '/api/auth/native/register') {
+          if (!consumeAuthAttempt(`native-register:${ip}`, 6, 60_000)) {
+            throw new AuthError('Too many registration attempts. Try again shortly.', 429);
+          }
+          const result = auth.registerNative(await readJson(req, 16 * 1024), {
+            userAgent: req.headers['user-agent'], ip
+          });
+          return json(res, 201, result);
+        }
+        if (method === 'POST' && pathname === '/api/auth/native/login') {
+          if (!consumeAuthAttempt(`native-login:${ip}`, 10, 60_000)) {
+            throw new AuthError('Too many sign-in attempts. Try again shortly.', 429);
+          }
+          const result = auth.loginNative(await readJson(req, 16 * 1024), {
+            userAgent: req.headers['user-agent'], ip
+          });
+          return json(res, 200, result);
+        }
+        if (method === 'POST' && pathname === '/api/auth/native/refresh') {
+          if (!consumeAuthAttempt(`native-refresh:${ip}`, 30, 5 * 60_000)) {
+            throw new AuthError('Too many refresh attempts. Sign in again.', 429);
+          }
+          const body = await readJson(req, 8 * 1024);
+          const tokens = auth.refreshNative(body.refreshToken, {
+            userAgent: req.headers['user-agent'], ip
+          });
+          if (!tokens || tokens.replayDetected) {
+            throw new AuthError('The mobile session is no longer valid. Sign in again.', 401);
+          }
+          return json(res, 200, { tokens });
+        }
+
         if (method === 'POST' && pathname === '/api/auth/register') {
           const attempts = loginAttempts.get(`register:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
           if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
@@ -218,6 +265,11 @@ export function createApp(overrides = {}) {
           const result = auth.login(await readJson(req), { userAgent: req.headers['user-agent'], ip });
           setSessionCookie(res, result.token, config);
           return json(res, 200, { user: result.user });
+        }
+        if (method === 'POST' && pathname === '/api/auth/native/logout') {
+          const current = requireAuth(ctx);
+          auth.logout(current.sessionId);
+          return json(res, 200, { success: true });
         }
         if (method === 'POST' && pathname === '/api/auth/logout') {
           auth.logout(session?.sessionId);
