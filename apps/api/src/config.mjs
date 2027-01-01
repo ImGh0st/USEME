@@ -28,7 +28,7 @@ export function loadConfig(overrides = {}) {
     dbPath = resolveWritable(candidate) ?? resolveWritable(path.join('/tmp', 'useme', 'useme.sqlite'));
     if (!dbPath) throw new Error('No writable location is available for the SQLite database file.');
   } else if (/^postgres(?:ql)?:\/\//i.test(databaseSetting)) {
-    databaseUrl = databaseSetting;
+    throw new Error('PostgreSQL runtime is not implemented for the current API repository adapter; refusing to silently fall back to SQLite.');
   } else {
     throw new Error('DATABASE_URL must use file:, postgres:// or postgresql://. Refusing to select a fallback database.');
   }
