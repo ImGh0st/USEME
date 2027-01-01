@@ -20,7 +20,7 @@ test('AI stays disabled without server-side credentials and sends no request', a
 });
 
 test('AI requires explicit consent, limits tasks and blocks protected decisions', async () => {
-  const service = createAIService({ aiProviderApiKey: 'test-secret' }, async () => successfulResponse('draft'));
+  const service = createAIService({ aiProviderApiKey: 'test-secret', aiModel: 'mock-model' }, async () => successfulResponse('draft'));
   await assert.rejects(service.assist({ task: 'SERVICE_REQUEST_DRAFT', text: 'Leaking tap' }), (error) => error.status === 400);
   await assert.rejects(service.assist({ task: 'PAYMENT_DECISION', text: 'Should this refund be granted?', consent: true }), (error) => error.status === 403);
   await assert.rejects(service.assist({ task: 'UNLISTED_TASK', text: 'Hello', consent: true }), (error) => error.status === 400);
@@ -28,7 +28,7 @@ test('AI requires explicit consent, limits tasks and blocks protected decisions'
 
 test('AI rejects obvious identity, payment and email data before contacting the provider', async () => {
   let calls = 0;
-  const service = createAIService({ aiProviderApiKey: 'test-secret' }, async () => {
+  const service = createAIService({ aiProviderApiKey: 'test-secret', aiModel: 'mock-model' }, async () => {
     calls += 1;
     return successfulResponse('should not be called');
   });
