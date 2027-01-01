@@ -350,14 +350,18 @@ export class BookingsService {
           }))
         })),
       events: item.events.map((event) => ({
-        eventType: event.eventType, fromStatus: event.fromStatus, toStatus: event.toStatus,
-        note: event.note, createdAt: event.createdAt
+        eventType: event.eventType,
+        fromStatus: event.fromStatus,
+        toStatus: event.toStatus,
+        note: isCustomer || isWorker ? event.note : '',
+        createdAt: event.createdAt
       }))
     };
   }
 
   async transition(userId: string, bookingId: string, input: BookingTransitionDto) {
-    return this.prisma.$transaction(async (tx) => {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
         select: { id: true, customerUserId: true, workerUserId: true, status: true }
@@ -392,6 +396,12 @@ export class BookingsService {
         }
       });
       return { bookingId, previousStatus: booking.status, status: next };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error: unknown) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034') {
+        throw new ConflictException('The booking changed concurrently. Refresh and try again.');
+      }
+      throw error;
+    }
   }
 }
