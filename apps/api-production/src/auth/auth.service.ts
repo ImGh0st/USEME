@@ -5,13 +5,16 @@ import {
   NotFoundException,
   UnauthorizedException
 } from '@nestjs/common';
-import { randomBytes, createHash, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
+import { randomBytes, randomUUID, createHash, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
 import { promisify } from 'node:util';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterDto, LoginDto } from './auth.dto.js';
 
 const scrypt = promisify(scryptCallback);
 const SESSION_COOKIE_NAME = 'useme_session';
+const NATIVE_ACCESS_TOKEN_TTL_MS = 15 * 60_000;
+const NATIVE_REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60_000;
 const NOTICE_VERSION = '2027-01';
 function policyAcceptanceRequired(): boolean {
   const configured = process.env.REQUIRE_POLICY_ACCEPTANCE;
@@ -55,19 +58,39 @@ export interface AuthMeta {
 export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async issueSession(userId: string, meta: AuthMeta): Promise<string> {
+  private async createSession(tx: Prisma.TransactionClient, userId: string, meta: AuthMeta) {
+    const now = Date.now();
+    const nativeClient = meta.client === 'mobile';
     const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + Number(process.env.SESSION_DAYS ?? 30) * 86_400_000);
-    await this.prisma.userSession.create({
+    const expiresAt = new Date(now + (nativeClient
+      ? NATIVE_ACCESS_TOKEN_TTL_MS
+      : Number(process.env.SESSION_DAYS ?? 30) * 86_400_000));
+
+    const session = await tx.userSession.create({
       data: {
         userId,
         tokenHash: tokenHash(token),
         expiresAt,
         deviceLabel: String(meta.userAgent ?? '').slice(0, 160) || null,
         ipHash: meta.ip ? addressHash(meta.ip) : undefined
+      },
+      select: { id: true }
+    });
+
+    if (!nativeClient) return { token, expiresAt };
+
+    const refreshToken = randomBytes(48).toString('base64url');
+    const refreshExpiresAt = new Date(now + NATIVE_REFRESH_TOKEN_TTL_MS);
+    await tx.nativeRefreshToken.create({
+      data: {
+        userId,
+        sessionId: session.id,
+        familyId: randomUUID(),
+        tokenHash: tokenHash(refreshToken),
+        expiresAt: refreshExpiresAt
       }
     });
-    return token;
+    return { token, expiresAt, refreshToken, refreshExpiresAt };
   }
 
   private publicUser(user: {
@@ -111,10 +134,8 @@ export class AuthService {
 
     const passwordHash = await hashPassword(input.password);
     const roles = role === 'worker' ? ['customer', 'worker'] : role === 'business' ? ['customer', 'business'] : ['customer'];
-    const rawToken = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + Number(process.env.SESSION_DAYS ?? 30) * 86_400_000);
     try {
-      const user = await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         const created = await tx.user.create({
           data: {
             email,
@@ -155,22 +176,18 @@ export class AuthService {
           });
         }
 
-        await tx.userSession.create({
-          data: {
-            userId: created.id,
-            tokenHash: tokenHash(rawToken),
-            expiresAt,
-            deviceLabel: String(meta.userAgent ?? '').slice(0, 160) || null,
-            ipHash: meta.ip ? addressHash(meta.ip) : undefined
-          }
-        });
-        return tx.user.findUniqueOrThrow({
+        const session = await this.createSession(tx, created.id, meta);
+        const user = await tx.user.findUniqueOrThrow({
           where: { id: created.id },
           include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } }
         });
+        return { user, session };
       }, { isolationLevel: 'Serializable' });
 
-      return { user: this.publicUser(user), token: rawToken, expiresAt };
+      return {
+        user: this.publicUser(result.user),
+        ...result.session
+      };
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
         throw new ConflictException('An account with this email or phone number already exists.');
@@ -190,16 +207,133 @@ export class AuthService {
     if (!user || !verified || user.status !== 'ACTIVE') {
       throw new UnauthorizedException('Email or password is incorrect.');
     }
-    const token = await this.issueSession(user.id, meta);
-    const expiresAt = new Date(Date.now() + Number(process.env.SESSION_DAYS ?? 30) * 86_400_000);
-    return { user: this.publicUser(user), token, expiresAt };
+    const session = await this.prisma.$transaction((tx) => this.createSession(tx, user.id, meta));
+    return { user: this.publicUser(user), ...session };
+  }
+
+  async refreshNative(rawRefreshToken: string) {
+    if (typeof rawRefreshToken !== 'string' || rawRefreshToken.length < 40 || rawRefreshToken.length > 128) {
+      throw new UnauthorizedException('Refresh token is invalid or expired. Sign in again.');
+    }
+
+    const now = new Date();
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.nativeRefreshToken.findUnique({
+        where: { tokenHash: tokenHash(rawRefreshToken) },
+        include: {
+          session: true,
+          user: { include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } } }
+        }
+      });
+
+      if (!current) return { status: 'INVALID' as const };
+
+      const revokeFamily = async () => {
+        await tx.nativeRefreshToken.updateMany({
+          where: { familyId: current.familyId, status: 'ACTIVE', revokedAt: null },
+          data: { status: 'REVOKED', revokedAt: now }
+        });
+        await tx.userSession.updateMany({
+          where: { id: current.sessionId, userId: current.userId, revokedAt: null },
+          data: { revokedAt: now }
+        });
+      };
+
+      if (current.status === 'ROTATED') {
+        await revokeFamily();
+        return { status: 'REPLAY' as const };
+      }
+
+      if (
+        current.status !== 'ACTIVE' ||
+        current.revokedAt ||
+        current.expiresAt.getTime() <= now.getTime() ||
+        current.session.revokedAt ||
+        current.user.status !== 'ACTIVE'
+      ) {
+        await revokeFamily();
+        return { status: 'INVALID' as const };
+      }
+
+      const nextAccessToken = randomBytes(32).toString('base64url');
+      const nextRefreshToken = randomBytes(48).toString('base64url');
+      const nextAccessExpiresAt = new Date(Math.min(
+        now.getTime() + NATIVE_ACCESS_TOKEN_TTL_MS,
+        current.expiresAt.getTime()
+      ));
+
+      const rotated = await tx.nativeRefreshToken.updateMany({
+        where: {
+          id: current.id,
+          status: 'ACTIVE',
+          revokedAt: null,
+          expiresAt: { gt: now }
+        },
+        data: { status: 'ROTATED', usedAt: now }
+      });
+
+      if (rotated.count !== 1) {
+        await revokeFamily();
+        return { status: 'REPLAY' as const };
+      }
+
+      const sessionUpdated = await tx.userSession.updateMany({
+        where: { id: current.sessionId, userId: current.userId, revokedAt: null },
+        data: {
+          tokenHash: tokenHash(nextAccessToken),
+          expiresAt: nextAccessExpiresAt,
+          lastSeenAt: now
+        }
+      });
+      if (sessionUpdated.count !== 1) {
+        await revokeFamily();
+        return { status: 'INVALID' as const };
+      }
+
+      await tx.nativeRefreshToken.create({
+        data: {
+          userId: current.userId,
+          sessionId: current.sessionId,
+          familyId: current.familyId,
+          tokenHash: tokenHash(nextRefreshToken),
+          expiresAt: current.expiresAt
+        }
+      });
+
+      return {
+        status: 'OK' as const,
+        user: current.user,
+        token: nextAccessToken,
+        expiresAt: nextAccessExpiresAt,
+        refreshToken: nextRefreshToken,
+        refreshExpiresAt: current.expiresAt
+      };
+    });
+
+    if (outcome.status !== 'OK') {
+      throw new UnauthorizedException('Refresh token is invalid, expired, or has already been used. Sign in again.');
+    }
+    return {
+      user: this.publicUser(outcome.user),
+      token: outcome.token,
+      expiresAt: outcome.expiresAt,
+      refreshToken: outcome.refreshToken,
+      refreshExpiresAt: outcome.refreshExpiresAt
+    };
   }
 
   async logout(sessionId: string): Promise<void> {
-    await this.prisma.userSession.updateMany({
-      where: { id: sessionId, revokedAt: null },
-      data: { revokedAt: new Date() }
-    });
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.userSession.updateMany({
+        where: { id: sessionId, revokedAt: null },
+        data: { revokedAt: now }
+      }),
+      this.prisma.nativeRefreshToken.updateMany({
+        where: { sessionId, status: 'ACTIVE', revokedAt: null },
+        data: { status: 'REVOKED', revokedAt: now }
+      })
+    ]);
   }
 
   async me(userId: string) {
@@ -225,11 +359,16 @@ export class AuthService {
     }
     if (currentPassword === newPassword) throw new ConflictException('Choose a new password different from the current password.');
     const passwordHash = await hashPassword(newPassword);
+    const now = new Date();
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
       this.prisma.userSession.updateMany({
         where: { userId, id: { not: currentSessionId }, revokedAt: null },
-        data: { revokedAt: new Date() }
+        data: { revokedAt: now }
+      }),
+      this.prisma.nativeRefreshToken.updateMany({
+        where: { userId, sessionId: { not: currentSessionId }, status: 'ACTIVE', revokedAt: null },
+        data: { status: 'REVOKED', revokedAt: now }
       })
     ]);
     return { success: true, otherSessionsRevoked: true };
@@ -248,9 +387,17 @@ export class AuthService {
 
   async revokeSession(userId: string, sessionId: string, currentSessionId: string) {
     if (sessionId === currentSessionId) throw new ConflictException('Use sign out to revoke the current session.');
-    const revoked = await this.prisma.userSession.updateMany({
-      where: { id: sessionId, userId, revokedAt: null },
-      data: { revokedAt: new Date() }
+    const now = new Date();
+    const revoked = await this.prisma.$transaction(async (tx) => {
+      const session = await tx.userSession.updateMany({
+        where: { id: sessionId, userId, revokedAt: null },
+        data: { revokedAt: now }
+      });
+      await tx.nativeRefreshToken.updateMany({
+        where: { sessionId, userId, status: 'ACTIVE', revokedAt: null },
+        data: { status: 'REVOKED', revokedAt: now }
+      });
+      return session;
     });
     if (revoked.count !== 1) throw new NotFoundException('Active session not found.');
     return { success: true };
