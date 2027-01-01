@@ -891,6 +891,16 @@ test('booking currency is snapshotted and quotations/additional work use exact I
   } });
   assert.equal(wrongCurrency.response.status, 400, 'a quote cannot change the currency selected at booking creation');
 
+  const booleanMinor = await worker.request('/api/bookings/' + bookingId + '/offers', { method: 'POST', body: {
+    currency: 'USD', lineItems: [{ itemType: 'LABOUR', description: 'Cabinet repair labour', amountMinor: true, currency: 'USD' }],
+  } });
+  assert.equal(booleanMinor.response.status, 400, 'boolean values are not integer money');
+
+  const exponentMinor = await worker.request('/api/bookings/' + bookingId + '/offers', { method: 'POST', body: {
+    currency: 'USD', lineItems: [{ itemType: 'LABOUR', description: 'Cabinet repair labour', amountMinor: '1e3', currency: 'USD' }],
+  } });
+  assert.equal(exponentMinor.response.status, 400, 'integer minor-unit strings must use canonical digit notation');
+
   const offerResponse = await worker.request('/api/bookings/' + bookingId + '/offers', { method: 'POST', status: 201, body: {
     currency: 'USD',
     lineItems: [{ itemType: 'LABOUR', description: 'Cabinet repair labour', amountMinor: 12345, currency: 'USD' }],
