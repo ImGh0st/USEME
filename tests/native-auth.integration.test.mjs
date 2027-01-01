@@ -22,6 +22,7 @@ async function setup(t) {
     rmSync(root, { recursive: true, force: true });
   });
   return {
+    db: app.db,
     async request(pathname, { method = 'GET', body, accessToken, status } = {}) {
       const headers = {};
       if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -107,4 +108,16 @@ test('native bearer authentication is required for non-browser writes', async (t
   await api.request('/api/me/active-role', {
     method: 'POST', body: { role: 'worker' }, status: 403
   });
+});
+
+test('suspended accounts cannot refresh a native device session', async (t) => {
+  const api = await setup(t);
+  const registered = await api.request('/api/auth/native/register', {
+    method: 'POST', body: credentials, status: 201
+  });
+  api.db.prepare("UPDATE users SET status='SUSPENDED' WHERE id=?").run(registered.payload.user.id);
+  await api.request('/api/auth/native/refresh', {
+    method: 'POST', body: { refreshToken: registered.payload.tokens.refreshToken }, status: 401
+  });
+  await api.request('/api/me', { accessToken: registered.payload.tokens.accessToken, status: 401 });
 });
