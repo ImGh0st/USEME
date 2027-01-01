@@ -141,6 +141,15 @@ export function createApp(overrides = {}) {
   const contentRightsAttempts = new Map();
   const aiAttempts = new Map();
 
+  function consumeAuthAttempt(key, limit, windowMs = 60_000) {
+    const timestamp = Date.now();
+    const bucket = loginAttempts.get(key) ?? { count: 0, reset: timestamp + windowMs };
+    if (timestamp > bucket.reset) { bucket.count = 0; bucket.reset = timestamp + windowMs; }
+    bucket.count += 1;
+    loginAttempts.set(key, bucket);
+    return bucket.count <= limit;
+  }
+
   const server = http.createServer(async (req, res) => {
     const requestUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
     const pathname = decodeURIComponent(requestUrl.pathname);
@@ -161,8 +170,14 @@ export function createApp(overrides = {}) {
           const rawBody = await readBinary(req, 64 * 1024);
           return json(res, 200, calls.applyProviderEvent(rawBody, req.headers['x-useme-signature']));
         }
-        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && req.headers['x-useme-client'] !== 'web') {
-          throw new AuthError('Missing same-origin request token.', 403);
+        const nativeAuthRoute = method === 'POST' && [
+          '/api/auth/native/register', '/api/auth/native/login', '/api/auth/native/refresh'
+        ].includes(pathname);
+        const bearerRequest = String(req.headers.authorization ?? '').startsWith('Bearer ');
+        if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+          && req.headers['x-useme-client'] !== 'web'
+          && !bearerRequest && !nativeAuthRoute) {
+          throw new AuthError('Missing same-origin request token or native bearer credential.', 403);
         }
         if (method === 'POST' && pathname === '/api/content-rights/reports') {
           const bucket = contentRightsAttempts.get(ip) ?? { count: 0, resetAt: Date.now() + 60 * 60_000 };
@@ -218,6 +233,11 @@ export function createApp(overrides = {}) {
           const result = auth.login(await readJson(req), { userAgent: req.headers['user-agent'], ip });
           setSessionCookie(res, result.token, config);
           return json(res, 200, { user: result.user });
+        }
+        if (method === 'POST' && pathname === '/api/auth/native/logout') {
+          const current = requireAuth(ctx);
+          auth.logout(current.sessionId);
+          return json(res, 200, { success: true });
         }
         if (method === 'POST' && pathname === '/api/auth/logout') {
           auth.logout(session?.sessionId);
