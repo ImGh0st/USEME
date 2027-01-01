@@ -201,7 +201,10 @@ function canonicalGuestPreferences(input) {
   };
   const countryCode = String(input.countryCode || '').trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(countryCode)) throw new Error('Enter a two-letter country code.');
+  const countryName = new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode);
+  if (!countryName || countryName === countryCode || countryName === 'Unknown Region') throw new Error('Choose a valid ISO 3166-1 country code.');
   const locale = canonicalLanguage(input.locale);
+  if (Intl.DateTimeFormat.supportedLocalesOf([locale]).length === 0) throw new Error('This browser does not support the selected locale.');
   const currency = String(input.currency || '').trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error('Choose a three-letter ISO currency code.');
   try { new Intl.NumberFormat(locale, { style: 'currency', currency }).format(1); }
