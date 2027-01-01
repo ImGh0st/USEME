@@ -2,6 +2,12 @@ const state = { user: null, preferences: null, categories: [], view: 'home', aut
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const formatMoney = (paise) => new Intl.NumberFormat(state.preferences?.locale || 'en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format((Number(paise) || 0) / 100);
+const currentUiLanguage = () => state.preferences?.languageProfile?.display || navigator.language || 'en';
+const uiText = (key, fallback) => globalThis.USEME_I18N?.translate(key, currentUiLanguage()) || fallback;
+function applyUiLanguage() {
+  globalThis.USEME_I18N?.apply(document, currentUiLanguage());
+  updateHeader();
+}
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
 
 async function api(url, options = {}) {
@@ -163,6 +169,7 @@ async function openRegionalPreferences() {
   try {
     const result = await api('/api/me/preferences');
     state.preferences = result.preferences;
+    applyUiLanguage();
     const prefs = result.preferences;
     $('#preferences-country').value = prefs.countryCode;
     $('#preferences-locale').value = prefs.locale;
@@ -181,8 +188,8 @@ async function openRegionalPreferences() {
 function updateHeader() {
   const user = $('#header-user');
   const authButton = $('#auth-open');
-  if (state.user) { user.textContent = state.user.displayName; user.classList.remove('hidden'); authButton.textContent = 'Sign out'; authButton.dataset.action = 'signout'; }
-  else { user.classList.add('hidden'); authButton.textContent = 'Sign in'; authButton.dataset.action = 'auth'; }
+  if (state.user) { user.textContent = state.user.displayName; user.classList.remove('hidden'); authButton.textContent = uiText('header.signout', 'Sign out'); authButton.dataset.action = 'signout'; }
+  else { user.classList.add('hidden'); authButton.textContent = uiText('header.signin', 'Sign in'); authButton.dataset.action = 'auth'; }
 }
 async function refreshUser() {
   try { const result = await api('/api/me'); state.user = result.user; }
@@ -191,7 +198,7 @@ async function refreshUser() {
     try { state.preferences = (await api('/api/me/preferences')).preferences; }
     catch { state.preferences = null; }
   } else state.preferences = null;
-  updateHeader();
+  applyUiLanguage();
 }
 async function ensureRole(role, businessName = '') {
   if (!state.user) { openAuth('register', role); return false; }
@@ -307,7 +314,7 @@ document.addEventListener('click', async (event) => {
     if (action === 'all-categories') { renderCategories(''); $('#services').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'providers') { await loadProviders(); $('#providers').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'search') { state.filter = $('#service-search').value; renderCategories(state.filter); $('#services').scrollIntoView({ behavior: 'smooth' }); }
-    if (action === 'signout') { await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; state.preferences = null; updateHeader(); toast('You have signed out.'); setView('home'); $('#dynamic-page')?.classList.add('hidden'); }
+    if (action === 'signout') { await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; state.preferences = null; applyUiLanguage(); toast('You have signed out.'); setView('home'); $('#dynamic-page')?.classList.add('hidden'); }
     if (action === 'ai-improve-request') {
       const description = $('#booking-description').value.trim();
       if (!description) { toast('Describe the service issue first.'); return; }
@@ -395,6 +402,7 @@ $('#preferences-form').addEventListener('submit', async (event) => {
   try {
     const result = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) });
     state.preferences = result.preferences;
+    applyUiLanguage();
     $('#preferences-dialog').close();
     toast('Preferences saved. Currency formatting is updated; no foreign-exchange conversion has been performed.');
   } catch (error) { showError('#preferences-error', error.message); }
@@ -494,6 +502,7 @@ document.addEventListener('submit', async (event) => {
 $('#service-search').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); state.filter = event.target.value; renderCategories(state.filter); $('#services').scrollIntoView({ behavior: 'smooth' }); } });
 
 async function boot() {
+  applyUiLanguage();
   const year = $('#year'); if (year) year.textContent = new Date().getFullYear();
   try { state.categories = (await api('/api/marketplace/categories')).categories; renderCategories(); renderSkillPicks(); }
   catch (error) { $('#category-grid').innerHTML = `<div class="empty-inline">Service catalog unavailable: ${escapeHtml(error.message)}</div>`; }
