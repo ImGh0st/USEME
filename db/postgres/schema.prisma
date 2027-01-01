@@ -2,12 +2,12 @@
 // extended ecosystem tables (AI, OSINT, GPS, matrimony, jobs, properties, etc.).
 // Run `prisma migrate deploy` only after configuring a PostgreSQL/PostGIS database.
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
+  output   = "./generated/client"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model User {
