@@ -142,6 +142,9 @@ jobs:
       - name: Type-check native client
         run: npx tsc --noEmit
 
+      - name: Verify production Expo config fails closed without a real HTTPS API origin
+        run: npm run verify:release-config
+
       - name: Export Android bundle
         run: npx expo export --platform android --output-dir dist-android
 
