@@ -28,6 +28,32 @@ const currencies = await currenciesResponse.json();
 assert.ok(currencies.currencies.some((item) => item.code === 'INR'));
 assert.ok(currencies.currencies.some((item) => item.code === 'USD'));
 
+const nativeEmail = `native-${Date.now()}@example.test`;
+const nativeHeaders = { 'content-type': 'application/json', 'x-useme-client': 'mobile' };
+const nativeRegister = await get('auth/native/register', {
+  method: 'POST',
+  headers: nativeHeaders,
+  body: JSON.stringify({ email: nativeEmail, displayName: 'Native Smoke User', password, role: 'customer', termsAccepted: true, privacyAccepted: true, communityGuidelinesAccepted: true })
+});
+assert.equal(nativeRegister.status, 201);
+const nativeRegistered = await nativeRegister.json();
+assert.ok(nativeRegistered.tokens.accessToken);
+assert.ok(nativeRegistered.tokens.refreshToken);
+const nativeAccess1 = nativeRegistered.tokens.accessToken;
+const nativeRefresh1 = nativeRegistered.tokens.refreshToken;
+const nativeMe = await get('auth/me', { headers: { ...nativeHeaders, authorization: `Bearer ${nativeAccess1}` } });
+assert.equal(nativeMe.status, 200);
+const rotation = await get('auth/native/refresh', { method: 'POST', headers: nativeHeaders, body: JSON.stringify({ refreshToken: nativeRefresh1 }) });
+assert.equal(rotation.status, 200);
+const rotatedTokens = (await rotation.json()).tokens;
+assert.ok(rotatedTokens.accessToken && rotatedTokens.refreshToken);
+assert.notEqual(rotatedTokens.accessToken, nativeAccess1);
+assert.notEqual(rotatedTokens.refreshToken, nativeRefresh1);
+const replay = await get('auth/native/refresh', { method: 'POST', headers: nativeHeaders, body: JSON.stringify({ refreshToken: nativeRefresh1 }) });
+assert.equal(replay.status, 401);
+const revokedNativeAccess = await get('auth/me', { headers: { ...nativeHeaders, authorization: `Bearer ${rotatedTokens.accessToken}` } });
+assert.equal(revokedNativeAccess.status, 401);
+
 const registerResponse = await get('auth/register', {
   method: 'POST',
   headers,
