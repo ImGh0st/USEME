@@ -1,6 +1,6 @@
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsOptional,
-  IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested
+  IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -41,9 +41,17 @@ export class QuoteLineItemDto {
   @Min(1)
   @Max(100000000)
   amountMinor!: number;
-}
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;}
 
 export class CreateQuoteDto {
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  currency?: string;
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(8)
