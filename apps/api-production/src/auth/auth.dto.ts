@@ -53,3 +53,20 @@ export class LoginDto {
   @MaxLength(128)
   password!: string;
 }
+
+export class SwitchRoleDto {
+  @IsIn(['customer', 'worker', 'business'])
+  role!: 'customer' | 'worker' | 'business';
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(10)
+  @MaxLength(128)
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(10)
+  @MaxLength(128)
+  newPassword!: string;
+}
