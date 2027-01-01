@@ -152,7 +152,7 @@ export function createBookingService(db) {
   }
 
   function submitOffer(workerId, bookingId, input) {
-    const booking = db.prepare('SELECT id, category_id AS categoryId, status, customer_user_id AS customerId FROM bookings WHERE id = ?').get(bookingId);
+    const booking = db.prepare('SELECT id, category_id AS categoryId, status, currency, customer_user_id AS customerId FROM bookings WHERE id = ?').get(bookingId);
     if (!booking) throw new AuthError('Booking not found.', 404);
     if (!ACTIVE_REQUEST_STATES.has(booking.status)) throw new AuthError('This request is no longer accepting quotations.', 409);
     if (booking.customerId === workerId) throw new AuthError('You cannot quote on your own request.', 403);
@@ -166,14 +166,14 @@ export function createBookingService(db) {
     const lineItems = input.lineItems.map((item) => {
       const itemType = String(item.itemType ?? '').toUpperCase();
       const description = String(item.description ?? '').trim().slice(0, 160);
-      const amount = Number(item.amountPaise);
       if (!allowedLineTypes.has(itemType)) throw new AuthError('Each quotation line needs a valid type.');
       if (description.length < 3) throw new AuthError('Describe every quotation line in at least three characters.');
-      if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) throw new AuthError('Each quotation line must have a positive valid amount in paise.');
-      return { itemType, description, amountPaise: amount };
+      const amountMinor = readMinorAmount(item, booking.currency, 'amountPaise', 'Each quotation line');
+      return { itemType, description, amountMinor, amountPaise: amountMinor };
     });
-    const amountPaise = lineItems.reduce((sum, item) => sum + item.amountPaise, 0);
-    if (!Number.isSafeInteger(amountPaise) || amountPaise > 100000000) throw new AuthError('Quotation total is above the allowed limit.');
+    const amountMinor = lineItems.reduce((sum, item) => sum + item.amountMinor, 0);
+    const maximum = MAX_QUOTE_MAJOR_UNITS * (10 ** getCurrencyMinorUnits(booking.currency));
+    if (!Number.isSafeInteger(amountMinor) || amountMinor > maximum) throw new AuthError('Quotation total is above the allowed limit.');
     const legacyMinutes = input.estimatedMinutes == null || input.estimatedMinutes === '' ? null : Number(input.estimatedMinutes);
     const minInput = input.estimatedMinMinutes == null || input.estimatedMinMinutes === '' ? legacyMinutes : Number(input.estimatedMinMinutes);
     const maxInput = input.estimatedMaxMinutes == null || input.estimatedMaxMinutes === '' ? legacyMinutes : Number(input.estimatedMaxMinutes);
@@ -190,20 +190,23 @@ export function createBookingService(db) {
     const offerId = randomUUID();
     const timestamp = now();
     withTransaction(db, () => {
-      db.prepare(`INSERT INTO booking_offers (id, booking_id, worker_user_id, message, amount_paise, estimated_minutes, estimated_min_minutes, estimated_max_minutes, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(offerId, bookingId, workerId, message, amountPaise, estimatedMinutes, estimatedMinMinutes, estimatedMaxMinutes, timestamp);
+      db.prepare(`INSERT INTO booking_offers (id, booking_id, worker_user_id, message, amount_paise, amount_minor, currency, estimated_minutes, estimated_min_minutes, estimated_max_minutes, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(offerId, bookingId, workerId, message, amountMinor, amountMinor, booking.currency, estimatedMinutes, estimatedMinMinutes, estimatedMaxMinutes, timestamp);
       const insertLine = db.prepare(`INSERT INTO booking_offer_line_items
-        (id, offer_id, item_type, description, amount_paise, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`);
-      lineItems.forEach((item, index) => insertLine.run(randomUUID(), offerId, item.itemType, item.description, item.amountPaise, index, timestamp));
+        (id, offer_id, item_type, description, amount_paise, amount_minor, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+      lineItems.forEach((item, index) => insertLine.run(randomUUID(), offerId, item.itemType, item.description, item.amountMinor, item.amountMinor, index, timestamp));
       db.prepare(`UPDATE bookings SET status = 'OFFERS_RECEIVED', updated_at = ? WHERE id = ? AND status IN ('REQUESTED','MATCHING','OFFERS_RECEIVED')`)
         .run(timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, created_at)
         VALUES (?, ?, ?, 'OFFER_SUBMITTED', ?, 'OFFERS_RECEIVED', ?)`).run(randomUUID(), bookingId, workerId, booking.status, timestamp);
-      recordAudit(db, { actorUserId: workerId, action: 'BOOKING_OFFER_SUBMITTED', resourceType: 'booking', resourceId: bookingId, metadata: { offerId, amountPaise, lineItemCount: lineItems.length } });
+      recordAudit(db, { actorUserId: workerId, action: 'BOOKING_OFFER_SUBMITTED', resourceType: 'booking', resourceId: bookingId, metadata: { offerId, amountMinor, currency: booking.currency, lineItemCount: lineItems.length } });
     });
-    const offer = db.prepare(`SELECT id, booking_id AS bookingId, amount_paise AS amountPaise, estimated_minutes AS estimatedMinutes,
-      estimated_min_minutes AS estimatedMinMinutes, estimated_max_minutes AS estimatedMaxMinutes, status, created_at AS createdAt FROM booking_offers WHERE id = ?`).get(offerId);
-    offer.lineItems = db.prepare('SELECT id, item_type AS itemType, description, amount_paise AS amountPaise, sort_order AS sortOrder FROM booking_offer_line_items WHERE offer_id = ? ORDER BY sort_order').all(offerId);
+    const offer = db.prepare(`SELECT id, booking_id AS bookingId, amount_minor AS amountMinor,
+      CASE WHEN currency = 'INR' THEN amount_minor ELSE NULL END AS amountPaise, currency,
+      estimated_minutes AS estimatedMinutes, estimated_min_minutes AS estimatedMinMinutes,
+      estimated_max_minutes AS estimatedMaxMinutes, status, created_at AS createdAt FROM booking_offers WHERE id = ?`).get(offerId);
+    offer.lineItems = db.prepare('SELECT id, item_type AS itemType, description, amount_minor AS amountMinor, sort_order AS sortOrder FROM booking_offer_line_items WHERE offer_id = ? ORDER BY sort_order')
+      .all(offerId).map((item) => ({ ...item, amountPaise: offer.currency === 'INR' ? item.amountMinor : null, currency: offer.currency }));
     return offer;
   }
 
