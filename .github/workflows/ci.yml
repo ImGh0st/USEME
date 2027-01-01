@@ -114,6 +114,52 @@ jobs:
                 ) THEN
                   RAISE EXCEPTION 'Booking currency integrity triggers are missing after migrations';
                 END IF;
+
+                -- Exercise the integrity guards using disposable CI fixture rows.
+                DECLARE
+                  customer_id uuid := gen_random_uuid();
+                  worker_id uuid := gen_random_uuid();
+                  category_id uuid := gen_random_uuid();
+                  booking_id uuid := gen_random_uuid();
+                  offer_id uuid := gen_random_uuid();
+                BEGIN
+                  INSERT INTO users(id,email,display_name,password_hash)
+                  VALUES (customer_id, customer_id::text || '@currency-check.invalid', 'Currency CI Customer', 'not-a-login-hash'),
+                         (worker_id, worker_id::text || '@currency-check.invalid', 'Currency CI Worker', 'not-a-login-hash');
+                  INSERT INTO service_categories(id,slug,name)
+                  VALUES (category_id, category_id::text, 'Currency CI Category');
+                  INSERT INTO bookings(id,customer_user_id,category_id,title,service_address,currency)
+                  VALUES (booking_id,customer_id,category_id,'Currency CI booking','CI fixture address','USD');
+
+                  BEGIN
+                    UPDATE bookings SET currency = 'EUR' WHERE id = booking_id;
+                    RAISE EXCEPTION 'Booking currency immutability trigger did not reject a change';
+                  EXCEPTION WHEN check_violation THEN
+                    NULL;
+                  END;
+
+                  BEGIN
+                    INSERT INTO booking_offers(id,booking_id,worker_user_id,amount_minor,currency)
+                    VALUES (offer_id,booking_id,worker_id,12345,'EUR');
+                    RAISE EXCEPTION 'Booking offer currency trigger did not reject a mismatch';
+                  EXCEPTION WHEN check_violation THEN
+                    NULL;
+                  END;
+
+                  INSERT INTO booking_offers(id,booking_id,worker_user_id,amount_minor,currency)
+                  VALUES (offer_id,booking_id,worker_id,12345,'USD');
+
+                  BEGIN
+                    UPDATE booking_offers SET currency = 'EUR' WHERE id = offer_id;
+                    RAISE EXCEPTION 'Booking offer currency update trigger did not reject a mismatch';
+                  EXCEPTION WHEN check_violation THEN
+                    NULL;
+                  END;
+
+                  DELETE FROM bookings WHERE id = booking_id;
+                  DELETE FROM service_categories WHERE id = category_id;
+                  DELETE FROM users WHERE id IN (customer_id,worker_id);
+                END;
               END
               \$\$;
             "
