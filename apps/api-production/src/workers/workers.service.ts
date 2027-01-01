@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AddWorkerSkillDto, UpdateWorkerProfileDto, WorkerAvailabilityDto } from './workers.dto.js';
 
@@ -60,45 +61,54 @@ export class WorkersService {
 
   async updateProfile(userId: string, input: UpdateWorkerProfileDto) {
     const categoryIds = [...new Set(input.categoryIds)];
-    const categories = categoryIds.length
-      ? await this.prisma.serviceCategory.findMany({
-          where: {
-            id: { in: categoryIds }, active: true, launchStatus: 'AVAILABLE',
-            OR: [{ parentId: null }, { parent: { is: { active: true } } }]
-          },
-          select: { id: true }
-        })
-      : [];
-    if (categories.length !== categoryIds.length) {
-      throw new BadRequestException('One or more selected services are unavailable for worker onboarding.');
-    }
-
-    return this.prisma.$transaction(async (tx) => {
-      const profile = await tx.workerProfile.update({
-        where: { userId },
-        data: {
-          headline: input.headline.trim(),
-          bio: input.bio.trim(),
-          experienceYears: input.experienceYears
-        },
-        select: {
-          headline: true, bio: true, experienceYears: true, qualificationLevel: true,
-          verificationStatus: true, availability: true, serviceRadiusKm: true
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const categories = categoryIds.length
+          ? await tx.serviceCategory.findMany({
+              where: {
+                id: { in: categoryIds },
+                active: true,
+                launchStatus: 'AVAILABLE',
+                OR: [{ parentId: null }, { parent: { is: { active: true } } }]
+              },
+              select: { id: true }
+            })
+          : [];
+        if (categories.length !== categoryIds.length) {
+          throw new BadRequestException('One or more selected services are unavailable for worker onboarding.');
         }
-      });
-      await tx.workerSkill.deleteMany({ where: { workerUserId: userId } });
-      if (categoryIds.length) {
-        await tx.workerSkill.createMany({
-          data: categoryIds.map((categoryId) => ({
-            workerUserId: userId, categoryId, skillName: null, proficiency: 'BASIC'
-          }))
+
+        const profile = await tx.workerProfile.update({
+          where: { userId },
+          data: {
+            headline: input.headline.trim(),
+            bio: input.bio.trim(),
+            experienceYears: input.experienceYears
+          },
+          select: {
+            headline: true, bio: true, experienceYears: true, qualificationLevel: true,
+            verificationStatus: true, availability: true, serviceRadiusKm: true
+          }
         });
+        await tx.workerSkill.deleteMany({ where: { workerUserId: userId } });
+        if (categoryIds.length) {
+          await tx.workerSkill.createMany({
+            data: categoryIds.map((categoryId) => ({
+              workerUserId: userId, categoryId, skillName: null, proficiency: 'BASIC'
+            }))
+          });
+        }
+        return { ...profile, categoryIds };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error: unknown) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034') {
+        throw new ConflictException('Worker profile changed concurrently. Refresh and try again.');
       }
-      return { ...profile, categoryIds };
-    });
+      throw error;
+    }
   }
 
-  async updateAvailability(userId: string, input: WorkerAvailabilityDto) {
+    async updateAvailability(userId: string, input: WorkerAvailabilityDto) {
     const result = await this.prisma.workerProfile.updateMany({
       where: { userId },
       data: {
