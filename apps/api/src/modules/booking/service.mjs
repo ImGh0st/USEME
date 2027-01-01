@@ -19,14 +19,22 @@ const MAX_QUOTE_MAJOR_UNITS = 1_000_000;
 
 function readMinorAmount(input, currency, legacyField, label) {
   const normalizedCurrency = normalizeCurrencyCode(currency);
+  const parseIntegerMinor = (value) => {
+    if (typeof value === 'number' && Number.isSafeInteger(value)) return value;
+    if (typeof value === 'string' && /^(?:0|[1-9][0-9]*)$/.test(value)) {
+      const parsed = Number(value);
+      if (Number.isSafeInteger(parsed)) return parsed;
+    }
+    throw new AuthError(label + ' must be a safe integer number of minor units.');
+  };
   let amount;
   if (input.amountMinor !== undefined) {
-    amount = Number(input.amountMinor);
+    amount = parseIntegerMinor(input.amountMinor);
   } else if (input.amount !== undefined) {
     try { amount = parseAmountToMinorUnits(input.amount, normalizedCurrency); }
     catch (error) { throw new AuthError(error.message); }
   } else if (input[legacyField] !== undefined && normalizedCurrency === 'INR') {
-    amount = Number(input[legacyField]);
+    amount = parseIntegerMinor(input[legacyField]);
   } else {
     throw new AuthError('Provide ' + label + ' as amountMinor or a decimal amount in ' + normalizedCurrency + '.');
   }
