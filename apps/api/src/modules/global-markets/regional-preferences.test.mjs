@@ -19,6 +19,16 @@ test('regional preferences canonicalize valid BCP 47 language and locale tags', 
   assert.equal(value.currency, 'INR');
 });
 
+test('BCP 47 tags are canonicalized regardless of input casing and support script/region subtags', () => {
+  const value = normalizeRegionalPreferences({
+    locale: 'TE-in',
+    languageProfile: { display: 'zh-hant-tw', speaking: 'sr-latn-rs' }
+  });
+  assert.equal(value.locale, 'te-IN');
+  assert.equal(value.languageProfile.display, 'zh-Hant-TW');
+  assert.equal(value.languageProfile.speaking, 'sr-Latn-RS');
+});
+
 test('regional preferences reject invalid countries, locales, currencies, time zones and unknown fields', () => {
   assert.throws(() => normalizeRegionalPreferences({ countryCode: 'IND' }), /ISO 3166-1/);
   assert.throws(() => normalizeRegionalPreferences({ locale: 'not a locale' }), /BCP 47/);
