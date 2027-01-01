@@ -41,7 +41,7 @@ The API includes an optional, server-side text assistant using the Responses API
 
 Account-level country, locale, currency preference, time zone and eight language-purpose preferences are available through `/api/me/preferences`. The public currency catalogue uses Node's ICU/ECMA-402 runtime data for ISO currency names, symbols and minor-unit precision. Valid BCP 47 tags can be stored across the language-purpose fields.
 
-This is a foundation, not a claim of completed worldwide localization: the web/PWA currently has reviewed starter UI packs for 11 languages across its primary journeys; other pages and dynamic content may fall back to English. Machine translation and voice providers are not connected by default; live FX conversion is not configured. Existing transaction values must remain in their original transaction currency until a trusted rate and conversion/rounding policy is integrated.
+This is a foundation, not a claim of completed worldwide localization: the web/PWA currently has reviewed starter UI packs for 11 languages across its primary journeys; visitors may choose a display language before registration and sync device-stored guest preferences after signing in. Other pages and dynamic content may fall back to English. Machine translation and voice providers are not connected by default; live FX conversion is not configured. Existing transaction values must remain in their original transaction currency until a trusted rate and conversion/rounding policy is integrated.
 
 See [Globalization and regional preferences](docs/GLOBALIZATION.md) for data rules and integration boundaries.
 
