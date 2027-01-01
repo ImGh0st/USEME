@@ -118,4 +118,9 @@ BEGIN SELECT RAISE(ABORT, 'Booking offer currency must match parent booking curr
     () => db.prepare("UPDATE booking_offers SET currency = 'EUR' WHERE id = ?").run('legacy-offer'),
     /Booking offer currency must match parent booking currency/
   );
+  assert.throws(
+    () => db.prepare(`INSERT INTO booking_offers (id,booking_id,worker_user_id,message,amount_paise,amount_minor,currency,created_at)
+      VALUES ('mismatched-offer','legacy-booking','legacy-customer','Wrong currency',0,100,'EUR','2026-01-02')`).run(),
+    /Booking offer currency must match parent booking currency/
+  );
 });
