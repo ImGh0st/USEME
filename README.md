@@ -51,6 +51,8 @@ Account-level country, locale, currency preference, time zone and eight language
 
 This is a foundation, not a claim of completed worldwide localization: the web/PWA currently has initial UI starter packs for 11 languages across its primary journeys; visitors may choose a display language before registration and sync device-stored guest preferences after signing in. Other pages and dynamic content may fall back to English; native-speaker review and terminology QA are still required before public launch. Machine translation and voice providers are not connected by default; live FX conversion is not configured. Existing transaction values must remain in their original transaction currency until a trusted rate and conversion/rounding policy is integrated.
 
+New bookings now snapshot the selected currency; worker quotes, line items, booking totals and customer-approved additional work use currency-specific integer minor units, and the API rejects quotes that do not match the booking currency. This remains a booking-flow increment on the SQLite runtime: foreign-exchange conversion and currency-aware payment settlement/refund/payout are not activated, and other financial modules still need end-to-end currency review.
+
 See [Globalization and regional preferences](docs/GLOBALIZATION.md) for data rules and integration boundaries.
 
 ## Native mobile client
