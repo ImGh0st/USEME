@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException
 } from '@nestjs/common';
 import { randomBytes, createHash, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
@@ -19,8 +20,12 @@ function policyAcceptanceRequired(): boolean {
 
 const DUMMY_HASH = 'scrypt$00000000000000000000000000000000$' + '00'.repeat(64);
 
-function tokenHash(token: string): Buffer {
-  return createHash('sha256').update(token).digest();
+function tokenHash(token: string) {
+  return Uint8Array.from(createHash('sha256').update(token).digest());
+}
+
+function addressHash(address: string) {
+  return Uint8Array.from(createHash('sha256').update(address).digest());
 }
 
 async function hashPassword(password: string): Promise<string> {
@@ -59,7 +64,7 @@ export class AuthService {
         tokenHash: tokenHash(token),
         expiresAt,
         deviceLabel: String(meta.userAgent ?? '').slice(0, 160) || null,
-        ipHash: meta.ip ? createHash('sha256').update(meta.ip).digest() : undefined
+        ipHash: meta.ip ? addressHash(meta.ip) : undefined
       }
     });
     return token;
@@ -156,7 +161,7 @@ export class AuthService {
             tokenHash: tokenHash(rawToken),
             expiresAt,
             deviceLabel: String(meta.userAgent ?? '').slice(0, 160) || null,
-            ipHash: meta.ip ? createHash('sha256').update(meta.ip).digest() : undefined
+            ipHash: meta.ip ? addressHash(meta.ip) : undefined
           }
         });
         return tx.user.findUniqueOrThrow({

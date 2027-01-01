@@ -1,4 +1,4 @@
-import { CanActivate, ExecutionContext, Injectable, TooManyRequestsException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { RedisService } from '../../redis/redis.service.js';
 import { AuthenticatedRequest } from './current-user.decorator.js';
@@ -20,7 +20,7 @@ export class RateLimitGuard implements CanActivate {
     const key = `useme:ratelimit:v1:${isAuth ? 'auth' : 'api'}:${createHash('sha256').update(actor).digest('hex')}:${String(path).slice(0, 120)}`;
     const count = await this.redis.incrementWindow(key, windowSeconds);
     if (count > limit) {
-      throw new TooManyRequestsException('Request rate limit reached. Please try again later.');
+      throw new HttpException('Request rate limit reached. Please try again later.', HttpStatus.TOO_MANY_REQUESTS);
     }
     return true;
   }
