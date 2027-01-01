@@ -31,7 +31,7 @@ test('BCP 47 tags are canonicalized regardless of input casing and support scrip
 
 test('regional preferences reject invalid countries, locales, currencies, time zones and unknown fields', () => {
   assert.throws(() => normalizeRegionalPreferences({ countryCode: 'IND' }), /ISO 3166-1/);
-  assert.throws(() => normalizeRegionalPreferences({ locale: 'not a locale' }), /BCP 47/);
+  assert.throws(() => normalizeRegionalPreferences({ locale: 'not a locale' }), /language tag format/);
   assert.throws(() => normalizeRegionalPreferences({ currency: 'ZZZ' }), /Unsupported currency/);
   assert.throws(() => normalizeRegionalPreferences({ timeZone: 'Mars/Olympus' }), /time-zone/);
   assert.throws(() => normalizeRegionalPreferences({ isAdmin: true }), /Unsupported preference field/);
