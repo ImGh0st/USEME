@@ -113,3 +113,33 @@ jobs:
 
       - name: Generate the typed Prisma 7 client
         run: npx prisma generate --config=prisma.config.mjs
+
+  mobile-client:
+    name: Expo mobile typecheck and platform bundle export
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+
+      - name: Install mobile dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Verify Expo SDK dependency compatibility
+        run: npx expo install --check
+
+      - name: Type-check native client
+        run: npx tsc --noEmit
+
+      - name: Export Android bundle
+        run: npx expo export --platform android --output-dir dist-android
+
+      - name: Export iOS bundle
+        run: npx expo export --platform ios --output-dir dist-ios
