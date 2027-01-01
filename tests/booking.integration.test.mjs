@@ -911,6 +911,10 @@ test('booking currency is snapshotted and quotations/additional work use exact I
   assert.equal(offer.amountPaise, null);
   assert.equal(offer.lineItems[0].amountMinor, 12345);
   assert.equal(offer.lineItems[0].amountPaise, null);
+  const offerStorage = app.db.prepare('SELECT amount_paise AS legacyPaise, amount_minor AS amountMinor, currency FROM booking_offers WHERE id = ?').get(offer.id);
+  assert.deepEqual({ ...offerStorage }, { legacyPaise: 0, amountMinor: 12345, currency: 'USD' });
+  const lineStorage = app.db.prepare('SELECT amount_paise AS legacyPaise, amount_minor AS amountMinor FROM booking_offer_line_items WHERE offer_id = ?').get(offer.id);
+  assert.deepEqual({ ...lineStorage }, { legacyPaise: 0, amountMinor: 12345 });
 
   const accepted = await customer.request('/api/bookings/' + bookingId + '/select-offer', {
     method: 'POST', status: 200, body: { offerId: offer.id },
@@ -926,6 +930,8 @@ test('booking currency is snapshotted and quotations/additional work use exact I
   assert.equal(change.payload.changeRequest.additionalAmountMinor, 1200);
   assert.equal(change.payload.changeRequest.additionalAmountPaise, null);
   assert.equal(change.payload.changeRequest.currency, 'USD');
+  const changeStorage = app.db.prepare('SELECT additional_amount_paise AS legacyPaise, additional_amount_minor AS amountMinor FROM booking_change_requests WHERE id = ?').get(change.payload.changeRequest.id);
+  assert.deepEqual({ ...changeStorage }, { legacyPaise: 0, amountMinor: 1200 });
 
   const approved = await customer.request('/api/bookings/' + bookingId + '/change-requests/' + change.payload.changeRequest.id + '/respond', {
     method: 'POST', status: 200, body: { decision: 'APPROVE' },
