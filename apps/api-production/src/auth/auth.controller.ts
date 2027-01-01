@@ -22,10 +22,11 @@ export class AuthController {
   private deliverSession(
     response: Response,
     client: string,
-    result: { user: unknown; token: string; expiresAt: Date }
+    result: { user: unknown; token: string; expiresAt: Date },
+    statusCode: number
   ) {
     if (client === 'mobile') {
-      return response.json({ user: result.user, accessToken: result.token, expiresAt: result.expiresAt });
+      return response.status(statusCode).json({ user: result.user, accessToken: result.token, expiresAt: result.expiresAt });
     }
     const secure = process.env.COOKIE_SECURE === 'true' || (process.env.COOKIE_SECURE === undefined && process.env.NODE_ENV === 'production');
     response.cookie('useme_session', result.token, {
@@ -36,7 +37,7 @@ export class AuthController {
       expires: result.expiresAt,
       maxAge: Math.max(0, result.expiresAt.getTime() - Date.now())
     });
-    return response.json({ user: result.user, expiresAt: result.expiresAt });
+    return response.status(statusCode).json({ user: result.user, expiresAt: result.expiresAt });
   }
 
   @Post('register')
@@ -47,7 +48,7 @@ export class AuthController {
     @Headers('x-useme-client') client = 'web'
   ) {
     const result = await this.auth.register(body, authMeta(request, client));
-    return this.deliverSession(response, client, result);
+    return this.deliverSession(response, client, result, 201);
   }
 
   @Post('login')
@@ -59,7 +60,7 @@ export class AuthController {
     @Headers('x-useme-client') client = 'web'
   ) {
     const result = await this.auth.login(body, authMeta(request, client));
-    return this.deliverSession(response, client, result);
+    return this.deliverSession(response, client, result, 200);
   }
 
   @Post('logout')
