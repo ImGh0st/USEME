@@ -32,7 +32,6 @@ test('locale tags select language packs across regional subtags', () => {
   assert.equal(i18n.languageFor('te-IN'), 'te');
   assert.equal(i18n.languageFor('hi-Latn-IN'), 'en');
   assert.equal(i18n.languageFor('ur-PK'), 'ur');
-  assert.equal(i18n.languageFor('hi-Latn-IN'), 'en');
   assert.equal(i18n.languageFor('ar-SA'), 'en');
   assert.equal(i18n.translate('nav.activity', 'te-IN'), 'నా కార్యకలాపాలు');
   assert.equal(i18n.translate('nav.discover', 'hi-IN'), 'खोजें');
@@ -73,11 +72,11 @@ test('apply localizes text, placeholders and page language with safe RTL directi
   assert.equal(result.language, 'ur');
   assert.equal(attributes.lang, 'ur-PK');
   assert.equal(attributes.dir, 'rtl');
+  assert.equal(textNodes[0].textContent, 'دریافت کریں');
+  assert.notEqual(placeholderNodes[0].attributes.placeholder, 'Search');
   i18n.apply(fakeDocument, 'ar-SA');
   assert.equal(attributes.dir, 'ltr', 'unsupported Arabic UI pack falls back to left-to-right English');
   assert.equal(attributes.lang, 'en', 'accessibility language matches English fallback content');
-  assert.equal(textNodes[0].textContent, 'دریافت کریں');
-  assert.notEqual(placeholderNodes[0].attributes.placeholder, 'Search');
 });
 
 test('left-to-right language selection restores document direction', () => {
