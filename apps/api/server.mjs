@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './src/config.mjs';
+import { createMemoryRateLimiter } from './src/security/rate-limiter.mjs';
 import { createDatabase, recordAudit } from './src/db/database.mjs';
 import { createAuthService, AuthError } from './src/modules/auth/service.mjs';
 import { createMarketplaceService } from './src/modules/marketplace/service.mjs';
@@ -137,17 +138,12 @@ export function createApp(overrides = {}) {
   const regionalPreferences = createRegionalPreferencesService(db);
   const aiAssistant = createAIService(config, overrides.aiFetchImpl ?? globalThis.fetch);
   auth.bootstrapAdmin();
-  const loginAttempts = new Map();
-  const contentRightsAttempts = new Map();
-  const aiAttempts = new Map();
+  // The in-process limiter is deliberately bounded and fails closed at capacity.
+  // Multi-instance deployments must replace it with a shared Redis-backed limiter.
+  const rateLimiter = createMemoryRateLimiter({ maxBuckets: 50_000 });
 
   function consumeAuthAttempt(key, limit, windowMs = 60_000) {
-    const timestamp = Date.now();
-    const bucket = loginAttempts.get(key) ?? { count: 0, reset: timestamp + windowMs };
-    if (timestamp > bucket.reset) { bucket.count = 0; bucket.reset = timestamp + windowMs; }
-    bucket.count += 1;
-    loginAttempts.set(key, bucket);
-    return bucket.count <= limit;
+    return rateLimiter.consume(`auth:${key}`, limit, windowMs);
   }
 
   const server = http.createServer({ maxHeaderSize: 16 * 1024 }, async (req, res) => {
@@ -204,10 +200,9 @@ export function createApp(overrides = {}) {
           throw new AuthError('Missing same-origin request token or native bearer credential.', 403);
         }
         if (method === 'POST' && pathname === '/api/content-rights/reports') {
-          const bucket = contentRightsAttempts.get(ip) ?? { count: 0, resetAt: Date.now() + 60 * 60_000 };
-          if (Date.now() > bucket.resetAt) { bucket.count = 0; bucket.resetAt = Date.now() + 60 * 60_000; }
-          bucket.count += 1; contentRightsAttempts.set(ip, bucket);
-          if (bucket.count > 5) throw new AuthError('Too many intellectual-property reports from this connection. Please contact support if this is urgent.', 429);
+          if (!rateLimiter.consume(`content-rights:${ip}`, 5, 60 * 60_000)) {
+            throw new AuthError('Too many intellectual-property reports from this connection. Please contact support if this is urgent.', 429);
+          }
           const sourceIpHash = createHmac('sha256', config.sensitiveDataKey).update(ip).digest('hex');
           return json(res, 201, { report: contentRights.submitReport(await readJson(req, 16 * 1024), sourceIpHash) });
         }
@@ -302,11 +297,9 @@ export function createApp(overrides = {}) {
           if (!aiAssistant.capabilities().configured) {
             throw new AuthError('USEME AI is not configured. No AI request was sent.', 503);
           }
-          const bucket = aiAttempts.get(current.userId) ?? { count: 0, resetAt: Date.now() + 10 * 60_000 };
-          if (Date.now() > bucket.resetAt) { bucket.count = 0; bucket.resetAt = Date.now() + 10 * 60_000; }
-          bucket.count += 1;
-          aiAttempts.set(current.userId, bucket);
-          if (bucket.count > 10) throw new AuthError('AI assistance rate limit reached. Try again later.', 429);
+          if (!rateLimiter.consume(`ai:${current.userId}`, 10, 10 * 60_000)) {
+            throw new AuthError('AI assistance rate limit reached. Try again later.', 429);
+          }
           const body = await readJson(req, 16 * 1024);
           if (body.aiProcessingConsent !== true) {
             throw new AuthError('Explicit AI-processing consent is required for each request.', 400);
