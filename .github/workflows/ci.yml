@@ -269,21 +269,21 @@ jobs:
           fi
           for migration in "${migrations[@]}"; do
             echo "Applying ${migration}"
-            psql --no-psqlrc --set ON_ERROR_STOP=1 \\
-              --host=127.0.0.1 --port=5432 --username=useme --dbname=useme \\
+            psql --no-psqlrc --set ON_ERROR_STOP=1 \
+              --host=127.0.0.1 --port=5432 --username=useme --dbname=useme \
               --file="${migration}"
           done
 
       - name: Seed the service catalogue
         run: |
-          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \\
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
             --username=useme --dbname=useme --file=db/postgres/seeds/001_service_catalog.sql
 
       - name: Verify production database contract
         run: |
-          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \\
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
             --username=useme --dbname=useme --command="
-              DO \\$\\$
+              DO \$\$
               BEGIN
                 IF to_regclass('public.users') IS NULL
                    OR to_regclass('public.bookings') IS NULL
@@ -292,7 +292,7 @@ jobs:
                   RAISE EXCEPTION 'Required USEME production tables are missing';
                 END IF;
               END
-              \\$\\$;
+              \$\$;
             "
 
       - name: Validate and generate Prisma client
