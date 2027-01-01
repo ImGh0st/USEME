@@ -845,3 +845,83 @@ test('malformed session cookie is rejected as unauthenticated, not treated as an
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: 'Authentication is required.' });
 });
+
+
+test('booking currency is snapshotted and quotations/additional work use exact ISO minor units', async (t) => {
+  const app = await setup(t);
+  const customer = client(app.baseUrl);
+  const worker = client(app.baseUrl);
+
+  await customer.request('/api/auth/register', { method: 'POST', status: 201, body: {
+    email: 'currency-customer@example.test', displayName: 'Currency Customer', password: 'SafePassword!234', role: 'customer',
+  } });
+  await customer.request('/api/me/preferences', { method: 'PATCH', status: 200, body: { currency: 'USD' } });
+
+  const categories = await customer.request('/api/marketplace/categories');
+  const category = categories.payload.categories.find((item) => item.slug === 'handyman-service');
+  assert.ok(category);
+
+  const bookingResponse = await customer.request('/api/bookings', { method: 'POST', status: 201, body: {
+    categoryId: category.id, title: 'Repair a kitchen cabinet', description: 'The cabinet hinge is loose.',
+    serviceAddress: 'Benz Circle, Vijayawada',
+  } });
+  const bookingId = bookingResponse.payload.booking.id;
+  assert.equal(bookingResponse.payload.booking.currency, 'USD');
+  assert.equal(bookingResponse.payload.booking.agreedAmountMinor, null);
+  assert.equal(bookingResponse.payload.booking.agreedAmountPaise, null);
+
+  const workerResponse = await worker.request('/api/auth/register', { method: 'POST', status: 201, body: {
+    email: 'currency-worker@example.test', displayName: 'Currency Worker', password: 'AnotherSafe!234', role: 'worker',
+  } });
+  assert.ok(workerResponse.payload.user.roles.includes('worker'));
+  await worker.request('/api/worker/profile', { method: 'PUT', status: 200, body: {
+    headline: 'Cabinet repair specialist', bio: 'Furniture repair and fitting.', experienceYears: 5, categoryIds: [category.id],
+  } });
+
+  const opportunities = await worker.request('/api/worker/opportunities');
+  assert.equal(opportunities.payload.opportunities[0].currency, 'USD');
+
+  const oldPaisePayload = await worker.request('/api/bookings/' + bookingId + '/offers', { method: 'POST', body: {
+    lineItems: [{ itemType: 'LABOUR', description: 'Cabinet repair labour', amountPaise: 12000 }],
+  } });
+  assert.equal(oldPaisePayload.response.status, 400, 'legacy paise fields cannot be used for non-INR bookings');
+
+  const wrongCurrency = await worker.request('/api/bookings/' + bookingId + '/offers', { method: 'POST', body: {
+    currency: 'EUR', lineItems: [{ itemType: 'LABOUR', description: 'Cabinet repair labour', amountMinor: 12000, currency: 'EUR' }],
+  } });
+  assert.equal(wrongCurrency.response.status, 400, 'a quote cannot change the currency selected at booking creation');
+
+  const offerResponse = await worker.request('/api/bookings/' + bookingId + '/offers', { method: 'POST', status: 201, body: {
+    currency: 'USD',
+    lineItems: [{ itemType: 'LABOUR', description: 'Cabinet repair labour', amountMinor: 12345, currency: 'USD' }],
+  } });
+  const offer = offerResponse.payload.offer;
+  assert.equal(offer.amountMinor, 12345);
+  assert.equal(offer.currency, 'USD');
+  assert.equal(offer.amountPaise, null);
+  assert.equal(offer.lineItems[0].amountMinor, 12345);
+  assert.equal(offer.lineItems[0].amountPaise, null);
+
+  const accepted = await customer.request('/api/bookings/' + bookingId + '/select-offer', {
+    method: 'POST', status: 200, body: { offerId: offer.id },
+  });
+  assert.equal(accepted.payload.booking.agreedAmountMinor, 12345);
+  assert.equal(accepted.payload.booking.agreedAmountPaise, null);
+
+  await worker.request('/api/bookings/' + bookingId + '/status', { method: 'POST', status: 200, body: { status: 'EN_ROUTE' } });
+  await worker.request('/api/bookings/' + bookingId + '/status', { method: 'POST', status: 200, body: { status: 'ARRIVED' } });
+  const change = await worker.request('/api/bookings/' + bookingId + '/change-requests', { method: 'POST', status: 201, body: {
+    description: 'Replace the damaged cabinet hinge.', additionalAmountMinor: 1200, currency: 'USD',
+  } });
+  assert.equal(change.payload.changeRequest.additionalAmountMinor, 1200);
+  assert.equal(change.payload.changeRequest.additionalAmountPaise, null);
+  assert.equal(change.payload.changeRequest.currency, 'USD');
+
+  const approved = await customer.request('/api/bookings/' + bookingId + '/change-requests/' + change.payload.changeRequest.id + '/respond', {
+    method: 'POST', status: 200, body: { decision: 'APPROVE' },
+  });
+  assert.equal(approved.payload.booking.agreedAmountMinor, 13545);
+  assert.equal(approved.payload.booking.agreedAmountPaise, null);
+  assert.equal(approved.payload.booking.changeRequests[0].additionalAmountMinor, 1200);
+  assert.equal(approved.payload.booking.changeRequests[0].additionalAmountPaise, null);
+});
