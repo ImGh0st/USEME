@@ -27,7 +27,7 @@ export class AuthController {
     if (client === 'mobile') {
       return response.json({ user: result.user, accessToken: result.token, expiresAt: result.expiresAt });
     }
-    const secure = process.env.COOKIE_SECURE === 'true';
+    const secure = process.env.COOKIE_SECURE === 'true' || (process.env.COOKIE_SECURE === undefined && process.env.NODE_ENV === 'production');
     response.cookie('useme_session', result.token, {
       httpOnly: true,
       secure,
@@ -72,7 +72,7 @@ export class AuthController {
     @Headers('x-useme-client') client = 'web'
   ) {
     await this.auth.logout(user.sessionId);
-    if (client !== 'mobile') response.clearCookie('useme_session', { httpOnly: true, secure: process.env.COOKIE_SECURE === 'true', sameSite: 'lax', path: '/' });
+    if (client !== 'mobile') response.clearCookie('useme_session', { httpOnly: true, secure: process.env.COOKIE_SECURE === 'true' || (process.env.COOKIE_SECURE === undefined && process.env.NODE_ENV === 'production'), sameSite: 'lax', path: '/' });
     return response.json({ success: true });
   }
 
