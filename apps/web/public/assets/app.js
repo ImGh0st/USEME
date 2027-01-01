@@ -6,8 +6,10 @@ const formatMoney = (minorUnits, currency = 'INR') => {
   const code = /^[A-Z]{3}$/.test(String(currency)) ? currency : 'INR';
   let amount;
   if (typeof minorUnits === 'bigint') amount = minorUnits;
-  else if (Number.isSafeInteger(Number(minorUnits)) && String(minorUnits).trim() !== '') amount = BigInt(Number(minorUnits));
-  else return '—';
+  else if (typeof minorUnits === 'number' && Number.isSafeInteger(minorUnits)) amount = BigInt(minorUnits);
+  else if (typeof minorUnits === 'string' && /^(?:0|[1-9][0-9]*)$/.test(minorUnits)) {
+    amount = BigInt(minorUnits);
+  } else return '—';
   if (amount < 0n) return '—';
   const locale = state.preferences?.locale || 'en-IN';
   const precision = currencyPrecision(code);
