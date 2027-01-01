@@ -86,7 +86,7 @@ export function createBookingService(db) {
   function getBooking(id, viewerId, includePrivate = false) {
     const booking = db.prepare(`SELECT b.id, b.customer_user_id AS customerUserId, b.worker_user_id AS workerUserId,
       b.category_id AS categoryId, b.title, b.description, b.service_address AS serviceAddress, b.latitude, b.longitude,
-      b.urgency, b.status, b.agreed_amount_paise AS agreedAmountPaise, b.currency,
+      b.urgency, b.status, b.agreed_amount_minor AS agreedAmountMinor,\n      CASE WHEN b.currency = 'INR' THEN b.agreed_amount_minor ELSE NULL END AS agreedAmountPaise, b.currency,
       b.created_at AS createdAt, b.updated_at AS updatedAt, sc.name AS categoryName,
       customer.display_name AS customerName, worker.display_name AS workerName
       FROM bookings b JOIN service_categories sc ON sc.id = b.category_id
@@ -99,11 +99,14 @@ export function createBookingService(db) {
     const isWorker = isAssignedWorker || hasOffer;
     if (!isOwner && !isWorker && !includePrivate) throw new AuthError('You do not have access to this booking.', 403);
     booking.offers = db.prepare(`SELECT bo.id, bo.worker_user_id AS workerUserId, u.display_name AS workerName,
-      bo.message, bo.amount_paise AS amountPaise, bo.estimated_minutes AS estimatedMinutes,
+      bo.message, bo.amount_minor AS amountMinor,
+      CASE WHEN bo.currency = 'INR' THEN bo.amount_minor ELSE NULL END AS amountPaise,
+      bo.currency, bo.estimated_minutes AS estimatedMinutes,
       bo.estimated_min_minutes AS estimatedMinMinutes, bo.estimated_max_minutes AS estimatedMaxMinutes, bo.status, bo.created_at AS createdAt
       FROM booking_offers bo JOIN users u ON u.id = bo.worker_user_id WHERE bo.booking_id = ? ORDER BY bo.created_at`).all(id)
       .map((offer) => ({ ...offer, lineItems: db.prepare(`SELECT id, item_type AS itemType, description,
-        amount_paise AS amountPaise, sort_order AS sortOrder FROM booking_offer_line_items WHERE offer_id = ? ORDER BY sort_order`).all(offer.id) }));
+        amount_minor AS amountMinor, sort_order AS sortOrder FROM booking_offer_line_items WHERE offer_id = ? ORDER BY sort_order`).all(offer.id)
+        .map((item) => ({ ...item, amountPaise: offer.currency === 'INR' ? item.amountMinor : null, currency: offer.currency })) }));
     booking.events = db.prepare(`SELECT event_type AS eventType, from_status AS fromStatus, to_status AS toStatus,
       note, created_at AS createdAt FROM booking_events WHERE booking_id = ? ORDER BY created_at`).all(id);
     booking.changeRequests = db.prepare(`SELECT id, worker_user_id AS workerUserId, description,
@@ -135,7 +138,7 @@ export function createBookingService(db) {
   function listForUser(userId) {
     return db.prepare(`SELECT b.id, b.title, b.description, b.status, b.urgency,
       CASE WHEN b.customer_user_id = ? OR b.worker_user_id = ? THEN b.service_address ELSE 'Exact location shared after provider assignment.' END AS serviceAddress,
-      b.agreed_amount_paise AS agreedAmountPaise, b.currency, b.created_at AS createdAt,
+      b.agreed_amount_minor AS agreedAmountMinor, CASE WHEN b.currency = 'INR' THEN b.agreed_amount_minor ELSE NULL END AS agreedAmountPaise, b.currency, b.created_at AS createdAt,
       sc.name AS categoryName,
       CASE WHEN b.customer_user_id = ? OR b.worker_user_id = ? THEN customer.display_name ELSE 'Customer' END AS customerName,
       worker.display_name AS workerName,
