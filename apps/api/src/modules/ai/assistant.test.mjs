@@ -52,7 +52,7 @@ test('AI calls Responses API with bounded instructions, store=false and human re
   let request;
   const service = createAIService({
     aiProviderApiKey: 'server-only-secret',
-    aiModel: 'gpt-6-luna',
+    aiModel: 'mock-model',
     aiTimeoutMs: 5000
   }, async (url, options) => {
     request = { url, options, body: JSON.parse(options.body) };
@@ -76,7 +76,7 @@ test('AI calls Responses API with bounded instructions, store=false and human re
 });
 
 test('translation requires a valid target language and returns canonical language metadata', async () => {
-  const service = createAIService({ aiProviderApiKey: 'test-secret' }, async () => successfulResponse('నమస్కారం'));
+  const service = createAIService({ aiProviderApiKey: 'test-secret', aiModel: 'mock-model' }, async () => successfulResponse('నమస్కారం'));
   await assert.rejects(service.assist({
     task: 'TRANSLATE',
     text: 'Hello',
@@ -96,13 +96,22 @@ test('translation requires a valid target language and returns canonical languag
 });
 
 test('AI provider failures are mapped to safe service errors', async () => {
-  const throttled = createAIService({ aiProviderApiKey: 'test-secret' }, async () => new Response('', { status: 429 }));
+  const throttled = createAIService({ aiProviderApiKey: 'test-secret', aiModel: 'mock-model' }, async () => new Response('', { status: 429 }));
   await assert.rejects(throttled.assist({
     task: 'NEED_CLARIFICATION', text: 'Need a repair', consent: true
   }), (error) => error.status === 429);
 
-  const unavailable = createAIService({ aiProviderApiKey: 'test-secret' }, async () => { throw new Error('network down'); });
+  const unavailable = createAIService({ aiProviderApiKey: 'test-secret', aiModel: 'mock-model' }, async () => { throw new Error('network down'); });
   await assert.rejects(unavailable.assist({
     task: 'NEED_CLARIFICATION', text: 'Need a repair', consent: true
   }), (error) => error.status === 502);
+});
+
+
+test('AI refuses to call a provider without an explicit model configuration', async () => {
+  let calls = 0;
+  const service = createAIService({ aiProviderApiKey: 'server-only-test-key' }, async () => { calls += 1; return successfulResponse('not sent'); });
+  await assert.rejects(service.assist({ task: 'SERVICE_REQUEST_DRAFT', text: 'Tap is leaking', consent: true }),
+    (error) => error instanceof AIServiceError && error.status === 503 && /model configured/i.test(error.message));
+  assert.equal(calls, 0);
 });
