@@ -162,6 +162,11 @@ const categories = await get('services/categories');
 assert.equal(categories.status, 200);
 const categoryPayload = await categories.json();
 assert.ok(Array.isArray(categoryPayload.categories));
+const mobileCategoriesResponse = await get('marketplace/categories');
+assert.equal(mobileCategoriesResponse.status, 200);
+const mobileCategories = await mobileCategoriesResponse.json();
+assert.ok(Array.isArray(mobileCategories.categories));
+assert.ok(mobileCategories.categories.some((item) => item.parentId && item.availabilityStatus === 'AVAILABLE'));
 function flatten(items) {
   return items.flatMap((item) => [item, ...flatten(item.children || [])]);
 }
@@ -212,12 +217,14 @@ const newPasswordLogin = await get('auth/login', {
 assert.equal(newPasswordLogin.status, 200);
 
 const bookingAddress = 'Smoke Test Street 123, Vijayawada';
-const addSkill = await get('workers/me/skills', {
-  method: 'POST',
+const updateWorkerProfile = await get('worker/profile', {
+  method: 'PUT',
   headers: mobileHeaders,
-  body: JSON.stringify({ categoryId: bookableCategory.id, proficiency: 'BASIC' })
+  body: JSON.stringify({ headline: 'Independent service professional', bio: 'Smoke-tested worker profile.', experienceYears: 2, categoryIds: [bookableCategory.id] })
 });
-assert.equal(addSkill.status, 201);
+assert.equal(updateWorkerProfile.status, 200);
+const updatedWorkerProfile = (await updateWorkerProfile.json()).profile;
+assert.deepEqual(updatedWorkerProfile.categoryIds, [bookableCategory.id]);
 
 const bookingCreate = await get('bookings', {
   method: 'POST',
@@ -234,7 +241,7 @@ assert.equal(bookingCreate.status, 201);
 const createdBooking = await bookingCreate.json();
 const bookingId = createdBooking.booking.id;
 
-const opportunitiesResponse = await get('bookings/opportunities', { headers: mobileHeaders });
+const opportunitiesResponse = await get('worker/opportunities', { headers: mobileHeaders });
 assert.equal(opportunitiesResponse.status, 200);
 const opportunities = await opportunitiesResponse.json();
 assert.ok(opportunities.opportunities.some((item) => item.id === bookingId));
@@ -247,9 +254,10 @@ const quote = await get(`bookings/${bookingId}/offers`, {
     message: 'Itemised test quotation',
     estimatedMinMinutes: 30,
     estimatedMaxMinutes: 60,
+    currency: 'INR',
     lineItems: [
-      { itemType: 'LABOUR', description: 'Inspection and labour', amountMinor: 120000 },
-      { itemType: 'PARTS', description: 'Replacement part', amountMinor: 45000 }
+      { itemType: 'LABOUR', description: 'Inspection and labour', amountMinor: 120000, currency: 'INR' },
+      { itemType: 'PARTS', description: 'Replacement part', amountMinor: 45000, currency: 'INR' }
     ]
   })
 });
