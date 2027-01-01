@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { recordAudit, withTransaction } from '../../db/database.mjs';
 import { AuthError } from '../auth/service.mjs';
+import { getCurrencyMinorUnits, parseAmountToMinorUnits } from '../global-markets/money.mjs';
+import { normalizeCurrencyCode } from '../global-markets/regional-preferences.mjs';
 
 const now = () => new Date().toISOString();
 const ACTIVE_REQUEST_STATES = new Set(['REQUESTED', 'MATCHING', 'OFFERS_RECEIVED']);
@@ -12,6 +14,32 @@ const TRANSITIONS = {
   IN_PROGRESS: new Set(['COMPLETED', 'CANCELLED']),
 };
 const CANCELABLE_STATES = new Set(['REQUESTED','MATCHING','OFFERS_RECEIVED','CONFIRMED','EN_ROUTE','ARRIVED','INSPECTION','AWAITING_APPROVAL','IN_PROGRESS']);
+
+const MAX_QUOTE_MAJOR_UNITS = 1_000_000;
+
+function readMinorAmount(input, currency, legacyField, label) {
+  const normalizedCurrency = normalizeCurrencyCode(currency);
+  let amount;
+  if (input.amountMinor !== undefined) {
+    amount = Number(input.amountMinor);
+  } else if (input.amount !== undefined) {
+    try { amount = parseAmountToMinorUnits(input.amount, normalizedCurrency); }
+    catch (error) { throw new AuthError(error.message); }
+  } else if (input[legacyField] !== undefined && normalizedCurrency === 'INR') {
+    amount = Number(input[legacyField]);
+  } else {
+    throw new AuthError('Provide ' + label + ' as amountMinor or a decimal amount in ' + normalizedCurrency + '.');
+  }
+  const maximum = MAX_QUOTE_MAJOR_UNITS * (10 ** getCurrencyMinorUnits(normalizedCurrency));
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > maximum) {
+    throw new AuthError(label + ' must be a positive integer number of ' + normalizedCurrency + ' minor units within the allowed limit.');
+  }
+  if (input.currency !== undefined && normalizeCurrencyCode(input.currency) !== normalizedCurrency) {
+    throw new AuthError('Quotation currency must match the booking currency (' + normalizedCurrency + ').');
+  }
+  return amount;
+}
+
 
 export function createBookingService(db) {
   function createBooking(customerId, input) {
@@ -39,11 +67,15 @@ export function createBookingService(db) {
     }
     const id = randomUUID();
     const timestamp = now();
+    let currency = 'INR';
+    const regional = db.prepare('SELECT currency FROM regional_preferences WHERE user_id = ?').get(customerId);
+    try { currency = normalizeCurrencyCode(regional?.currency ?? 'INR'); }
+    catch { throw new AuthError('Your preferred transaction currency is invalid. Update regional preferences before booking.'); }
     withTransaction(db, () => {
       db.prepare(`INSERT INTO bookings (id, customer_user_id, category_id, title, description, service_address,
-        latitude, longitude, urgency, status, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', ?, ?)`)
-        .run(id, customerId, categoryId, title, description, serviceAddress, latitude, longitude, urgency, timestamp, timestamp);
+        latitude, longitude, urgency, status, currency, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'REQUESTED', ?, ?, ?)`)
+        .run(id, customerId, categoryId, title, description, serviceAddress, latitude, longitude, urgency, currency, timestamp, timestamp);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, to_status, note, created_at)
         VALUES (?, ?, ?, 'BOOKING_CREATED', 'REQUESTED', '', ?)`).run(randomUUID(), id, customerId, timestamp);
       recordAudit(db, { actorUserId: customerId, action: 'BOOKING_CREATED', resourceType: 'booking', resourceId: id, metadata: { categoryId, urgency } });
