@@ -2,18 +2,21 @@ name: USEME CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "codex/**"]
   pull_request:
     branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: useme-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     name: Syntax and automated tests
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -28,3 +31,78 @@ jobs:
 
       - name: Run automated tests
         run: npm test
+
+  postgres-contract:
+    name: PostgreSQL migrations and Prisma schema
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_DB: useme
+          POSTGRES_USER: useme
+          POSTGRES_PASSWORD: useme_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U useme -d useme"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://useme:useme_ci_password@localhost:5432/useme?schema=public
+      PGPASSWORD: useme_ci_password
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Apply every PostgreSQL migration to a clean PostGIS database
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          migrations=(db/postgres/migrations/*.sql)
+          if [[ ${#migrations[@]} -eq 0 ]]; then
+            echo "No PostgreSQL migrations found."
+            exit 1
+          fi
+          for migration in "${migrations[@]}"; do
+            echo "Applying ${migration}"
+            psql --no-psqlrc --set ON_ERROR_STOP=1 \
+              --host=127.0.0.1 --port=5432 --username=useme --dbname=useme \
+              --file="${migration}"
+          done
+
+      - name: Verify required database extensions and tables
+        run: |
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
+            --username=useme --dbname=useme --command="
+              SELECT extname FROM pg_extension
+              WHERE extname IN ('postgis', 'pgcrypto', 'citext')
+              ORDER BY extname;
+              DO \$\$
+              BEGIN
+                IF to_regclass('public.users') IS NULL
+                   OR to_regclass('public.bookings') IS NULL
+                   OR to_regclass('public.ledger_journals') IS NULL
+                   OR to_regclass('public.category_interest_requests') IS NULL THEN
+                  RAISE EXCEPTION 'Required USEME tables are missing after migrations';
+                END IF;
+              END
+              \$\$;
+            "
+
+      - name: Validate Prisma schema against the PostgreSQL datasource
+        run: npx --yes prisma@6.19.0 validate --schema=db/postgres/schema.prisma
