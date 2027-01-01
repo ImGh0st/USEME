@@ -104,7 +104,7 @@ test('global currency catalogue and authenticated regional preferences API', asy
     const capabilitiesResponse = await request('/api/global-markets/capabilities');
     assert.equal(capabilitiesResponse.status, 200);
     const capabilities = await capabilitiesResponse.json();
-    assert.deepEqual(capabilities.capabilities.userInterfaceTranslationLocales, ['en']);
+    assert.deepEqual(capabilities.capabilities.userInterfaceTranslationLocales, ['en','te-IN','hi-IN','ta-IN','bn-IN','kn-IN','ml-IN','mr-IN','gu-IN','pa-IN','ur-IN']);
     assert.equal(capabilities.capabilities.machineTranslation.configured, false);
   } finally {
     await new Promise((resolve) => app.server.close(resolve));

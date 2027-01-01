@@ -25,7 +25,7 @@ The current rate limiter is process-local, 10 calls per user per 10 minutes. Bef
 
 ## Capability limits
 
-The adapter is disabled until a server-side key is configured. The project does not ship a key or return a canned substitute. Translation quality, supported language coverage and safety evaluation are not yet certified. The main UI is English-only. Visual AI, image/video diagnosis, smart ETA, worker scoring, autonomous decisions and AI-driven moderation remain separate blocked projects.
+The adapter is disabled until a server-side key is configured. The project does not ship a key or return a canned substitute. Translation quality, supported language coverage and safety evaluation are not yet certified. The web/PWA has initial starter packs for English, Telugu, Hindi, Tamil, Bengali, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Urdu across primary journeys; other pages and dynamic content may remain in English. Visual AI, image/video diagnosis, smart ETA, worker scoring, autonomous decisions and AI-driven moderation remain separate blocked projects.
 
 ## Current API
 

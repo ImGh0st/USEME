@@ -45,3 +45,10 @@
 .ai-assist-button{margin-top:12px;font-size:11px}
 .ai-assist-box .form-help{margin:9px 0 0;font-size:10px}
 .ai-assist-button:disabled{opacity:.65;cursor:wait}
+
+/* Layout direction follows the selected script; controls keep readable alignment. */
+html[dir="rtl"] body{direction:rtl}
+html[dir="rtl"] .desktop-nav,html[dir="rtl"] .top-actions{direction:rtl}
+html[dir="rtl"] .search-shell,html[dir="rtl"] .hero-actions{direction:rtl}
+html[dir="rtl"] .regional-preference-grid,html[dir="rtl"] .regional-language-grid{direction:rtl}
+html[dir="rtl"] input,html[dir="rtl"] textarea,html[dir="rtl"] select{text-align:start}

@@ -67,7 +67,7 @@ test('partial preferences update without resetting unrelated language settings',
 test('globalization capability report does not claim unconfigured translations or FX', () => {
   const capabilities = getGlobalizationCapabilities();
   assert.equal(capabilities.arbitraryValidLanguageTagsAccepted, true);
-  assert.deepEqual(capabilities.userInterfaceTranslationLocales, ['en']);
+  assert.deepEqual(capabilities.userInterfaceTranslationLocales, ['en','te-IN','hi-IN','ta-IN','bn-IN','kn-IN','ml-IN','mr-IN','gu-IN','pa-IN','ur-IN']);
   assert.equal(capabilities.machineTranslation.configured, false);
   assert.equal(capabilities.liveExchangeRates.configured, false);
 });

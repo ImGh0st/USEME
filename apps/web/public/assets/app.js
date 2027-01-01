@@ -2,6 +2,12 @@ const state = { user: null, preferences: null, categories: [], view: 'home', aut
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const formatMoney = (paise) => new Intl.NumberFormat(state.preferences?.locale || 'en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format((Number(paise) || 0) / 100);
+const currentUiLanguage = () => state.preferences?.languageProfile?.display || navigator.language || 'en';
+const uiText = (key, fallback) => globalThis.USEME_I18N?.translate(key, currentUiLanguage()) || fallback;
+function applyUiLanguage() {
+  globalThis.USEME_I18N?.apply(document, currentUiLanguage());
+  updateHeader();
+}
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
 
 async function api(url, options = {}) {
@@ -157,13 +163,92 @@ const LANGUAGE_FIELD_IDS = {
   notifications: 'language-notifications',
   subtitles: 'language-subtitles'
 };
+const GUEST_PREFERENCES_KEY = 'useme.regional-preferences.v1';
+
+function defaultGuestPreferences() {
+  const locale = globalThis.USEME_I18N?.canonicalize(navigator.language || 'en-IN') || 'en-IN';
+  let timeZone = 'Asia/Kolkata';
+  try { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || timeZone; } catch {}
+  const language = locale;
+  return {
+    countryCode: 'IN',
+    locale,
+    currency: 'INR',
+    timeZone,
+    languageProfile: Object.fromEntries(Object.keys(LANGUAGE_FIELD_IDS).map((key) => [key, language]))
+  };
+}
+
+function readGuestPreferences() {
+  const defaults = defaultGuestPreferences();
+  try {
+    const stored = JSON.parse(localStorage.getItem(GUEST_PREFERENCES_KEY) || 'null');
+    if (!stored || typeof stored !== 'object') return defaults;
+    return {
+      ...defaults,
+      ...stored,
+      languageProfile: { ...defaults.languageProfile, ...(stored.languageProfile || {}) }
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function canonicalGuestPreferences(input) {
+  const canonicalLanguage = (value) => {
+    try { return Intl.getCanonicalLocales(String(value || 'en').trim())[0]; }
+    catch { throw new Error('Enter a valid BCP 47 language tag, such as te-IN or hi-IN.'); }
+  };
+  const countryCode = String(input.countryCode || '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(countryCode)) throw new Error('Enter a two-letter country code.');
+  const countryName = new Intl.DisplayNames(['en'], { type: 'region' }).of(countryCode);
+  if (!countryName || countryName === countryCode || countryName === 'Unknown Region') throw new Error('Choose a valid ISO 3166-1 country code.');
+  const locale = canonicalLanguage(input.locale);
+  if (Intl.DateTimeFormat.supportedLocalesOf([locale]).length === 0) throw new Error('This browser does not support the selected locale.');
+  const currency = String(input.currency || '').trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw new Error('Choose a three-letter ISO currency code.');
+  try { new Intl.NumberFormat(locale, { style: 'currency', currency }).format(1); }
+  catch { throw new Error('Choose a valid locale and supported currency.'); }
+  let timeZone;
+  try { timeZone = new Intl.DateTimeFormat('en', { timeZone: input.timeZone }).resolvedOptions().timeZone; }
+  catch { throw new Error('Enter a valid IANA time zone, such as Asia/Kolkata.'); }
+  const languageProfile = Object.fromEntries(Object.entries(input.languageProfile || {}).map(([key, value]) => [key, canonicalLanguage(value)]));
+  return { countryCode, locale, currency, timeZone, languageProfile };
+}
+
+async function syncGuestPreferencesToAccount() {
+  if (!state.user) return null;
+  let guest = null;
+  try { guest = JSON.parse(localStorage.getItem(GUEST_PREFERENCES_KEY) || 'null'); } catch {}
+  if (guest) {
+    try {
+      const synced = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(guest) });
+      localStorage.removeItem(GUEST_PREFERENCES_KEY);
+      return synced.preferences;
+    } catch {
+      // Keep the device copy so a temporary network failure does not discard a guest's choice.
+    }
+  }
+  return (await api('/api/me/preferences')).preferences;
+}
+
 async function openRegionalPreferences() {
-  if (!state.user) { state.pendingIntent = { type: 'preferences' }; openAuth('login'); return; }
   clearError('#preferences-error');
   try {
-    const result = await api('/api/me/preferences');
-    state.preferences = result.preferences;
-    const prefs = result.preferences;
+    let prefs;
+    if (state.user) {
+      const result = await api('/api/me/preferences');
+      prefs = result.preferences;
+      state.preferences = prefs;
+    } else {
+      prefs = readGuestPreferences();
+      state.preferences = prefs;
+    }
+    applyUiLanguage();
+    const accountNote = $('#preferences-account-note');
+    if (accountNote) accountNote.textContent = state.user
+      ? 'These preferences sync with your USEME account.'
+      : 'No account is needed to choose a language. Guest preferences stay on this device and can sync after you sign in.';
     $('#preferences-country').value = prefs.countryCode;
     $('#preferences-locale').value = prefs.locale;
     $('#preferences-timezone').value = prefs.timeZone;
@@ -181,17 +266,17 @@ async function openRegionalPreferences() {
 function updateHeader() {
   const user = $('#header-user');
   const authButton = $('#auth-open');
-  if (state.user) { user.textContent = state.user.displayName; user.classList.remove('hidden'); authButton.textContent = 'Sign out'; authButton.dataset.action = 'signout'; }
-  else { user.classList.add('hidden'); authButton.textContent = 'Sign in'; authButton.dataset.action = 'auth'; }
+  if (state.user) { user.textContent = state.user.displayName; user.classList.remove('hidden'); authButton.textContent = uiText('header.signout', 'Sign out'); authButton.dataset.action = 'signout'; }
+  else { user.classList.add('hidden'); authButton.textContent = uiText('header.signin', 'Sign in'); authButton.dataset.action = 'auth'; }
 }
 async function refreshUser() {
   try { const result = await api('/api/me'); state.user = result.user; }
   catch { state.user = null; }
   if (state.user) {
-    try { state.preferences = (await api('/api/me/preferences')).preferences; }
+    try { state.preferences = await syncGuestPreferencesToAccount(); }
     catch { state.preferences = null; }
-  } else state.preferences = null;
-  updateHeader();
+  } else state.preferences = readGuestPreferences();
+  applyUiLanguage();
 }
 async function ensureRole(role, businessName = '') {
   if (!state.user) { openAuth('register', role); return false; }
@@ -307,7 +392,7 @@ document.addEventListener('click', async (event) => {
     if (action === 'all-categories') { renderCategories(''); $('#services').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'providers') { await loadProviders(); $('#providers').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'search') { state.filter = $('#service-search').value; renderCategories(state.filter); $('#services').scrollIntoView({ behavior: 'smooth' }); }
-    if (action === 'signout') { await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; state.preferences = null; updateHeader(); toast('You have signed out.'); setView('home'); $('#dynamic-page')?.classList.add('hidden'); }
+    if (action === 'signout') { await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; state.preferences = null; applyUiLanguage(); toast('You have signed out.'); setView('home'); $('#dynamic-page')?.classList.add('hidden'); }
     if (action === 'ai-improve-request') {
       const description = $('#booking-description').value.trim();
       if (!description) { toast('Describe the service issue first.'); return; }
@@ -371,7 +456,7 @@ $('#auth-form').addEventListener('submit', async (event) => {
       const result = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       state.user = result.user; toast(`Welcome back, ${state.user.displayName}.`);
     }
-    try { state.preferences = (await api('/api/me/preferences')).preferences; } catch { state.preferences = null; }
+    try { state.preferences = await syncGuestPreferencesToAccount(); } catch { state.preferences = null; }
     $('#auth-dialog').close(); updateHeader();
     const intent = state.pendingIntent; state.pendingIntent = null;
     if (intent?.type === 'booking') { openBooking(intent.categoryId); return; }
@@ -393,10 +478,19 @@ $('#preferences-form').addEventListener('submit', async (event) => {
     languageProfile
   };
   try {
-    const result = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) });
-    state.preferences = result.preferences;
+    if (state.user) {
+      const result = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) });
+      state.preferences = result.preferences;
+    } else {
+      state.preferences = canonicalGuestPreferences(payload);
+      try { localStorage.setItem(GUEST_PREFERENCES_KEY, JSON.stringify(state.preferences)); }
+      catch { toast('Language changed for this session, but this browser did not allow device storage.'); }
+    }
+    applyUiLanguage();
     $('#preferences-dialog').close();
-    toast('Preferences saved. Currency formatting is updated; no foreign-exchange conversion has been performed.');
+    toast(state.user
+      ? 'Preferences saved to your account. Transaction currencies are unchanged; no FX conversion was performed.'
+      : 'Preferences saved on this device. Sign in later to sync them with your USEME account.');
   } catch (error) { showError('#preferences-error', error.message); }
 });
 $('#booking-form').addEventListener('submit', async (event) => {
@@ -494,6 +588,7 @@ document.addEventListener('submit', async (event) => {
 $('#service-search').addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); state.filter = event.target.value; renderCategories(state.filter); $('#services').scrollIntoView({ behavior: 'smooth' }); } });
 
 async function boot() {
+  applyUiLanguage();
   const year = $('#year'); if (year) year.textContent = new Date().getFullYear();
   try { state.categories = (await api('/api/marketplace/categories')).categories; renderCategories(); renderSkillPicks(); }
   catch (error) { $('#category-grid').innerHTML = `<div class="empty-inline">Service catalog unavailable: ${escapeHtml(error.message)}</div>`; }
