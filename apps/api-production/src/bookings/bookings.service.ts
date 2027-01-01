@@ -133,6 +133,8 @@ export class BookingsService {
       orderBy: { createdAt: 'asc' },
       take: 100
     });
+    const urgencyPriority: Record<string, number> = { EMERGENCY: 0, HIGH: 1, NORMAL: 2, LOW: 3 };
+    rows.sort((left, right) => (urgencyPriority[left.urgency] ?? 9) - (urgencyPriority[right.urgency] ?? 9) || left.createdAt.getTime() - right.createdAt.getTime());
     return {
       opportunities: rows.map((item) => ({
         id: item.id,
@@ -143,8 +145,7 @@ export class BookingsService {
         currency: item.currency,
         createdAt: item.createdAt,
         category: item.category,
-        quoteAlreadySubmitted: item.offers.length > 0,
-        serviceAddress: undefined
+        quoteAlreadySubmitted: item.offers.length > 0
       }))
     };
   }
