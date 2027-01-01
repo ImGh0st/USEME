@@ -226,6 +226,16 @@ assert.equal(updateWorkerProfile.status, 200);
 const updatedWorkerProfile = (await updateWorkerProfile.json()).profile;
 assert.deepEqual(updatedWorkerProfile.categoryIds, [bookableCategory.id]);
 
+const invalidProfileUpdate = await get('worker/profile', {
+  method: 'PUT',
+  headers: mobileHeaders,
+  body: JSON.stringify({ headline: 'Must not save', bio: 'Invalid service request should be atomic.', experienceYears: 2, categoryIds: ['00000000-0000-4000-8000-000000000000'] })
+});
+assert.equal(invalidProfileUpdate.status, 400, 'unavailable service category must be rejected');
+const afterInvalidProfile = await get('auth/me', { headers: mobileHeaders });
+assert.equal(afterInvalidProfile.status, 200);
+assert.deepEqual((await afterInvalidProfile.json()).user.workerProfile.categoryIds, [bookableCategory.id], 'invalid category update must not erase previous skills');
+
 const bookingCreate = await get('bookings', {
   method: 'POST',
   headers: { ...headers, cookie: customerCookie },
@@ -245,7 +255,18 @@ const opportunitiesResponse = await get('worker/opportunities', { headers: mobil
 assert.equal(opportunitiesResponse.status, 200);
 const opportunities = await opportunitiesResponse.json();
 assert.ok(opportunities.opportunities.some((item) => item.id === bookingId));
+const mobileOpportunity = opportunities.opportunities.find((item) => item.id === bookingId);
+assert.ok(mobileOpportunity);
+assert.equal(mobileOpportunity.categoryName, bookableCategory.name);
+assert.equal(mobileOpportunity.offerCount, 0);
 assert.equal(JSON.stringify(opportunities).includes(bookingAddress), false, 'unassigned worker discovery must never reveal the exact address');
+
+const rejectedCurrencyQuote = await get(`bookings/${bookingId}/offers`, {
+  method: 'POST',
+  headers: mobileHeaders,
+  body: JSON.stringify({ currency: 'USD', lineItems: [{ itemType: 'LABOUR', description: 'Wrong currency', amountMinor: 1000, currency: 'USD' }] })
+});
+assert.equal(rejectedCurrencyQuote.status, 400, 'worker cannot change the booking transaction currency');
 
 const quote = await get(`bookings/${bookingId}/offers`, {
   method: 'POST',
@@ -262,8 +283,13 @@ const quote = await get(`bookings/${bookingId}/offers`, {
   })
 });
 assert.equal(quote.status, 201);
+const refreshedOpportunitiesResponse = await get('worker/opportunities', { headers: mobileHeaders });
+assert.equal(refreshedOpportunitiesResponse.status, 200);
+const refreshedOpportunity = (await refreshedOpportunitiesResponse.json()).opportunities.find((item) => item.id === bookingId);
+assert.equal(refreshedOpportunity.offerCount, 1);
 const quotePayload = await quote.json();
 assert.equal(quotePayload.offer.amountMinor, '165000');
+assert.equal(quotePayload.offer.currency, 'INR');
 
 const customerDetail = await get(`bookings/${bookingId}`, { headers: { cookie: customerCookie } });
 assert.equal(customerDetail.status, 200);
