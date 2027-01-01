@@ -45,13 +45,15 @@ export class QuoteLineItemDto {
   @IsOptional()
   @IsString()
   @Matches(/^[A-Z]{3}$/)
-  currency?: string;}
+  currency?: string;
+}
 
 export class CreateQuoteDto {
   @IsOptional()
   @IsString()
   @Matches(/^[A-Z]{3}$/)
   currency?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(8)
