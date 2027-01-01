@@ -95,6 +95,11 @@ jobs:
               --file="${migration}"
           done
 
+      - name: Seed the service catalogue for production API integration tests
+        run: |
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
+            --username=useme --dbname=useme --file=db/postgres/seeds/001_service_catalog.sql
+
       - name: Verify required database extensions and tables
         run: |
           psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
