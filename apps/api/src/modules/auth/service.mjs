@@ -79,13 +79,13 @@ export function createAuthService(db, config) {
   function refreshNative(rawRefreshToken, meta = {}) {
     if (typeof rawRefreshToken !== 'string' || rawRefreshToken.length < 32 || rawRefreshToken.length > 128) return null;
     const tokenHash = hashToken(rawRefreshToken);
-    const initial = db.prepare(`SELECT id,user_id AS userId,session_id AS sessionId,family_id AS familyId,
-      expires_at AS expiresAt,status,u.status AS userStatus FROM native_refresh_tokens n JOIN users u ON u.id=n.user_id WHERE token_hash=?`).get(tokenHash);
+    const initial = db.prepare(`SELECT n.id,n.user_id AS userId,n.session_id AS sessionId,n.family_id AS familyId,
+      n.expires_at AS expiresAt,n.status,u.status AS userStatus FROM native_refresh_tokens n JOIN users u ON u.id=n.user_id WHERE n.token_hash=?`).get(tokenHash);
     if (!initial) return null;
 
     return withTransaction(db, () => {
-      const row = db.prepare(`SELECT id,user_id AS userId,session_id AS sessionId,family_id AS familyId,
-        expires_at AS expiresAt,status,u.status AS userStatus FROM native_refresh_tokens n JOIN users u ON u.id=n.user_id WHERE n.id=?`).get(initial.id);
+      const row = db.prepare(`SELECT n.id,n.user_id AS userId,n.session_id AS sessionId,n.family_id AS familyId,
+        n.expires_at AS expiresAt,n.status,u.status AS userStatus FROM native_refresh_tokens n JOIN users u ON u.id=n.user_id WHERE n.id=?`).get(initial.id);
       if (!row) return null;
       if (row.userStatus !== 'ACTIVE') {
         db.prepare("UPDATE native_refresh_tokens SET status='REVOKED' WHERE family_id=? AND status='ACTIVE'").run(row.familyId);
