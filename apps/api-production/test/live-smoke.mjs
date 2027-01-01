@@ -75,8 +75,61 @@ const mobileLogin = await get('auth/login', {
   body: JSON.stringify({ email, password })
 });
 assert.equal(mobileLogin.status, 200);
-const mobileCredentials = await mobileLogin.json();
+const initialMobileCredentials = await mobileLogin.json();
+assert.ok(initialMobileCredentials.accessToken);
+assert.ok(initialMobileCredentials.refreshToken);
+assert.ok(initialMobileCredentials.refreshExpiresAt);
+
+const webRefreshRejected = await get('auth/refresh', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({ refreshToken: initialMobileCredentials.refreshToken })
+});
+assert.equal(webRefreshRejected.status, 403);
+
+const firstRefresh = await get('auth/refresh', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-useme-client': 'mobile' },
+  body: JSON.stringify({ refreshToken: initialMobileCredentials.refreshToken })
+});
+assert.equal(firstRefresh.status, 200);
+const rotatedMobileCredentials = await firstRefresh.json();
+assert.ok(rotatedMobileCredentials.accessToken);
+assert.ok(rotatedMobileCredentials.refreshToken);
+assert.notEqual(rotatedMobileCredentials.refreshToken, initialMobileCredentials.refreshToken);
+
+const oldAccessRejected = await get('me', {
+  headers: {
+    'x-useme-client': 'mobile',
+    authorization: `Bearer ${initialMobileCredentials.accessToken}`
+  }
+});
+assert.equal(oldAccessRejected.status, 401);
+
+const replayedRefresh = await get('auth/refresh', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-useme-client': 'mobile' },
+  body: JSON.stringify({ refreshToken: initialMobileCredentials.refreshToken })
+});
+assert.equal(replayedRefresh.status, 401);
+
+const replayRevokedAccess = await get('me', {
+  headers: {
+    'x-useme-client': 'mobile',
+    authorization: `Bearer ${rotatedMobileCredentials.accessToken}`
+  }
+});
+assert.equal(replayRevokedAccess.status, 401);
+
+const mobileRelogin = await get('auth/login', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-useme-client': 'mobile' },
+  body: JSON.stringify({ email, password })
+});
+assert.equal(mobileRelogin.status, 200);
+const mobileCredentials = await mobileRelogin.json();
 assert.ok(mobileCredentials.accessToken);
+assert.ok(mobileCredentials.refreshToken);
 const mobileHeaders = {
   'content-type': 'application/json',
   'x-useme-client': 'mobile',
@@ -255,5 +308,11 @@ const logout = await get('auth/logout', {
 assert.equal(logout.status, 200);
 const afterLogout = await get('me', { headers: mobileHeaders });
 assert.equal(afterLogout.status, 401);
+const refreshAfterLogout = await get('auth/refresh', {
+  method: 'POST',
+  headers: { 'content-type': 'application/json', 'x-useme-client': 'mobile' },
+  body: JSON.stringify({ refreshToken: mobileCredentials.refreshToken })
+});
+assert.equal(refreshAfterLogout.status, 401);
 
-console.log('Production API smoke test passed: health, currency catalogue, signup/session, preferences, skills, address-safe discovery, itemised quote, selection, job lifecycle and logout.');
+console.log('Production API smoke test passed: health, native refresh rotation/replay revocation, signup/session, preferences, skills, address-safe discovery, itemised quote, selection, job lifecycle and logout.');
