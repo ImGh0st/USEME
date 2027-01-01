@@ -87,4 +87,12 @@ test('legacy booking money migration backfills quote values and restores quote i
     () => db.prepare('DELETE FROM booking_offer_line_items WHERE id = ?').run('legacy-line'),
     /Quote line items are immutable/
   );
+  assert.throws(
+    () => db.prepare("UPDATE bookings SET currency = 'EUR' WHERE id = ?").run('legacy-booking'),
+    /Booking currency is immutable/
+  );
+  assert.throws(
+    () => db.prepare("UPDATE booking_offers SET currency = 'EUR' WHERE id = ?").run('legacy-offer'),
+    /Booking offer currency must match parent booking currency/
+  );
 });
