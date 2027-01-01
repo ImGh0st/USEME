@@ -80,13 +80,18 @@ export function createAuthService(db, config) {
     if (typeof rawRefreshToken !== 'string' || rawRefreshToken.length < 32 || rawRefreshToken.length > 128) return null;
     const tokenHash = hashToken(rawRefreshToken);
     const initial = db.prepare(`SELECT id,user_id AS userId,session_id AS sessionId,family_id AS familyId,
-      expires_at AS expiresAt,status FROM native_refresh_tokens WHERE token_hash=?`).get(tokenHash);
+      expires_at AS expiresAt,status,u.status AS userStatus FROM native_refresh_tokens n JOIN users u ON u.id=n.user_id WHERE token_hash=?`).get(tokenHash);
     if (!initial) return null;
 
     return withTransaction(db, () => {
       const row = db.prepare(`SELECT id,user_id AS userId,session_id AS sessionId,family_id AS familyId,
-        expires_at AS expiresAt,status FROM native_refresh_tokens WHERE id=?`).get(initial.id);
+        expires_at AS expiresAt,status,u.status AS userStatus FROM native_refresh_tokens n JOIN users u ON u.id=n.user_id WHERE n.id=?`).get(initial.id);
       if (!row) return null;
+      if (row.userStatus !== 'ACTIVE') {
+        db.prepare("UPDATE native_refresh_tokens SET status='REVOKED' WHERE family_id=? AND status='ACTIVE'").run(row.familyId);
+        db.prepare('DELETE FROM sessions WHERE id=?').run(row.sessionId);
+        return null;
+      }
       if (row.status === 'ROTATED') {
         // Refresh-token reuse indicates a copied/stolen token. Revoke the entire device family.
         db.prepare("UPDATE native_refresh_tokens SET status='REVOKED' WHERE family_id=? AND status='ACTIVE'").run(row.familyId);
