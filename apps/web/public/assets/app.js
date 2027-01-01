@@ -1,7 +1,7 @@
-const state = { user: null, categories: [], view: 'home', authMode: 'login', pendingCategory: null, pendingIntent: null, filter: '', pendingUploadBookingId: null, pendingUploadRemainingFiles: null, pendingUploadOptions: null };
+const state = { user: null, preferences: null, categories: [], view: 'home', authMode: 'login', pendingCategory: null, pendingIntent: null, filter: '', pendingUploadBookingId: null, pendingUploadRemainingFiles: null, pendingUploadOptions: null };
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const formatMoney = (paise) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format((Number(paise) || 0) / 100);
+const formatMoney = (paise) => new Intl.NumberFormat(state.preferences?.locale || 'en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format((Number(paise) || 0) / 100);
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
 
 async function api(url, options = {}) {
@@ -147,6 +147,37 @@ function renderProviders(providers = []) {
   node.innerHTML = providers.length ? providers.slice(0, 6).map((provider) => `<article class="provider-card"><div class="provider-avatar">${escapeHtml(initials(provider.displayName))}</div><div><strong>${escapeHtml(provider.displayName)}</strong><small>${escapeHtml(provider.headline || 'Independent service professional')} · ${Number(provider.experienceYears) || 0} yrs experience</small><small>${escapeHtml(provider.serviceNames || 'Services being added')}</small><span class="provider-tag">${Number(provider.reviewCount) > 0 ? `★ ${escapeHtml(provider.averageRating)} · ${Number(provider.reviewCount)} reviews` : 'No reviews yet'} · ${escapeHtml(provider.qualificationLevel.replaceAll('_', ' '))}</span></div></article>`).join('') : '<div class="empty-inline">Provider profiles will appear here as people join USEME. No ratings or verifications are fabricated.</div>';
 }
 async function loadProviders() { try { const result = await api('/api/providers'); renderProviders(result.providers); } catch { renderProviders([]); } }
+const LANGUAGE_FIELD_IDS = {
+  display: 'language-display',
+  reading: 'language-reading',
+  speaking: 'language-speaking',
+  translationTarget: 'language-translation',
+  voiceAssistant: 'language-voice',
+  search: 'language-search',
+  notifications: 'language-notifications',
+  subtitles: 'language-subtitles'
+};
+async function openRegionalPreferences() {
+  if (!state.user) { state.pendingIntent = { type: 'preferences' }; openAuth('login'); return; }
+  clearError('#preferences-error');
+  try {
+    const result = await api('/api/me/preferences');
+    state.preferences = result.preferences;
+    const prefs = result.preferences;
+    $('#preferences-country').value = prefs.countryCode;
+    $('#preferences-locale').value = prefs.locale;
+    $('#preferences-timezone').value = prefs.timeZone;
+    const profile = prefs.languageProfile || {};
+    for (const [key, id] of Object.entries(LANGUAGE_FIELD_IDS)) document.getElementById(id).value = profile[key] || '';
+    const catalogue = await api('/api/global-markets/currencies?locale=' + encodeURIComponent(prefs.locale || 'en-IN'));
+    $('#preferences-currency').innerHTML = catalogue.currencies.map((item) =>
+      '<option value="' + escapeHtml(item.code) + '">' + escapeHtml(item.code) + ' — ' + escapeHtml(item.name) + ' (' + escapeHtml(item.symbol) + ')</option>'
+    ).join('');
+    $('#preferences-currency').value = prefs.currency;
+    $('#preferences-dialog').showModal();
+  } catch (error) { toast(error.message); }
+}
+
 function updateHeader() {
   const user = $('#header-user');
   const authButton = $('#auth-open');
@@ -156,6 +187,10 @@ function updateHeader() {
 async function refreshUser() {
   try { const result = await api('/api/me'); state.user = result.user; }
   catch { state.user = null; }
+  if (state.user) {
+    try { state.preferences = (await api('/api/me/preferences')).preferences; }
+    catch { state.preferences = null; }
+  } else state.preferences = null;
   updateHeader();
 }
 async function ensureRole(role, businessName = '') {
@@ -260,6 +295,7 @@ document.addEventListener('click', async (event) => {
     if (action === 'worker') setView('worker');
     if (action === 'business') setView('business');
     if (action === 'auth') openAuth('login');
+    if (action === 'preferences') await openRegionalPreferences();
     if (action === 'join-worker') { if (state.user) { if (await ensureRole('worker')) setView('worker'); } else openAuth('register', 'worker'); }
     if (action === 'add-business') { if (state.user) { const name = prompt('Business name'); if (name && await ensureRole('business', name)) { await refreshUser(); setView('business'); } } }
     if (action === 'new-booking') openBooking();
@@ -271,7 +307,7 @@ document.addEventListener('click', async (event) => {
     if (action === 'all-categories') { renderCategories(''); $('#services').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'providers') { await loadProviders(); $('#providers').scrollIntoView({ behavior: 'smooth' }); }
     if (action === 'search') { state.filter = $('#service-search').value; renderCategories(state.filter); $('#services').scrollIntoView({ behavior: 'smooth' }); }
-    if (action === 'signout') { await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; updateHeader(); toast('You have signed out.'); setView('home'); $('#dynamic-page')?.classList.add('hidden'); }
+    if (action === 'signout') { await api('/api/auth/logout', { method: 'POST', body: '{}' }); state.user = null; state.preferences = null; updateHeader(); toast('You have signed out.'); setView('home'); $('#dynamic-page')?.classList.add('hidden'); }
     if (action === 'private-call') {
       const result = await api(`/api/bookings/${button.dataset.booking}/calls`, { method: 'POST', body: JSON.stringify({}) });
       toast(`Private call requested. USEME call reference ${result.call.sessionId.slice(0, 8)}. Personal numbers stay hidden.`);
@@ -317,9 +353,28 @@ $('#auth-form').addEventListener('submit', async (event) => {
     const intent = state.pendingIntent; state.pendingIntent = null;
     if (intent?.type === 'booking') { openBooking(intent.categoryId); return; }
     if (intent?.type === 'category-interest') { registerCategoryInterest(intent.categoryId); return; }
+    if (intent?.type === 'preferences') { await openRegionalPreferences(); return; }
     if (intent?.type === 'view') { setView(intent.view); return; }
     if (state.user.activeRole === 'worker') setView('worker'); else if (state.user.activeRole === 'business') setView('business'); else setView('home');
   } catch (error) { showError('#auth-error', error.message); }
+});
+$('#preferences-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearError('#preferences-error');
+  const languageProfile = Object.fromEntries(Object.entries(LANGUAGE_FIELD_IDS).map(([key, id]) => [key, document.getElementById(id).value.trim()]));
+  const payload = {
+    countryCode: $('#preferences-country').value.trim(),
+    locale: $('#preferences-locale').value.trim(),
+    currency: $('#preferences-currency').value,
+    timeZone: $('#preferences-timezone').value.trim(),
+    languageProfile
+  };
+  try {
+    const result = await api('/api/me/preferences', { method: 'PATCH', body: JSON.stringify(payload) });
+    state.preferences = result.preferences;
+    $('#preferences-dialog').close();
+    toast('Preferences saved. Currency formatting is updated; no foreign-exchange conversion has been performed.');
+  } catch (error) { showError('#preferences-error', error.message); }
 });
 $('#booking-form').addEventListener('submit', async (event) => {
   event.preventDefault(); clearError('#booking-error');
