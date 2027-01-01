@@ -360,7 +360,9 @@
     if (!documentRef) return { locale: canonicalize(tag), language: languageFor(tag), translated: 0 };
     const canonical = canonicalize(tag);
     const language = languageFor(canonical);
-    documentRef.documentElement?.setAttribute('lang', canonical);
+    // Announce the language actually rendered, not an unsupported requested locale.
+    const renderedLocale = language === 'en' ? 'en' : canonical;
+    documentRef.documentElement?.setAttribute('lang', renderedLocale);
     documentRef.documentElement?.setAttribute('dir', RTL_LANGUAGES.has(language) ? 'rtl' : 'ltr');
     let translated = 0;
     documentRef.querySelectorAll('[data-i18n]').forEach((element) => {
