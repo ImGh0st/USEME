@@ -34,8 +34,11 @@ function readMinorAmount(input, currency, legacyField, label) {
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > maximum) {
     throw new AuthError(label + ' must be a positive integer number of ' + normalizedCurrency + ' minor units within the allowed limit.');
   }
-  if (input.currency !== undefined && normalizeCurrencyCode(input.currency) !== normalizedCurrency) {
-    throw new AuthError('Quotation currency must match the booking currency (' + normalizedCurrency + ').');
+  if (input.currency !== undefined) {
+    let declaredCurrency;
+    try { declaredCurrency = normalizeCurrencyCode(input.currency); }
+    catch { throw new AuthError('Quotation currency must be a supported ISO 4217 code.'); }
+    if (declaredCurrency !== normalizedCurrency) throw new AuthError('Quotation currency must match the booking currency (' + normalizedCurrency + ').');
   }
   return amount;
 }
