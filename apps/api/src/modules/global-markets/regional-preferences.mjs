@@ -125,7 +125,7 @@ export function getGlobalizationCapabilities() {
     languagePreferenceFormat: 'BCP 47',
     languageSettings: [...LANGUAGE_SETTINGS],
     arbitraryValidLanguageTagsAccepted: true,
-    userInterfaceTranslationLocales: ['en'],
+    userInterfaceTranslationLocales: ['en','te-IN','hi-IN','ta-IN','bn-IN','kn-IN','ml-IN','mr-IN','gu-IN','pa-IN','ur-IN'],
     machineTranslation: { configured: false, provider: 'UNCONFIGURED' },
     voiceAssistant: { configured: false, provider: 'UNCONFIGURED' },
     currencyStandard: 'ISO 4217',
