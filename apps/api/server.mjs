@@ -171,7 +171,7 @@ export function createApp(overrides = {}) {
       requestUrl = new URL(requestTarget, 'http://useme.invalid');
       if (requestUrl.origin !== 'http://useme.invalid') throw new Error('Invalid request origin.');
       pathname = decodeURIComponent(requestUrl.pathname);
-      if (pathname.includes('\\0') || pathname.includes('\\\\')) throw new Error('Invalid request path.');
+      if (pathname.includes(String.fromCharCode(0)) || pathname.includes(String.fromCharCode(92))) throw new Error('Invalid request path.');
     } catch {
       return json(res, 400, { error: 'Invalid request target.' });
     }
