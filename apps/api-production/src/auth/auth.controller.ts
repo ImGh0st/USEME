@@ -1,11 +1,11 @@
 import {
-  Body, Controller, Get, Headers, HttpCode, Post, Req, Res, UseGuards
+  Body, Controller, Get, Headers, HttpCode, Post, Req, Res, UnauthorizedException, UseGuards
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { CurrentUser, AuthenticatedUser, AuthenticatedRequest } from '../common/http/current-user.decorator.js';
 import { SessionGuard } from '../common/http/session.guard.js';
 import { AuthService, AuthMeta } from './auth.service.js';
-import { LoginDto, RegisterDto } from './auth.dto.js';
+import { LoginDto, NativeRefreshDto, RegisterDto } from './auth.dto.js';
 
 function authMeta(request: Request, client: string): AuthMeta {
   return {
@@ -61,6 +61,35 @@ export class AuthController {
   ) {
     const result = await this.auth.login(body, authMeta(request, client));
     return this.deliverSession(response, client, result, 200);
+  }
+
+  @Post('native/register')
+  async registerNative(@Body() body: RegisterDto, @Req() request: Request, @Res() response: Response) {
+    const result = await this.auth.registerNative(body, authMeta(request, 'mobile'));
+    return response.status(201).json({ user: result.user, tokens: result.tokens });
+  }
+
+  @Post('native/login')
+  @HttpCode(200)
+  async loginNative(@Body() body: LoginDto, @Req() request: Request, @Res() response: Response) {
+    const result = await this.auth.loginNative(body, authMeta(request, 'mobile'));
+    return response.status(200).json({ user: result.user, tokens: result.tokens });
+  }
+
+  @Post('native/refresh')
+  @HttpCode(200)
+  async refreshNative(@Body() body: NativeRefreshDto) {
+    const tokens = await this.auth.refreshNative(body.refreshToken);
+    if (!tokens) throw new UnauthorizedException('Native refresh token is invalid or expired. Sign in again.');
+    return { tokens };
+  }
+
+  @Post('native/logout')
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  async logoutNative(@CurrentUser() user: AuthenticatedUser) {
+    await this.auth.logout(user.sessionId);
+    return { success: true };
   }
 
   @Post('logout')
