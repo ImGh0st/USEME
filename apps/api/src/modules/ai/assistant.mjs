@@ -29,8 +29,8 @@ export class AIServiceError extends Error {
 }
 
 const SENSITIVE_INPUT_PATTERNS = [
-  /\b(?:aadhaar|aadhar|uid(?:ai)?)\s*[:#-]?\s*\d{4}(?:[\s-]?\d{4}){2}\b/i,
-  /\b(?:pan(?: card)?)\s*[:#-]?\s*[A-Z]{5}\d{4}[A-Z]\b/i,
+  /\b(?:aadhaar|aadhar|uid(?:ai)?)(?:\s+(?:number|no\.?))?\s*(?:is\s*)?[:#-]?\s*\d{4}(?:[\s-]?\d{4}){2}\b/i,
+  /\bpan(?: card)?(?:\s+(?:number|no\.?))?\s*(?:is\s*)?[:#-]?\s*[A-Z]{5}\d{4}[A-Z]\b/i,
   /\b[A-Z]{5}\d{4}[A-Z]\b/i,
   /\b(?:cvv|cvc|otp|one[ -]time password|atm pin|upi pin|password)\b[^\w]{0,12}(?:is\s*)?[A-Z0-9]{3,12}\b/i,
   /\b(?:credit|debit) card(?: number)?\s*[:#-]?\s*(?:\d[ -]?){13,19}\b/i,
