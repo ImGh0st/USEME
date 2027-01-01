@@ -41,3 +41,6 @@ Thumbs.db
 
 # Local-only database connection string (never commit)
 DATABASE_URL
+
+# Generated Prisma client (recreated by prisma generate)
+db/postgres/generated/

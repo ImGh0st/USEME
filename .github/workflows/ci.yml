@@ -105,5 +105,11 @@ jobs:
               \$\$;
             "
 
-      - name: Validate Prisma schema against the PostgreSQL datasource
-        run: npx --yes prisma@6.19.0 validate --schema=db/postgres/schema.prisma
+      - name: Install the maintained Prisma 7 CLI and client generator
+        run: npm install --no-save --no-package-lock prisma@7.10.1 @prisma/client@7.10.1
+
+      - name: Validate PostgreSQL schema with Prisma 7
+        run: npx prisma validate --config=prisma.config.mjs
+
+      - name: Generate the typed Prisma 7 client
+        run: npx prisma generate --config=prisma.config.mjs
