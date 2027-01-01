@@ -30,7 +30,7 @@ test('every reviewed UI pack covers the primary service and preferences journey'
 
 test('locale tags select language packs across regional subtags', () => {
   assert.equal(i18n.languageFor('te-IN'), 'te');
-  assert.equal(i18n.languageFor('hi-Latn-IN'), 'hi');
+  assert.equal(i18n.languageFor('hi-Latn-IN'), 'en');
   assert.equal(i18n.languageFor('ur-PK'), 'ur');
   assert.equal(i18n.languageFor('hi-Latn-IN'), 'en');
   assert.equal(i18n.languageFor('ar-SA'), 'en');
