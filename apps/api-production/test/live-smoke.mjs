@@ -82,6 +82,107 @@ const categories = await get('services/categories');
 assert.equal(categories.status, 200);
 const categoryPayload = await categories.json();
 assert.ok(Array.isArray(categoryPayload.categories));
+function flatten(items) {
+  return items.flatMap((item) => [item, ...flatten(item.children || [])]);
+}
+const bookableCategory = flatten(categoryPayload.categories)
+  .find((item) => item.launchStatus === 'AVAILABLE' && (!item.children || item.children.length === 0));
+assert.ok(bookableCategory, 'service catalogue should contain at least one bookable service');
+
+const workerSkill = await get('workers/me/skills', { headers: { cookie } });
+assert.equal(workerSkill.status, 200);
+
+const customerEmail = `customer-${Date.now()}@example.test`;
+const customerRegister = await get('auth/register', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    email: customerEmail,
+    displayName: 'Booking Smoke Customer',
+    password,
+    termsAccepted: true,
+    privacyAccepted: true,
+    communityGuidelinesAccepted: true
+  })
+});
+assert.equal(customerRegister.status, 201);
+const customerCookie = customerRegister.headers.get('set-cookie');
+assert.ok(customerCookie?.includes('useme_session='));
+
+const bookingAddress = 'Smoke Test Street 123, Vijayawada';
+const bookingCreate = await get('bookings', {
+  method: 'POST',
+  headers: { ...headers, cookie: customerCookie },
+  body: JSON.stringify({
+    categoryId: bookableCategory.id,
+    title: 'Production smoke test repair',
+    description: 'A test request used to verify the complete booking flow.',
+    serviceAddress: bookingAddress,
+    urgency: 'NORMAL'
+  })
+});
+assert.equal(bookingCreate.status, 201);
+const createdBooking = await bookingCreate.json();
+const bookingId = createdBooking.booking.id;
+
+const opportunitiesResponse = await get('bookings/opportunities', { headers: { cookie } });
+assert.equal(opportunitiesResponse.status, 200);
+const opportunities = await opportunitiesResponse.json();
+assert.ok(opportunities.opportunities.some((item) => item.id === bookingId));
+assert.equal(JSON.stringify(opportunities).includes(bookingAddress), false, 'unassigned worker discovery must never reveal the exact address');
+
+const addSkill = await get('workers/me/skills', {
+  method: 'POST',
+  headers: { ...headers, cookie },
+  body: JSON.stringify({ categoryId: bookableCategory.id, proficiency: 'BASIC' })
+});
+assert.equal(addSkill.status, 201);
+
+const quote = await get(`bookings/${bookingId}/offers`, {
+  method: 'POST',
+  headers: { ...headers, cookie },
+  body: JSON.stringify({
+    message: 'Itemised test quotation',
+    estimatedMinMinutes: 30,
+    estimatedMaxMinutes: 60,
+    lineItems: [
+      { itemType: 'LABOUR', description: 'Inspection and labour', amountMinor: 120000 },
+      { itemType: 'PARTS', description: 'Replacement part', amountMinor: 45000 }
+    ]
+  })
+});
+assert.equal(quote.status, 201);
+const quotePayload = await quote.json();
+assert.equal(quotePayload.offer.amountMinor, '165000');
+
+const customerDetail = await get(`bookings/${bookingId}`, { headers: { cookie: customerCookie } });
+assert.equal(customerDetail.status, 200);
+const customerBooking = await customerDetail.json();
+assert.equal(customerBooking.booking.serviceAddress, bookingAddress);
+assert.equal(customerBooking.booking.offers.length, 1);
+
+const accept = await get(`bookings/${bookingId}/select-offer`, {
+  method: 'POST',
+  headers: { ...headers, cookie: customerCookie },
+  body: JSON.stringify({ offerId: quotePayload.offer.id })
+});
+assert.equal(accept.status, 201);
+const assigned = await accept.json();
+assert.equal(assigned.selection.status, 'CONFIRMED');
+
+for (const nextStatus of ['EN_ROUTE', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED']) {
+  const update = await get(`bookings/${bookingId}/status`, {
+    method: 'PATCH',
+    headers: { ...headers, cookie },
+    body: JSON.stringify({ nextStatus, note: 'Production smoke workflow.' })
+  });
+  assert.equal(update.status, 200, `worker transition to ${nextStatus} should succeed`);
+}
+const finalBooking = await get(`bookings/${bookingId}`, { headers: { cookie } });
+assert.equal(finalBooking.status, 200);
+const finalPayload = await finalBooking.json();
+assert.equal(finalPayload.booking.status, 'COMPLETED');
+assert.equal(finalPayload.booking.serviceAddress, bookingAddress);
 
 const logout = await get('auth/logout', {
   method: 'POST',
@@ -91,4 +192,4 @@ assert.equal(logout.status, 200);
 const afterLogout = await get('auth/me', { headers: { cookie } });
 assert.equal(afterLogout.status, 401);
 
-console.log('Production API smoke test passed: health, currency catalogue, registration, session, preferences, category catalogue and logout.');
+console.log('Production API smoke test passed: health, currency catalogue, signup/session, preferences, skills, address-safe discovery, itemised quote, selection, job lifecycle and logout.');
