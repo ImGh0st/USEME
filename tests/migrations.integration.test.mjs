@@ -48,16 +48,28 @@ test('legacy booking money migration backfills quote values and restores quote i
   const dbPath = path.join(root, 'legacy-booking.sqlite');
   t.after(() => rmSync(root, { recursive: true, force: true }));
 
-  const oldSchema = SQLITE_SCHEMA
+  const obsoleteCurrencyTriggers = [
+    `CREATE TRIGGER IF NOT EXISTS trg_booking_currency_immutable BEFORE UPDATE OF currency ON bookings
+WHEN NEW.currency <> OLD.currency
+BEGIN SELECT RAISE(ABORT, 'Booking currency is immutable'); END;
+`,
+    `CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_matches_booking BEFORE INSERT ON booking_offers
+WHEN NOT EXISTS (SELECT 1 FROM bookings WHERE id = NEW.booking_id AND currency = NEW.currency)
+BEGIN SELECT RAISE(ABORT, 'Booking offer currency must match parent booking currency'); END;
+`,
+    `CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_update_matches_booking BEFORE UPDATE OF booking_id, currency ON booking_offers
+WHEN NOT EXISTS (SELECT 1 FROM bookings WHERE id = NEW.booking_id AND currency = NEW.currency)
+BEGIN SELECT RAISE(ABORT, 'Booking offer currency must match parent booking currency'); END;
+`
+  ];
+  let oldSchema = obsoleteCurrencyTriggers.reduce((schema, trigger) => schema.replace(trigger, ''), SQLITE_SCHEMA);
+  oldSchema = oldSchema
     .replace('  agreed_amount_minor INTEGER CHECK (agreed_amount_minor IS NULL OR agreed_amount_minor >= 0),\n', '')
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),\n', '')
     .replace('  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),\n  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n  sort_order', '  amount_paise INTEGER NOT NULL CHECK (amount_paise > 0),\n  sort_order')
     .replace('  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise >= 0),\n  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n  resume_status', '  additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise > 0),\n  resume_status')
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n', '')
-    .replace('  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n', '')
-    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_currency_immutable[\\s\\S]*?END;\\n/g, '')
-    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_matches_booking[\\s\\S]*?END;\\n/g, '')
-    .replace(/CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_update_matches_booking[\\s\\S]*?END;\\n/g, '');
+    .replace('  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n', '');
 
   const oldDb = new DatabaseSync(dbPath);
   oldDb.exec(oldSchema);
