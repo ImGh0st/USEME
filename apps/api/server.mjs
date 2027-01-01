@@ -150,9 +150,7 @@ export function createApp(overrides = {}) {
     return bucket.count <= limit;
   }
 
-  const server = http.createServer(async (req, res) => {
-    const requestUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
-    const pathname = decodeURIComponent(requestUrl.pathname);
+  const server = http.createServer({ maxHeaderSize: 16 * 1024 }, async (req, res) => {
     const method = req.method ?? 'GET';
     const ip = req.socket.remoteAddress ?? 'unknown';
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -163,6 +161,20 @@ export function createApp(overrides = {}) {
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     if (config.cookieSecure) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+
+    let requestUrl;
+    let pathname;
+    try {
+      const requestTarget = req.url ?? '/';
+      // Accept origin-form targets only. Never use the untrusted Host header as a URL base.
+      if (!requestTarget.startsWith('/') || requestTarget.startsWith('//')) throw new Error('Unsupported request target.');
+      requestUrl = new URL(requestTarget, 'http://useme.invalid');
+      if (requestUrl.origin !== 'http://useme.invalid') throw new Error('Invalid request origin.');
+      pathname = decodeURIComponent(requestUrl.pathname);
+      if (pathname.includes('\\0') || pathname.includes('\\\\')) throw new Error('Invalid request path.');
+    } catch {
+      return json(res, 400, { error: 'Invalid request target.' });
+    }
 
     try {
       if (pathname.startsWith('/api/')) {
@@ -1105,6 +1117,10 @@ export function createApp(overrides = {}) {
       return json(res, status, { error: status >= 500 && config.nodeEnv === 'production' ? 'Internal server error.' : error.message });
     }
   });
+  server.headersTimeout = 20_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 100;
+  server.maxRequestsPerSocket = 1000;
 
   return { server, db, config };
 }
