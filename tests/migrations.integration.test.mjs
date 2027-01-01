@@ -51,7 +51,6 @@ test('legacy booking money migration backfills quote values and restores quote i
   const oldSchema = SQLITE_SCHEMA
     .replace('  agreed_amount_minor INTEGER CHECK (agreed_amount_minor IS NULL OR agreed_amount_minor >= 0),\n', '')
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),\n', '')
-    .replace("  currency TEXT NOT NULL DEFAULT 'INR' CHECK (length(currency) = 3),\n", '')
     .replace('  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),\n', '')
     .replace('  additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),\n', '');
 
