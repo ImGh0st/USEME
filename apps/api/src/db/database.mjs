@@ -30,10 +30,25 @@ export function createDatabase(dbPath) {
   }
   // A previous version already had offer.currency but did not always snapshot the
   // parent's currency. The booking is authoritative for all existing quotes.
-  db.exec(`UPDATE booking_offers
-    SET currency = (SELECT bookings.currency FROM bookings WHERE bookings.id = booking_offers.booking_id)
-    WHERE EXISTS (SELECT 1 FROM bookings WHERE bookings.id = booking_offers.booking_id)
-      AND currency <> (SELECT bookings.currency FROM bookings WHERE bookings.id = booking_offers.booking_id)`);
+  // The new update trigger is created by SQLITE_SCHEMA above, so temporarily
+  // remove only that guard while repairing legacy rows during startup.
+  const mismatchedOffers = db.prepare(`SELECT COUNT(*) AS count
+    FROM booking_offers AS offer JOIN bookings AS booking ON booking.id = offer.booking_id
+    WHERE offer.currency <> booking.currency`).get().count;
+  if (mismatchedOffers > 0) {
+    db.exec('DROP TRIGGER IF EXISTS trg_booking_offer_currency_update_matches_booking;');
+    try {
+      db.exec(`UPDATE booking_offers
+        SET currency = (SELECT bookings.currency FROM bookings WHERE bookings.id = booking_offers.booking_id)
+        WHERE EXISTS (SELECT 1 FROM bookings WHERE bookings.id = booking_offers.booking_id)
+          AND currency <> (SELECT bookings.currency FROM bookings WHERE bookings.id = booking_offers.booking_id)`);
+    } finally {
+      db.exec(`CREATE TRIGGER IF NOT EXISTS trg_booking_offer_currency_update_matches_booking
+        BEFORE UPDATE OF booking_id, currency ON booking_offers
+        WHEN NOT EXISTS (SELECT 1 FROM bookings WHERE id = NEW.booking_id AND currency = NEW.currency)
+        BEGIN SELECT RAISE(ABORT, 'Booking offer currency must match parent booking currency'); END;`);
+    }
+  }
   const lineMoneyColumns = db.prepare('PRAGMA table_info(booking_offer_line_items)').all().map((column) => column.name);
   if (!lineMoneyColumns.includes('amount_minor')) {
     // Quote line items are immutable. Temporarily replace only the update guard
