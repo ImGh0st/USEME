@@ -95,14 +95,14 @@ assert.equal(revokeOther.status, 201);
 const revokedSession = await get('auth/me', { headers: { cookie } });
 assert.equal(revokedSession.status, 401);
 
-const defaultPreferences = await get('me/preferences', { headers: { cookie } });
+const defaultPreferences = await get('me/preferences', { headers: mobileHeaders });
 assert.equal(defaultPreferences.status, 200);
 const prefPayload = await defaultPreferences.json();
 assert.equal(prefPayload.preferences.currency, 'INR');
 
 const updatePreferences = await get('me/preferences', {
   method: 'PATCH',
-  headers: { ...headers, cookie },
+  headers: mobileHeaders,
   body: JSON.stringify({
     locale: 'te-IN',
     currency: 'INR',
