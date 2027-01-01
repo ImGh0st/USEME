@@ -483,6 +483,75 @@ paths:
       responses:
         '200': { description: Platform counters }
         '403': { description: Admin capability required }
+  /global-markets/capabilities:
+    get:
+      summary: Read implemented globalization and provider capability coverage
+      responses:
+        '200': { description: Language, currency, translation, voice and exchange-rate capability status }
+  /global-markets/currencies:
+    get:
+      summary: List runtime-supported ISO 4217 currencies
+      parameters:
+        - in: query
+          name: locale
+          required: false
+          schema: { type: string, default: en-IN, maxLength: 64 }
+      responses:
+        '200': { description: Localized currency names, symbols and minor-unit precision }
+        '400': { description: Unsupported locale }
+  /me/preferences:
+    get:
+      summary: Read current account regional and language preferences
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200': { description: Account preferences }
+        '401': { description: Authentication required }
+    patch:
+      summary: Partially update current account regional and language preferences
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - in: header
+          name: X-USEME-Client
+          required: true
+          schema: { type: string, const: web }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                countryCode: { type: string, pattern: '^[A-Za-z]{2}  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: useme_session
+ }
+                locale: { type: string, minLength: 2, maxLength: 64 }
+                currency: { type: string, pattern: '^[A-Za-z]{3}  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: useme_session
+ }
+                timeZone: { type: string, maxLength: 80 }
+                languageProfile:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    display: { type: [string, 'null'], maxLength: 64 }
+                    reading: { type: [string, 'null'], maxLength: 64 }
+                    speaking: { type: [string, 'null'], maxLength: 64 }
+                    translationTarget: { type: [string, 'null'], maxLength: 64 }
+                    voiceAssistant: { type: [string, 'null'], maxLength: 64 }
+                    search: { type: [string, 'null'], maxLength: 64 }
+                    notifications: { type: [string, 'null'], maxLength: 64 }
+                    subtitles: { type: [string, 'null'], maxLength: 64 }
+      responses:
+        '200': { description: Updated preferences }
+        '400': { description: Invalid country, locale, currency, time zone or preference field }
+        '401': { description: Authentication required }
 components:
   securitySchemes:
     sessionCookie:
