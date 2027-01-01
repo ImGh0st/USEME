@@ -6,6 +6,12 @@ USEME is a universal service, employment and middlemanship marketplace. This rep
 
 > **Delivery status:** Core service-booking and shared control-plane foundations are implemented for local development. The public-launch branch adds legal-policy pages, production identity/contact gates and a rights-report intake, but this is still not a production launch. Payment, Google Maps, identity verification, AI, OSINT and native store integrations are not connected; only environment placeholders and setup notes are included where appropriate.
 
+## PostgreSQL / Prisma status
+
+The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a clean database. Schema validation and client generation use the maintained Prisma ORM 7.10.1 toolchain, with `prisma.config.mjs` and the `prisma-client` TypeScript generator. To validate locally, set a PostgreSQL `DATABASE_URL` and run `npx prisma@7.10.1 validate --config=prisma.config.mjs` followed by `npx prisma@7.10.1 generate --config=prisma.config.mjs`.
+
+**Important:** the current API entry point still uses the synchronous SQLite development adapter. Passing a PostgreSQL URL fails closed. The generated Prisma client is not yet wired into the existing services; the API needs an async PostgreSQL repository/runtime migration and parity tests before PostgreSQL can be described as the production application database.
+
 ## Requirements
 
 - Node.js 22.9+ (the development adapter uses the built-in `node:sqlite` module)
