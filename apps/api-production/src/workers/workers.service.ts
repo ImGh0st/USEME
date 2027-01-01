@@ -8,7 +8,12 @@ export class WorkersService {
 
   async addSkill(userId: string, input: AddWorkerSkillDto) {
     const category = await this.prisma.serviceCategory.findFirst({
-      where: { id: input.categoryId, active: true, launchStatus: 'AVAILABLE' },
+      where: {
+        id: input.categoryId,
+        active: true,
+        launchStatus: 'AVAILABLE',
+        OR: [{ parentId: null }, { parent: { is: { active: true } } }]
+      },
       select: { id: true, name: true }
     });
     if (!category) throw new BadRequestException('This category is not currently open for worker onboarding.');
