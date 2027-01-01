@@ -14,7 +14,7 @@ function currencyMinorUnits(currency: string): number {
 
 function parseMoneyInputToMinorUnits(raw: string, currency: string): number {
   const value = raw.trim();
-  if (!/^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(value)) {
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value)) {
     throw new Error('Enter a non-negative amount using a dot for decimal places and no grouping separators.');
   }
   const precision = currencyMinorUnits(currency);
