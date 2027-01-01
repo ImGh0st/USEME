@@ -102,19 +102,19 @@ jobs:
                    OR to_regclass('public.native_refresh_tokens') IS NULL THEN
                   RAISE EXCEPTION 'Required USEME tables are missing after migrations';
                 END IF;
+                IF NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'trg_booking_currency_immutable' AND NOT tgisinternal
+                ) OR NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'trg_booking_offer_currency_matches_booking' AND NOT tgisinternal
+                ) OR NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'trg_booking_offer_currency_update_matches_booking' AND NOT tgisinternal
+                ) THEN
+                  RAISE EXCEPTION 'Booking currency integrity triggers are missing after migrations';
+                END IF;
               END
-              IF NOT EXISTS (
-                SELECT 1 FROM pg_trigger
-                WHERE tgname = 'trg_booking_currency_immutable' AND NOT tgisinternal
-              ) OR NOT EXISTS (
-                SELECT 1 FROM pg_trigger
-                WHERE tgname = 'trg_booking_offer_currency_matches_booking' AND NOT tgisinternal
-              ) OR NOT EXISTS (
-                SELECT 1 FROM pg_trigger
-                WHERE tgname = 'trg_booking_offer_currency_update_matches_booking' AND NOT tgisinternal
-              ) THEN
-                RAISE EXCEPTION 'Booking currency integrity triggers are missing after migrations';
-              END IF;
               \$\$;
             "
 
