@@ -5,6 +5,20 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async marketplaceCategories() {
+    const rows = await this.prisma.serviceCategory.findMany({
+      where: { active: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }]
+    });
+    const activeIds = new Set(rows.map((item) => item.id));
+    return rows
+      .filter((item) => item.parentId === null || activeIds.has(item.parentId))
+      .map((item) => ({
+        id: item.id, slug: item.slug, name: item.name, description: item.description, icon: item.icon,
+        parentId: item.parentId, availabilityStatus: item.launchStatus, eligibilityNote: item.eligibilityNote
+      }));
+  }
+
   async categories() {
     const rows = await this.prisma.serviceCategory.findMany({
       where: { active: true },
