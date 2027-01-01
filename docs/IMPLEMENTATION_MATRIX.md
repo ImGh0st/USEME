@@ -7,6 +7,7 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. â
 | Repository and modular domain layout | Complete (dev) | `apps/api`, `apps/web`, `apps/mobile`, `db`, `docs`, `tests` |
 | Persistent development database | Complete (dev) | SQLite schema, WAL, foreign keys, local file persistence; legacy revenue-table expansion covered by migration regression test |
 | PostgreSQL/PostGIS schema | Complete (schema) | `db/postgres/migrations/001_core.sql`; not applied here |
+| Prisma ORM tooling | Complete (schema/client foundation) | Upgraded from unsupported Prisma 6 to maintained Prisma 7.10.1; `prisma.config.mjs`, modern `prisma-client` TypeScript generator, clean PostGIS schema validation and generated-client CI check. The API server still runs its synchronous SQLite adapter; PostgreSQL persistence parity is not implemented. |
 | Universal identity + additive roles | Complete (dev) | Single users table + user_roles; add worker/business capability |
 | Password authentication and sessions | Complete (dev) | scrypt hashes, hashed opaque sessions, HttpOnly cookie |
 | Phone ownership verification | Complete (dev, adapter) | Time-limited OTP challenge, verified phone flag, attempt limits and configurable provider adapter; production SMS vendor/KYC not connected |
