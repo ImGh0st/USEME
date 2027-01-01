@@ -27,8 +27,13 @@ export function createDatabase(dbPath) {
   }
   if (!offerMoneyColumns.includes('currency')) {
     db.exec("ALTER TABLE booking_offers ADD COLUMN currency TEXT NOT NULL DEFAULT 'INR' CHECK (length(currency) = 3)");
-    db.exec('UPDATE booking_offers SET currency = (SELECT currency FROM bookings WHERE bookings.id = booking_offers.booking_id)');
   }
+  // A previous version already had offer.currency but did not always snapshot the
+  // parent's currency. The booking is authoritative for all existing quotes.
+  db.exec(`UPDATE booking_offers
+    SET currency = (SELECT bookings.currency FROM bookings WHERE bookings.id = booking_offers.booking_id)
+    WHERE EXISTS (SELECT 1 FROM bookings WHERE bookings.id = booking_offers.booking_id)
+      AND currency <> (SELECT bookings.currency FROM bookings WHERE bookings.id = booking_offers.booking_id)`);
   const lineMoneyColumns = db.prepare('PRAGMA table_info(booking_offer_line_items)').all().map((column) => column.name);
   if (!lineMoneyColumns.includes('amount_minor')) {
     // Quote line items are immutable. Temporarily replace only the update guard
