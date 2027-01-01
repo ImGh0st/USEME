@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
 import { SessionGuard } from '../common/http/session.guard.js';
 import { AuthService } from './auth.service.js';
-import { ChangePasswordDto, SwitchRoleDto } from './auth.dto.js';
+import { AddRoleDto, ChangePasswordDto, SwitchRoleDto } from './auth.dto.js';
 
 @Controller('me')
 @UseGuards(SessionGuard)
@@ -12,6 +12,17 @@ export class MeController {
   @Get()
   async me(@CurrentUser() user: AuthenticatedUser) {
     return { user: await this.auth.me(user.userId) };
+  }
+
+  @Post('roles')
+  async addRole(@CurrentUser() user: AuthenticatedUser, @Body() body: AddRoleDto) {
+    return { user: await this.auth.addRole(user.userId, body.role, body.businessName) };
+  }
+
+  @Post('active-role')
+  @HttpCode(200)
+  async activeRole(@CurrentUser() user: AuthenticatedUser, @Body() body: SwitchRoleDto) {
+    return { user: await this.auth.switchRole(user.userId, body.role) };
   }
 
   @Patch('role')
