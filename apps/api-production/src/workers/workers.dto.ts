@@ -1,8 +1,7 @@
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 
 export class AddWorkerSkillDto {
-  @IsString()
-  @MaxLength(64)
+  @IsUUID()
   categoryId!: string;
 
   @IsOptional()
