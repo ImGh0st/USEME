@@ -19,6 +19,16 @@ CREATE TABLE IF NOT EXISTS user_roles (
   created_at TEXT NOT NULL,
   PRIMARY KEY (user_id, role)
 );
+CREATE TABLE IF NOT EXISTS regional_preferences (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  country_code TEXT NOT NULL DEFAULT 'IN' CHECK (length(country_code) = 2),
+  locale TEXT NOT NULL DEFAULT 'en-IN' CHECK (length(locale) BETWEEN 2 AND 64),
+  currency TEXT NOT NULL DEFAULT 'INR' CHECK (length(currency) = 3),
+  time_zone TEXT NOT NULL DEFAULT 'Asia/Kolkata' CHECK (length(time_zone) BETWEEN 1 AND 80),
+  language_profile_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sessions (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
