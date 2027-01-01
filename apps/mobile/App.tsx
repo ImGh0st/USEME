@@ -7,6 +7,26 @@ import * as SecureStore from 'expo-secure-store';
 
 const API_BASE_URL = (process.env.EXPO_PUBLIC_API_BASE_URL || 'http://localhost:4100').replace(/\/$/, '');
 const REFRESH_KEY = 'useme.native.refresh.v1';
+
+function currencyMinorUnits(currency: string): number {
+  return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+}
+
+function parseMoneyInputToMinorUnits(raw: string, currency: string): number {
+  const value = raw.trim();
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value)) {
+    throw new Error('Enter a non-negative amount using a dot for decimal places and no grouping separators.');
+  }
+  const precision = currencyMinorUnits(currency);
+  const [whole, fraction = ''] = value.split('.');
+  if (fraction.length > precision) throw new Error(currency + ' supports at most ' + precision + ' decimal places.');
+  const scale = 10n ** BigInt(precision);
+  const fractionMinor = precision ? BigInt((fraction + '0'.repeat(precision)).slice(0, precision) || '0') : 0n;
+  const amount = BigInt(whole) * scale + fractionMinor;
+  if (amount < 1n || amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Enter a positive amount within the supported limit.');
+  return Number(amount);
+}
+
 const palette = {
   navy: '#142139', navySoft: '#21314E', purple: '#725CF4', purpleSoft: '#EEEAFE',
   canvas: '#F5F6FA', white: '#FFFFFF', ink: '#182238', muted: '#6F7890',
@@ -28,11 +48,11 @@ type RegionalPreferences = {
 type Booking = {
   id: string; title: string; description: string; status: string; urgency: string;
   categoryName: string; serviceAddress: string; createdAt: string;
-  agreedAmountPaise?: number | null; relation?: string;
+  agreedAmountMinor?: number | null; agreedAmountPaise?: number | null; currency?: string; relation?: string;
 };
 type Opportunity = {
   id: string; title: string; description: string; urgency: string;
-  categoryName: string; offerCount: number;
+  categoryName: string; offerCount: number; currency: string;
 };
 type Tokens = { accessToken: string; refreshToken: string; tokenType: 'Bearer'; accessExpiresAt: string; refreshExpiresAt: string };
 
@@ -96,7 +116,7 @@ async function saveNativeSession(tokens: Tokens) {
 
 function Field(props: {
   label: string; value: string; onChangeText: (value: string) => void;
-  placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric';
+  placeholder?: string; secureTextEntry?: boolean; keyboardType?: 'default' | 'email-address' | 'numeric' | 'decimal-pad';
   multiline?: boolean; autoCapitalize?: 'none' | 'sentences' | 'words';
 }) {
   return (
@@ -342,9 +362,12 @@ export default function App() {
 
   async function sendQuote() {
     if (!quoteFor || !quoteAmount.trim()) return;
-    const rupees = Number(quoteAmount);
-    if (!Number.isFinite(rupees) || rupees <= 0 || rupees > 1_000_000) {
-      setError('Enter a valid quotation amount in INR.');
+    const currency = quoteFor.currency || 'INR';
+    let amountMinor: number;
+    try {
+      amountMinor = parseMoneyInputToMinorUnits(quoteAmount, currency);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Enter a valid quotation amount.');
       return;
     }
     setBusy(true); setError('');
@@ -352,7 +375,8 @@ export default function App() {
       await apiRequest('/api/bookings/' + quoteFor.id + '/offers', {
         method: 'POST',
         body: {
-          lineItems: [{ itemType: 'LABOUR', description: quoteNote.trim() || 'Service quotation', amountPaise: Math.round(rupees * 100) }],
+          currency,
+          lineItems: [{ itemType: 'LABOUR', description: quoteNote.trim() || 'Service quotation', amountMinor, currency }],
           message: quoteNote.trim()
         }
       });
@@ -486,7 +510,7 @@ export default function App() {
             <Field label="Number and date locale (BCP 47)" value={localeDraft} onChangeText={setLocaleDraft} placeholder="en-IN" autoCapitalize="none" />
             <Field label="Preferred currency (ISO 4217)" value={currencyDraft} onChangeText={setCurrencyDraft} placeholder="INR" autoCapitalize="none" />
             <Field label="Display language (BCP 47)" value={languageDraft} onChangeText={setLanguageDraft} placeholder="te-IN" autoCapitalize="none" />
-            <Text style={styles.disclosure}>The currency setting is a display preference, not a live exchange rate or permission to charge in that currency. Current service quotations are submitted in INR. Native screen translations are incomplete and fall back to English.</Text>
+            <Text style={styles.disclosure}>Your selected currency is copied to new bookings and quotes use that booking currency's ISO minor-unit precision. Existing bookings never change currency when preferences change. This is not a live FX conversion or payment-provider integration. Native screen translations are incomplete and fall back to English.</Text>
             <ActionButton title={busy ? 'Saving…' : 'Save preferences'} onPress={saveRegionalPreferences} disabled={busy} />
             {!!regionalPreferences && <Text style={styles.detailLine}>Current market: {regionalPreferences.countryCode} · Time zone: {regionalPreferences.timeZone}</Text>}
           </View>
@@ -541,7 +565,7 @@ export default function App() {
                 {quoteFor && (
                   <View style={styles.card}>
                     <Text style={styles.cardTitle}>Quote: {quoteFor.title}</Text>
-                    <Field label="Your amount (INR)" value={quoteAmount} onChangeText={setQuoteAmount} placeholder="e.g. 850" keyboardType="numeric" />
+                    <Field label={"Your amount (" + (quoteFor.currency || "INR") + ")"} value={quoteAmount} onChangeText={setQuoteAmount} placeholder="e.g. 850.00" keyboardType="decimal-pad" />
                     <Field label="Quotation details" value={quoteNote} onChangeText={setQuoteNote} placeholder="Describe what the price includes" multiline />
                     <Text style={styles.disclosure}>Only quote for work you can perform safely. Any extra work or charge requires customer approval.</Text>
                     <ActionButton title={busy ? 'Sending…' : 'Submit quotation'} onPress={sendQuote} disabled={busy} />

@@ -41,7 +41,7 @@ function normalizeCountryCode(value) {
   return code;
 }
 
-function normalizeCurrencyCode(value) {
+export function normalizeCurrencyCode(value) {
   if (typeof value !== 'string' || !/^[A-Za-z]{3}$/.test(value)) {
     throw new TypeError('A three-letter ISO 4217 currency code is required.');
   }

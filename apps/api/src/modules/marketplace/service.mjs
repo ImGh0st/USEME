@@ -75,7 +75,7 @@ export function createMarketplaceService(db) {
   }
 
   function listOpportunities(userId) {
-    return db.prepare(`SELECT b.id, b.title, b.description, b.urgency,
+    return db.prepare(`SELECT b.id, b.title, b.description, b.urgency, b.currency,
       b.created_at AS createdAt, sc.name AS categoryName,
       'Exact location shared after provider assignment' AS serviceAddress,
       (SELECT COUNT(*) FROM booking_offers bo WHERE bo.booking_id = b.id) AS offerCount

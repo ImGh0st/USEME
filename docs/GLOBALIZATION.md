@@ -24,6 +24,13 @@ PATCH is partial. Omitted values are preserved. Invalid fields are rejected with
 
 A selected currency is a user preference, not permission to re-denominate existing transactions. Service quotations, agreed prices, ledger entries, payment records and refunds must carry their actual ISO currency and use integer minor units or exact decimal arithmetic. No live FX rate, currency conversion, payment capture, refund, or payout is provided by this feature. A future FX integration must supply the provider, rate timestamp, base/quote pair, precision, rounding policy and display disclosure.
 
+## Currency-aware service quotations (current increment)
+
+- New bookings snapshot the customer's validated ISO 4217 currency preference at creation time. Changing the preference later does not re-denominate an existing booking.
+- Worker opportunities expose the booking currency. Quotes, line items, agreed booking totals and customer-approved additional work use integer `amountMinor` values with the currency's ECMA-402 minor-unit precision (including zero-decimal and three-decimal currencies).
+- Quote currency is checked against the immutable booking currency. The old `amountPaise` API alias is provided only for INR; for non-INR bookings the legacy booking total is null so INR-only code cannot treat foreign minor units as paise.
+- This increment does **not** activate FX conversion, cross-currency settlement, processor capture/refunds/payouts, tax computation or foreign-market legal compliance. The payments and other monetization surfaces still require currency-aware end-to-end review before a market is enabled. No live rates are fabricated.
+
 ## Language and translation rules
 
 The API accepts valid BCP 47 tags for the language-purpose fields and canonicalizes their casing. The web/PWA ships initial UI starter packs for English, Telugu, Hindi, Tamil, Bengali, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Urdu across the primary navigation, discovery, search, booking and regional-preferences flows. Other pages and dynamic content remain partially or wholly English. Visitors can choose a language before registration; guest preferences are kept in browser storage and are copied to the account after sign-in. Any valid BCP 47 tag may be saved, but an unsupported UI language falls back to English rather than implying a completed translation. Machine translation and voice-assistant providers remain unconfigured by default.

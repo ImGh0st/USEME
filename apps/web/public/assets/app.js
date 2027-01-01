@@ -1,7 +1,51 @@
 const state = { user: null, preferences: null, categories: [], view: 'home', authMode: 'login', pendingCategory: null, pendingIntent: null, filter: '', pendingUploadBookingId: null, pendingUploadRemainingFiles: null, pendingUploadOptions: null };
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const formatMoney = (paise) => new Intl.NumberFormat(state.preferences?.locale || 'en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format((Number(paise) || 0) / 100);
+const currencyPrecision = (currency) => new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+const formatMoney = (minorUnits, currency = 'INR') => {
+  const code = /^[A-Z]{3}$/.test(String(currency)) ? currency : 'INR';
+  let amount;
+  if (typeof minorUnits === 'bigint') amount = minorUnits;
+  else if (typeof minorUnits === 'number' && Number.isSafeInteger(minorUnits)) amount = BigInt(minorUnits);
+  else if (typeof minorUnits === 'string' && /^(?:0|[1-9][0-9]*)$/.test(minorUnits)) {
+    amount = BigInt(minorUnits);
+  } else return '—';
+  if (amount < 0n) return '—';
+  const locale = state.preferences?.locale || 'en-IN';
+  const precision = currencyPrecision(code);
+  const scale = 10n ** BigInt(precision);
+  const whole = amount / scale;
+  const fraction = amount % scale;
+  const template = new Intl.NumberFormat(locale, {
+    style: 'currency', currency: code, minimumFractionDigits: precision, maximumFractionDigits: precision
+  }).formatToParts(0);
+  const integerText = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(whole);
+  const fractionText = precision ? new Intl.NumberFormat(locale, {
+    useGrouping: false, minimumIntegerDigits: precision, maximumFractionDigits: 0
+  }).format(fraction) : '';
+  const output = [];
+  let integerInserted = false;
+  for (const part of template) {
+    if (part.type === 'integer') {
+      if (!integerInserted) output.push(integerText);
+      integerInserted = true;
+    } else if (part.type === 'group') {
+      // Integer grouping is already included in integerText.
+    } else if (part.type === 'fraction') output.push(fractionText);
+    else output.push(part.value);
+  }
+  return output.join('');
+};
+function parseMoneyInputToMinorUnits(raw, currency) {
+  const value = String(raw ?? '').trim();
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value)) throw new Error('Enter a non-negative amount using a dot for decimals and no grouping separators.');
+  const precision = currencyPrecision(currency);
+  const [whole, fraction = ''] = value.split('.');
+  if (fraction.length > precision) throw new Error(currency + ' supports at most ' + precision + ' decimal places.');
+  const amount = BigInt(whole) * (10n ** BigInt(precision)) + (precision ? BigInt((fraction + '0'.repeat(precision)).slice(0, precision) || '0') : 0n);
+  if (amount < 1n || amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Enter a positive amount within the supported limit.');
+  return Number(amount);
+}
 const currentUiLanguage = () => state.preferences?.languageProfile?.display || navigator.language || 'en';
 const uiText = (key, fallback) => globalThis.USEME_I18N?.translate(key, currentUiLanguage()) || fallback;
 function applyUiLanguage() {
@@ -329,12 +373,12 @@ async function renderBookings() {
     list.innerHTML = details.map((booking) => {
       const isCustomer = booking.relation === 'CUSTOMER' || booking.customerName === state.user.displayName;
       const offers = (booking.offers || []).filter((offer) => offer.status === 'PENDING');
-      const offerHtml = isCustomer && offers.length ? `<div class="offer-list">${offers.map((offer) => `<div class="offer-chip"><div><strong>${escapeHtml(offer.workerName)} · ${formatMoney(offer.amountPaise)}</strong>${(offer.lineItems || []).map((line) => `<small class="quote-line">${escapeHtml(line.description)} · ${formatMoney(line.amountPaise)}</small>`).join('')}<small>${formatEstimate(offer) ? `${escapeHtml(formatEstimate(offer))} · ` : ''}${escapeHtml(offer.message || 'No additional note.')}</small></div><button data-action="select-offer" data-booking="${booking.id}" data-offer="${offer.id}">Choose quote</button></div>`).join('')}</div>` : '';
+      const offerHtml = isCustomer && offers.length ? `<div class="offer-list">${offers.map((offer) => `<div class="offer-chip"><div><strong>${escapeHtml(offer.workerName)} · ${formatMoney(offer.amountMinor ?? offer.amountPaise, offer.currency || booking.currency || 'INR')}</strong>${(offer.lineItems || []).map((line) => `<small class="quote-line">${escapeHtml(line.description)} · ${formatMoney(line.amountMinor ?? line.amountPaise, offer.currency || booking.currency || 'INR')}</small>`).join('')}<small>${formatEstimate(offer) ? `${escapeHtml(formatEstimate(offer))} · ` : ''}${escapeHtml(offer.message || 'No additional note.')}</small></div><button data-action="select-offer" data-booking="${booking.id}" data-offer="${offer.id}">Choose quote</button></div>`).join('')}</div>` : '';
       const nextStatus = ({ CONFIRMED: 'EN_ROUTE', EN_ROUTE: 'ARRIVED', ARRIVED: 'INSPECTION', INSPECTION: 'IN_PROGRESS', IN_PROGRESS: 'COMPLETED' })[booking.status];
-      const workerActions = !isCustomer && (nextStatus || ['ARRIVED','INSPECTION','IN_PROGRESS'].includes(booking.status)) ? `<div class="job-actions">${nextStatus ? `<button data-action="job-status" data-booking="${booking.id}" data-status="${nextStatus}">Mark ${nextStatus.replaceAll('_', ' ').toLowerCase()}</button>` : ''}${['ARRIVED','INSPECTION','IN_PROGRESS'].includes(booking.status) ? `<button data-action="request-change" data-booking="${booking.id}">Propose additional work</button>` : ''}${!['IN_PROGRESS'].includes(booking.status) ? `<button data-action="job-status" data-booking="${booking.id}" data-status="CANCELLED">Cancel</button>` : ''}</div>` : '';
+      const workerActions = !isCustomer && (nextStatus || ['ARRIVED','INSPECTION','IN_PROGRESS'].includes(booking.status)) ? `<div class="job-actions">${nextStatus ? `<button data-action="job-status" data-booking="${booking.id}" data-status="${nextStatus}">Mark ${nextStatus.replaceAll('_', ' ').toLowerCase()}</button>` : ''}${['ARRIVED','INSPECTION','IN_PROGRESS'].includes(booking.status) ? `<button data-action="request-change" data-booking="${booking.id}" data-currency="${escapeHtml(booking.currency || 'INR')}">Propose additional work</button>` : ''}${!['IN_PROGRESS'].includes(booking.status) ? `<button data-action="job-status" data-booking="${booking.id}" data-status="CANCELLED">Cancel</button>` : ''}</div>` : '';
       const cancelAction = isCustomer && ['REQUESTED', 'OFFERS_RECEIVED', 'CONFIRMED', 'EN_ROUTE', 'ARRIVED', 'INSPECTION', 'AWAITING_APPROVAL', 'IN_PROGRESS'].includes(booking.status) ? `<div class="job-actions"><button data-action="job-status" data-booking="${booking.id}" data-status="CANCELLED">Cancel request</button></div>` : '';
       const pendingChange = (booking.changeRequests || []).find((request) => request.status === 'PENDING');
-      const changeHtml = pendingChange ? `<div class="offer-chip"><span><strong>Additional work:</strong> ${escapeHtml(pendingChange.description)} · ${formatMoney(pendingChange.additionalAmountPaise)}</span>${isCustomer ? `<button data-action="respond-change" data-decision="APPROVE" data-booking="${booking.id}" data-change="${pendingChange.id}">Approve</button><button data-action="respond-change" data-decision="REJECT" data-booking="${booking.id}" data-change="${pendingChange.id}">Reject</button>` : '<span class="status-pill">Awaiting customer</span>'}</div>` : '';
+      const changeHtml = pendingChange ? `<div class="offer-chip"><span><strong>Additional work:</strong> ${escapeHtml(pendingChange.description)} · ${formatMoney(pendingChange.additionalAmountMinor ?? pendingChange.additionalAmountPaise, pendingChange.currency || booking.currency || 'INR')}</span>${isCustomer ? `<button data-action="respond-change" data-decision="APPROVE" data-booking="${booking.id}" data-change="${pendingChange.id}">Approve</button><button data-action="respond-change" data-decision="REJECT" data-booking="${booking.id}" data-change="${pendingChange.id}">Reject</button>` : '<span class="status-pill">Awaiting customer</span>'}</div>` : '';
       const reviews = (booking.reviews || []).map((review) => `<small>★ ${review.overallRating}/5 · ${escapeHtml(review.reviewerName)}: ${escapeHtml(review.comment || 'Rating submitted')}</small>`).join('');
       const attachments = renderEvidenceGallery(booking.attachments || []);
       const privateCall = booking.workerUserId && ['CONFIRMED','EN_ROUTE','ARRIVED','INSPECTION','AWAITING_APPROVAL','IN_PROGRESS'].includes(booking.status) ? `<div class="job-actions"><button data-action="private-call" data-booking="${booking.id}">Call through USEME · number hidden</button></div>` : '';
@@ -352,7 +396,7 @@ async function renderWorker() {
     const jobs = await Promise.all(data.opportunities.map(async (job) => ({ ...job, attachments: (await api(`/api/bookings/${job.id}/attachments`).catch(() => ({ attachments: [] }))).attachments || [] })));
     $('#opportunity-list').innerHTML = jobs.length ? jobs.map((job) => {
       const evidence = renderEvidenceGallery(job.attachments);
-      return `<article class="activity-card"><div><strong>${escapeHtml(job.title)}</strong><small>${escapeHtml(job.categoryName)} · ${escapeHtml(job.serviceAddress)} · ${escapeHtml(job.urgency)} priority</small><small>${escapeHtml(job.description || 'No additional details supplied.')}</small>${evidence}<form class="opportunity-form" data-booking="${job.id}"><strong class="quote-form-title">Itemise your quote (₹)</strong><label>Inspection / visit <input name="inspection" type="number" min="0" step="0.01" placeholder="0.00"></label><label>Labour / service <input name="labour" type="number" min="0" step="0.01" placeholder="0.00"></label><label>Parts / materials <input name="parts" type="number" min="0" step="0.01" placeholder="0.00"></label><label>Travel <input name="travel" type="number" min="0" step="0.01" placeholder="0.00"></label><label>Tax / other charges <input name="other" type="number" min="0" step="0.01" placeholder="0.00"></label><div class="time-range-inputs"><label>Minimum minutes <input name="minutesMin" type="number" min="1" max="10080" placeholder="e.g. 45"></label><label>Maximum minutes <input name="minutesMax" type="number" min="1" max="10080" placeholder="e.g. 90"></label></div><small class="muted-note">Give a realistic range. Explain uncertainty; final duration can change after inspection.</small><input name="message" maxlength="1000" placeholder="Explain scope, exclusions or charges"><button type="submit">Send itemised quote</button></form></div><span class="status-pill">${job.offerCount} quote(s)</span></article>`;
+      return `<article class="activity-card"><div><strong>${escapeHtml(job.title)}</strong><small>${escapeHtml(job.categoryName)} · ${escapeHtml(job.serviceAddress)} · ${escapeHtml(job.urgency)} priority</small><small>${escapeHtml(job.description || 'No additional details supplied.')}</small>${evidence}<form class="opportunity-form" data-booking="${job.id}" data-currency="${escapeHtml(job.currency || 'INR')}"><strong class="quote-form-title">Itemise your quote (${escapeHtml(job.currency || 'INR')})</strong><label>Inspection / visit <input name="inspection" type="number" min="0" step="${1 / (10 ** currencyPrecision(job.currency || 'INR'))}" placeholder="0.00"></label><label>Labour / service <input name="labour" type="number" min="0" step="${1 / (10 ** currencyPrecision(job.currency || 'INR'))}" placeholder="0.00"></label><label>Parts / materials <input name="parts" type="number" min="0" step="${1 / (10 ** currencyPrecision(job.currency || 'INR'))}" placeholder="0.00"></label><label>Travel <input name="travel" type="number" min="0" step="${1 / (10 ** currencyPrecision(job.currency || 'INR'))}" placeholder="0.00"></label><label>Tax / other charges <input name="other" type="number" min="0" step="${1 / (10 ** currencyPrecision(job.currency || 'INR'))}" placeholder="0.00"></label><div class="time-range-inputs"><label>Minimum minutes <input name="minutesMin" type="number" min="1" max="10080" placeholder="e.g. 45"></label><label>Maximum minutes <input name="minutesMax" type="number" min="1" max="10080" placeholder="e.g. 90"></label></div><small class="muted-note">Give a realistic range. Explain uncertainty; final duration can change after inspection.</small><input name="message" maxlength="1000" placeholder="Explain scope, exclusions or charges"><button type="submit">Send itemised quote</button></form></div><span class="status-pill">${job.offerCount} quote(s)</span></article>`;
     }).join('') : '<div class="panel-empty">No requests match the service categories on your profile yet. Add your skills above or check back as new requests arrive.</div>';
     const existing = await api('/api/me');
     state.user = existing.user;
@@ -424,9 +468,11 @@ document.addEventListener('click', async (event) => {
     if (action === 'request-change') {
       const description = prompt('Describe the additional work that the customer must approve.');
       if (!description) return;
-      const amount = Number(prompt('Additional amount in INR (not paise):'));
-      if (!Number.isFinite(amount) || amount <= 0) { toast('Enter a valid additional amount.'); return; }
-      await api(`/api/bookings/${button.dataset.booking}/change-requests`, { method: 'POST', body: JSON.stringify({ description, additionalAmountPaise: Math.round(amount * 100) }) });
+      const currency = button.dataset.currency || 'INR';
+      let additionalAmountMinor;
+      try { additionalAmountMinor = parseMoneyInputToMinorUnits(prompt('Additional amount in ' + currency + ' (decimal amount):'), currency); }
+      catch (error) { toast(error.message); return; }
+      await api(`/api/bookings/${button.dataset.booking}/change-requests`, { method: 'POST', body: JSON.stringify({ description, additionalAmountMinor, currency }) });
       toast('Additional work sent for customer approval.'); await reloadBookings();
     }
     if (action === 'respond-change') {
@@ -572,16 +618,17 @@ document.addEventListener('submit', async (event) => {
     for (const [itemType, label, field] of lineSpecs) {
       const raw = String(data.get(field) ?? '').trim();
       if (!raw) continue;
-      const amount = Number(raw);
-      if (!Number.isFinite(amount) || amount < 0 || amount > 1000000) { toast(`Enter a valid ${label.toLowerCase()} amount.`); return; }
-      if (amount > 0) lineItems.push({ itemType, description: label, amountPaise: Math.round(amount * 100) });
+      let amountMinor;
+      try { amountMinor = parseMoneyInputToMinorUnits(raw, form.dataset.currency || 'INR'); }
+      catch (error) { toast(label + ': ' + error.message); return; }
+      if (amountMinor > 0) lineItems.push({ itemType, description: label, amountMinor, currency: form.dataset.currency || 'INR' });
     }
     if (!lineItems.length) { toast('Add at least one priced quotation line.'); return; }
     const minMinutes = String(data.get('minutesMin') || '').trim();
     const maxMinutes = String(data.get('minutesMax') || '').trim();
     if (Boolean(minMinutes) !== Boolean(maxMinutes)) { toast('Enter both minimum and maximum time, or leave both blank.'); return; }
     const timeEstimate = minMinutes ? { estimatedMinMinutes: Number(minMinutes), estimatedMaxMinutes: Number(maxMinutes) } : {};
-    try { await api(`/api/bookings/${form.dataset.booking}/offers`, { method: 'POST', body: JSON.stringify({ lineItems, ...timeEstimate, message: data.get('message') }) }); toast('Your itemised quotation has been sent.'); await renderWorker(); }
+    try { await api(`/api/bookings/${form.dataset.booking}/offers`, { method: 'POST', body: JSON.stringify({ currency: form.dataset.currency || 'INR', lineItems, ...timeEstimate, message: data.get('message') }) }); toast('Your itemised quotation has been sent.'); await renderWorker(); }
     catch (error) { toast(error.message); }
   }
 });

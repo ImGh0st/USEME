@@ -102,6 +102,68 @@ jobs:
                    OR to_regclass('public.native_refresh_tokens') IS NULL THEN
                   RAISE EXCEPTION 'Required USEME tables are missing after migrations';
                 END IF;
+                IF NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'trg_booking_currency_immutable' AND NOT tgisinternal
+                ) OR NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'trg_booking_offer_currency_matches_booking' AND NOT tgisinternal
+                ) OR NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'trg_booking_offer_currency_update_matches_booking' AND NOT tgisinternal
+                ) THEN
+                  RAISE EXCEPTION 'Booking currency integrity triggers are missing after migrations';
+                END IF;
+
+                -- Exercise the integrity guards using disposable CI fixture rows.
+                INSERT INTO users(id,email,display_name,password_hash)
+                VALUES ('f0000000-0000-0000-0000-000000000001','currency-check-customer@invalid.test','Currency CI Customer','not-a-login-hash'),
+                       ('f0000000-0000-0000-0000-000000000002','currency-check-worker@invalid.test','Currency CI Worker','not-a-login-hash');
+                INSERT INTO service_categories(id,slug,name)
+                VALUES ('f0000000-0000-0000-0000-000000000003','currency-ci-category','Currency CI Category');
+                INSERT INTO bookings(id,customer_user_id,category_id,title,service_address,currency)
+                VALUES ('f0000000-0000-0000-0000-000000000004',
+                  'f0000000-0000-0000-0000-000000000001',
+                  'f0000000-0000-0000-0000-000000000003',
+                  'Currency CI booking','CI fixture address','USD');
+
+                BEGIN
+                  UPDATE bookings SET currency = 'EUR'
+                  WHERE id = 'f0000000-0000-0000-0000-000000000004';
+                  RAISE EXCEPTION 'Booking currency immutability trigger did not reject a change';
+                EXCEPTION WHEN check_violation THEN
+                  NULL;
+                END;
+
+                BEGIN
+                  INSERT INTO booking_offers(id,booking_id,worker_user_id,amount_minor,currency)
+                  VALUES ('f0000000-0000-0000-0000-000000000005',
+                    'f0000000-0000-0000-0000-000000000004',
+                    'f0000000-0000-0000-0000-000000000002',12345,'EUR');
+                  RAISE EXCEPTION 'Booking offer currency trigger did not reject a mismatch';
+                EXCEPTION WHEN check_violation THEN
+                  NULL;
+                END;
+
+                INSERT INTO booking_offers(id,booking_id,worker_user_id,amount_minor,currency)
+                VALUES ('f0000000-0000-0000-0000-000000000005',
+                  'f0000000-0000-0000-0000-000000000004',
+                  'f0000000-0000-0000-0000-000000000002',12345,'USD');
+
+                BEGIN
+                  UPDATE booking_offers SET currency = 'EUR'
+                  WHERE id = 'f0000000-0000-0000-0000-000000000005';
+                  RAISE EXCEPTION 'Booking offer currency update trigger did not reject a mismatch';
+                EXCEPTION WHEN check_violation THEN
+                  NULL;
+                END;
+
+                DELETE FROM bookings WHERE id = 'f0000000-0000-0000-0000-000000000004';
+                DELETE FROM service_categories WHERE id = 'f0000000-0000-0000-0000-000000000003';
+                DELETE FROM users WHERE id IN (
+                  'f0000000-0000-0000-0000-000000000001',
+                  'f0000000-0000-0000-0000-000000000002'
+                );
               END
               \$\$;
             "
