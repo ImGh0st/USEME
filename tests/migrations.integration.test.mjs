@@ -57,6 +57,12 @@ test('legacy booking money migration backfills quote values and restores quote i
 
   const oldDb = new DatabaseSync(dbPath);
   oldDb.exec(oldSchema);
+  oldDb.prepare(`INSERT INTO users (id,email,display_name,password_hash,created_at,updated_at)
+    VALUES ('legacy-customer','legacy-customer@example.test','Legacy Customer','unused-test-hash','2026-01-01','2026-01-01')`).run();
+  oldDb.prepare(`INSERT INTO users (id,email,display_name,password_hash,created_at,updated_at)
+    VALUES ('legacy-worker','legacy-worker@example.test','Legacy Worker','unused-test-hash','2026-01-01','2026-01-01')`).run();
+  oldDb.prepare(`INSERT INTO service_categories (id,slug,name,created_at,updated_at)
+    VALUES ('legacy-category','legacy-category','Legacy Category','2026-01-01','2026-01-01')`).run();
   oldDb.prepare(`INSERT INTO bookings (
     id, customer_user_id, category_id, title, description, service_address, status, currency, created_at, updated_at
   ) VALUES ('legacy-booking','legacy-customer','legacy-category','Legacy booking','Legacy description','Legacy address','REQUESTED','USD','2026-01-01','2026-01-01')`).run();
