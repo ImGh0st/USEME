@@ -85,8 +85,8 @@ test('legacy booking money migration backfills quote values and restores quote i
 
   const offer = db.prepare('SELECT amount_minor AS amountMinor, currency FROM booking_offers WHERE id = ?').get('legacy-offer');
   assert.deepEqual({ ...offer }, { amountMinor: 1250, currency: 'USD' });
-  const line = db.prepare('SELECT amount_minor AS amountMinor FROM booking_offer_line_items WHERE id = ?').get('legacy-line');
-  assert.deepEqual({ ...line }, { amountMinor: 1250 });
+  const line = db.prepare('SELECT amount_paise AS legacyPaise, amount_minor AS amountMinor FROM booking_offer_line_items WHERE id = ?').get('legacy-line');
+  assert.deepEqual({ ...line }, { legacyPaise: 0, amountMinor: 1250 });
   const change = db.prepare(`SELECT additional_amount_paise AS legacyPaise,
     additional_amount_minor AS amountMinor FROM booking_change_requests WHERE id = ?`).get('legacy-change');
   assert.deepEqual({ ...change }, { legacyPaise: 0, amountMinor: 300 });
