@@ -211,19 +211,19 @@ export function createBookingService(db) {
   }
 
   function selectOffer(customerId, bookingId, offerId) {
-    const booking = db.prepare('SELECT customer_user_id AS customerId, status FROM bookings WHERE id = ?').get(bookingId);
+    const booking = db.prepare('SELECT customer_user_id AS customerId, status, currency FROM bookings WHERE id = ?').get(bookingId);
     if (!booking) throw new AuthError('Booking not found.', 404);
     if (booking.customerId !== customerId) throw new AuthError('Only the customer who created this request can select an offer.', 403);
     if (!ACTIVE_REQUEST_STATES.has(booking.status)) throw new AuthError('This request cannot accept an offer in its current state.', 409);
-    const offer = db.prepare('SELECT id, worker_user_id AS workerId, amount_paise AS amountPaise FROM booking_offers WHERE id = ? AND booking_id = ? AND status = ?').get(offerId, bookingId, 'PENDING');
+    const offer = db.prepare('SELECT id, worker_user_id AS workerId, amount_minor AS amountMinor FROM booking_offers WHERE id = ? AND booking_id = ? AND status = ?').get(offerId, bookingId, 'PENDING');
     if (!offer) throw new AuthError('Quotation not found or no longer available.', 404);
     const timestamp = now();
     withTransaction(db, () => {
       db.prepare("UPDATE booking_offers SET status = 'REJECTED' WHERE booking_id = ? AND status = 'PENDING'").run(bookingId);
       db.prepare("UPDATE booking_offers SET status = 'SELECTED' WHERE id = ?").run(offerId);
-      db.prepare(`UPDATE bookings SET worker_user_id = ?, selected_offer_id = ?, agreed_amount_paise = ?,
+      db.prepare(`UPDATE bookings SET worker_user_id = ?, selected_offer_id = ?, agreed_amount_paise = ?, agreed_amount_minor = ?,
         status = 'CONFIRMED', updated_at = ? WHERE id = ?`)
-        .run(offer.workerId, offer.id, offer.amountPaise, timestamp, bookingId);
+        .run(offer.workerId, offer.id, offer.amountMinor, offer.amountMinor, timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, note, created_at)
         VALUES (?, ?, ?, 'OFFER_ACCEPTED', ?, 'CONFIRMED', 'Customer selected a quotation.', ?)`)
         .run(randomUUID(), bookingId, customerId, booking.status, timestamp);
@@ -233,7 +233,7 @@ export function createBookingService(db) {
   }
 
   function submitChangeRequest(workerId, bookingId, input) {
-    const booking = db.prepare(`SELECT worker_user_id AS workerId, status FROM bookings WHERE id = ?`).get(bookingId);
+    const booking = db.prepare(`SELECT worker_user_id AS workerId, status, currency FROM bookings WHERE id = ?`).get(bookingId);
     if (!booking) throw new AuthError('Booking not found.', 404);
     if (booking.workerId !== workerId) throw new AuthError('Only the assigned worker can request an additional charge.', 403);
     if (!['ARRIVED','INSPECTION','IN_PROGRESS'].includes(booking.status)) throw new AuthError('Additional work can only be proposed after arrival.');
@@ -241,49 +241,53 @@ export function createBookingService(db) {
       throw new AuthError('There is already an additional-work request awaiting customer approval.', 409);
     }
     const description = String(input.description ?? '').trim();
-    const amount = Number(input.additionalAmountPaise);
+    const amount = readMinorAmount({ ...input, amountMinor: input.additionalAmountMinor }, booking.currency, 'additionalAmountPaise', 'Additional-work amount');
     if (description.length < 8 || description.length > 1000) throw new AuthError('Describe the additional work in 8–1,000 characters.');
-    if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100000000) throw new AuthError('Enter a valid additional amount in paise.');
+    
     const id = randomUUID();
     const timestamp = now();
     withTransaction(db, () => {
       db.prepare(`INSERT INTO booking_change_requests (id, booking_id, worker_user_id, description,
-        additional_amount_paise, resume_status, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?)`)
-        .run(id, bookingId, workerId, description, amount, booking.status, timestamp);
+        additional_amount_paise, additional_amount_minor, resume_status, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?)`)
+        .run(id, bookingId, workerId, description, amount, amount, booking.status, timestamp);
       db.prepare("UPDATE bookings SET status = 'AWAITING_APPROVAL', updated_at = ? WHERE id = ?").run(timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, note, created_at)
         VALUES (?, ?, ?, 'ADDITIONAL_WORK_REQUESTED', ?, 'AWAITING_APPROVAL', ?, ?)`)
         .run(randomUUID(), bookingId, workerId, booking.status, description, timestamp);
-      recordAudit(db, { actorUserId: workerId, action: 'ADDITIONAL_WORK_REQUESTED', resourceType: 'booking', resourceId: bookingId, metadata: { changeRequestId: id, additionalAmountPaise: amount } });
+      recordAudit(db, { actorUserId: workerId, action: 'ADDITIONAL_WORK_REQUESTED', resourceType: 'booking', resourceId: bookingId, metadata: { changeRequestId: id, additionalAmountMinor: amount, currency: booking.currency } });
     });
-    return db.prepare(`SELECT id, booking_id AS bookingId, description,
-      additional_amount_paise AS additionalAmountPaise, resume_status AS resumeStatus, status, created_at AS createdAt
-      FROM booking_change_requests WHERE id = ?`).get(id);
+    return {
+      ...db.prepare(`SELECT id, booking_id AS bookingId, description,
+        additional_amount_minor AS additionalAmountMinor, resume_status AS resumeStatus, status, created_at AS createdAt
+        FROM booking_change_requests WHERE id = ?`).get(id),
+      additionalAmountPaise: booking.currency === 'INR' ? amount : null,
+      currency: booking.currency
+    };
   }
 
   function respondChangeRequest(customerId, bookingId, changeRequestId, decision) {
-    const booking = db.prepare('SELECT customer_user_id AS customerId, status, agreed_amount_paise AS agreedAmountPaise FROM bookings WHERE id = ?').get(bookingId);
+    const booking = db.prepare('SELECT customer_user_id AS customerId, status, agreed_amount_minor AS agreedAmountMinor, currency FROM bookings WHERE id = ?').get(bookingId);
     if (!booking) throw new AuthError('Booking not found.', 404);
     if (booking.customerId !== customerId) throw new AuthError('Only the customer can approve or reject additional work.', 403);
     if (booking.status !== 'AWAITING_APPROVAL') throw new AuthError('This booking is not awaiting additional-work approval.', 409);
-    const request = db.prepare(`SELECT id, additional_amount_paise AS amountPaise, resume_status AS resumeStatus, status
+    const request = db.prepare(`SELECT id, additional_amount_minor AS amountMinor, resume_status AS resumeStatus, status
       FROM booking_change_requests WHERE id = ? AND booking_id = ?`).get(changeRequestId, bookingId);
     if (!request || request.status !== 'PENDING') throw new AuthError('Pending additional-work request not found.', 404);
     const normalizedDecision = String(decision).toUpperCase();
     if (!['APPROVE','REJECT'].includes(normalizedDecision)) throw new AuthError('Choose approve or reject.');
     const timestamp = now();
     const nextStatus = normalizedDecision === 'APPROVE' ? 'IN_PROGRESS' : request.resumeStatus;
-    const agreedAmount = normalizedDecision === 'APPROVE' ? Number(booking.agreedAmountPaise ?? 0) + request.amountPaise : booking.agreedAmountPaise;
+    const agreedAmountMinor = normalizedDecision === 'APPROVE' ? Number(booking.agreedAmountMinor ?? 0) + request.amountMinor : booking.agreedAmountMinor;
     withTransaction(db, () => {
       db.prepare(`UPDATE booking_change_requests SET status = ?, responded_by = ?, responded_at = ? WHERE id = ?`)
         .run(normalizedDecision === 'APPROVE' ? 'APPROVED' : 'REJECTED', customerId, timestamp, changeRequestId);
-      db.prepare(`UPDATE bookings SET status = ?, agreed_amount_paise = ?, updated_at = ? WHERE id = ?`)
-        .run(nextStatus, agreedAmount, timestamp, bookingId);
+      db.prepare(`UPDATE bookings SET status = ?, agreed_amount_paise = ?, agreed_amount_minor = ?, updated_at = ? WHERE id = ?`)
+        .run(nextStatus, agreedAmountMinor, agreedAmountMinor, timestamp, bookingId);
       db.prepare(`INSERT INTO booking_events (id, booking_id, actor_user_id, event_type, from_status, to_status, note, created_at)
         VALUES (?, ?, ?, ?, 'AWAITING_APPROVAL', ?, ?, ?)`)
         .run(randomUUID(), bookingId, customerId, normalizedDecision === 'APPROVE' ? 'ADDITIONAL_WORK_APPROVED' : 'ADDITIONAL_WORK_REJECTED', nextStatus, `Customer ${normalizedDecision.toLowerCase()}d proposed additional work.`, timestamp);
-      recordAudit(db, { actorUserId: customerId, action: `ADDITIONAL_WORK_${normalizedDecision}D`, resourceType: 'booking', resourceId: bookingId, metadata: { changeRequestId, additionalAmountPaise: request.amountPaise } });
+      recordAudit(db, { actorUserId: customerId, action: `ADDITIONAL_WORK_${normalizedDecision}D`, resourceType: 'booking', resourceId: bookingId, metadata: { changeRequestId, additionalAmountMinor: request.amountMinor, currency: booking.currency } });
     });
     return getBooking(bookingId, customerId, true);
   }
