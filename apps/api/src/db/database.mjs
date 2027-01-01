@@ -66,10 +66,74 @@ export function createDatabase(dbPath) {
       throw error;
     }
   }
+  // Older schemas enforced amount_paise > 0. A non-INR transaction must
+  // keep its legacy paise shadow at zero, so rebuild this table instead of
+  // storing a misleading INR amount. Preserve rows and restore both guards.
+  const lineTableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='booking_offer_line_items'").get()?.sql ?? '';
+  if (lineTableSql.includes('amount_paise > 0')) {
+    db.exec(`BEGIN IMMEDIATE;
+      DROP TRIGGER IF EXISTS trg_offer_line_items_no_update;
+      DROP TRIGGER IF EXISTS trg_offer_line_items_no_delete;
+      CREATE TABLE booking_offer_line_items_currency_new (
+        id TEXT PRIMARY KEY,
+        offer_id TEXT NOT NULL REFERENCES booking_offers(id) ON DELETE CASCADE,
+        item_type TEXT NOT NULL CHECK (item_type IN ('INSPECTION','LABOUR','PARTS','TRAVEL','TAX','OTHER')),
+        description TEXT NOT NULL,
+        amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+        amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO booking_offer_line_items_currency_new
+        (id,offer_id,item_type,description,amount_paise,amount_minor,sort_order,created_at)
+      SELECT line.id,line.offer_id,line.item_type,line.description,
+        CASE WHEN offer.currency = 'INR' THEN COALESCE(line.amount_minor,line.amount_paise) ELSE 0 END,
+        COALESCE(line.amount_minor,line.amount_paise),line.sort_order,line.created_at
+      FROM booking_offer_line_items AS line
+      JOIN booking_offers AS offer ON offer.id = line.offer_id;
+      DROP TABLE booking_offer_line_items;
+      ALTER TABLE booking_offer_line_items_currency_new RENAME TO booking_offer_line_items;
+      CREATE INDEX IF NOT EXISTS idx_offer_line_items_offer ON booking_offer_line_items(offer_id, sort_order);
+      CREATE TRIGGER IF NOT EXISTS trg_offer_line_items_no_update BEFORE UPDATE ON booking_offer_line_items
+        BEGIN SELECT RAISE(ABORT, 'Quote line items are immutable'); END;
+      CREATE TRIGGER IF NOT EXISTS trg_offer_line_items_no_delete BEFORE DELETE ON booking_offer_line_items
+        BEGIN SELECT RAISE(ABORT, 'Quote line items are immutable'); END;
+      COMMIT;`);
+  }
   const changeMoneyColumns = db.prepare('PRAGMA table_info(booking_change_requests)').all().map((column) => column.name);
   if (!changeMoneyColumns.includes('additional_amount_minor')) {
     db.exec('ALTER TABLE booking_change_requests ADD COLUMN additional_amount_minor INTEGER');
     db.exec('UPDATE booking_change_requests SET additional_amount_minor = additional_amount_paise');
+  }
+  // Change requests use the same zero-only legacy paise shadow rule.
+  const changeTableSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='booking_change_requests'").get()?.sql ?? '';
+  if (changeTableSql.includes('additional_amount_paise > 0')) {
+    db.exec(`BEGIN IMMEDIATE;
+      CREATE TABLE booking_change_requests_currency_new (
+        id TEXT PRIMARY KEY,
+        booking_id TEXT NOT NULL REFERENCES bookings(id) ON DELETE CASCADE,
+        worker_user_id TEXT NOT NULL REFERENCES users(id),
+        description TEXT NOT NULL,
+        additional_amount_paise INTEGER NOT NULL CHECK (additional_amount_paise >= 0),
+        additional_amount_minor INTEGER NOT NULL CHECK (additional_amount_minor > 0),
+        resume_status TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+        responded_by TEXT REFERENCES users(id),
+        created_at TEXT NOT NULL,
+        responded_at TEXT
+      );
+      INSERT INTO booking_change_requests_currency_new
+        (id,booking_id,worker_user_id,description,additional_amount_paise,additional_amount_minor,resume_status,status,responded_by,created_at,responded_at)
+      SELECT request.id,request.booking_id,request.worker_user_id,request.description,
+        CASE WHEN booking.currency = 'INR' THEN COALESCE(request.additional_amount_minor,request.additional_amount_paise) ELSE 0 END,
+        COALESCE(request.additional_amount_minor,request.additional_amount_paise),
+        request.resume_status,request.status,request.responded_by,request.created_at,request.responded_at
+      FROM booking_change_requests AS request
+      JOIN bookings AS booking ON booking.id = request.booking_id;
+      DROP TABLE booking_change_requests;
+      ALTER TABLE booking_change_requests_currency_new RENAME TO booking_change_requests;
+      CREATE INDEX IF NOT EXISTS idx_change_requests_booking ON booking_change_requests(booking_id, created_at);
+      COMMIT;`);
   }
   // Additive compatibility migration for existing development databases.
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
