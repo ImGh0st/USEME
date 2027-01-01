@@ -14,7 +14,7 @@ The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a cl
 
 ## Requirements
 
-- Node.js 22.9+ (the development adapter uses the built-in `node:sqlite` module)
+- Node.js 22.13.0+ (the development adapter uses the built-in `node:sqlite` module)
 - The web/API local development slice has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
 - PostgreSQL 16+ with PostGIS and Redis are specified for the production architecture; neither service is required for local SQLite development.
 
@@ -25,7 +25,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Open `http://localhost:4100`. The API health check is `http://localhost:4100/api/health`.
+Open `http://localhost:4100`. The liveness probe is `http://localhost:4100/healthz`; database readiness is `http://localhost:4100/readyz` (the `/api/health` endpoint remains as a redacted compatibility alias). `npm start` respects the `NODE_ENV` supplied by the host; it no longer forces development mode.
 
 The first run creates `data/useme.sqlite` and seeds the service categories. To enable the first administrator, set both `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before starting the server. A demo dataset can be created with `npm run db:seed` (see below). The sample `SENSITIVE_DATA_KEY` is for local development only; replace it with a high-entropy secret from a managed secrets/KMS service before production and design key rotation before storing real worker incident information.
 
@@ -40,6 +40,8 @@ This creates clearly-labelled demo customer, worker and business accounts only i
 See `docs/SERVICE_CATALOG.md` for the complete service tree, activation controls, safety rules and PostgreSQL seed. See `docs/PUBLIC_PILOT_RELEASE_PLAN.md` for the bounded rollout gates, `docs/IP_OWNERSHIP_AND_COPYRIGHT.md` for brand/code/content provenance and IP reporting, and `docs/COPYRIGHT_REGISTRATION_PREPARATION.md` for the Indian software-copyright filing checklist. See `docs/IMPLEMENTATION_MATRIX.md` for feature status, `docs/BUILD_REPORT.md` for execution/test evidence, and `docs/REAL_WORLD_GAP_ANALYSIS.md` for research-backed customer/worker protections and launch priorities. See `docs/POOLING_REVENUE_AND_INSURANCE.md` for Worker Protection, ticket-booking intermediation, passenger/freight pooling and monetization scope.
 
 ## AI assistance foundation
+
+AI remains disabled unless server-side credentials **and an explicitly selected provider-supported `AI_MODEL`** are configured. The HTTPS endpoint hostname must be in `AI_ALLOWED_ENDPOINT_HOSTS` (default `api.openai.com`); endpoint redirects are rejected. No model name is assumed by the repository.
 
 The API includes an optional, server-side text assistant using the Responses API. It can help draft a clearer service request, ask clarification questions, simplify wording or translate text into a chosen BCP 47 language. Every request requires explicit consent, credentials remain on the server, prompts/responses are not persisted by USEME, and the user must review any suggestion. Payments, refunds, legal/safety decisions, worker ranking/suspension, identity/licence verification and automated booking are blocked tasks. The provider remains disabled until `AI_PROVIDER_API_KEY` is configured; no fake AI response is returned. See [AI assistance and safety boundaries](docs/AI_ASSISTANCE.md).
 
@@ -76,7 +78,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 - Business registration and membership records.
 - Protected administrative overview, user listing, category controls, service activation review and customer service-interest queue.
 - Responsive web UI and PWA installation metadata.
-- API request validation, same-origin mutation guard, rate limiting, resource ownership checks, security headers and audit events.
+- API request validation, fixed-base HTTP request parsing, same-origin mutation guard, bounded single-process rate limiting, resource ownership checks, security headers, safe health/readiness probes and audit events. CodeQL, Dependabot and mobile dependency-audit gates are configured; these do not guarantee that the app is vulnerability-free.
 - Problem-evidence workflow: customers can attach up to five photos and one MP4/QuickTime clip (1–45 seconds) to a request, add a context note, and choose whether eligible workers may inspect evidence while quoting. Workers see an evidence gallery with video playback and can submit a minimum/maximum on-site time range in each quotation; customers see that range with the quote. Files use signature checks, per-booking limits, hourly account limits, private storage and authenticated byte-range preview. The development adapter marks media `BASIC_VALIDATED_UNSCANNED`; production malware scanning, server-side re-encoding/transcoding, metadata stripping and AI visual analysis are not connected.
 - USEME Worker Protection foundation: work incident intake, encrypted incident narratives/locations, worker consent and human support/claim-guidance case tracking. Insurer, broker/TPA, policy issuance, premium collection and real claim APIs are not connected; the app never implies that cover is active.
 - USEME Travel Connect: traveller requests, explicit agency-sharing consent, verified agency applications, authorized partner registry, itemized offers, agent-reported external booking references and refund/support cases. IRCTC, bus and airline inventory/issuance APIs remain disabled until authorized commercial integrations are approved.

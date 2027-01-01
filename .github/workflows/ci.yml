@@ -133,11 +133,17 @@ jobs:
       - name: Install mobile dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Audit installed mobile dependency tree
+        run: npm audit --audit-level=high
+
       - name: Verify Expo SDK dependency compatibility
         run: npx expo install --check
 
       - name: Type-check native client
         run: npx tsc --noEmit
+
+      - name: Verify production Expo config fails closed without a real HTTPS API origin
+        run: npm run verify:release-config
 
       - name: Export Android bundle
         run: npx expo export --platform android --output-dir dist-android

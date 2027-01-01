@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './src/config.mjs';
+import { createMemoryRateLimiter } from './src/security/rate-limiter.mjs';
 import { createDatabase, recordAudit } from './src/db/database.mjs';
 import { createAuthService, AuthError } from './src/modules/auth/service.mjs';
 import { createMarketplaceService } from './src/modules/marketplace/service.mjs';
@@ -137,22 +138,15 @@ export function createApp(overrides = {}) {
   const regionalPreferences = createRegionalPreferencesService(db);
   const aiAssistant = createAIService(config, overrides.aiFetchImpl ?? globalThis.fetch);
   auth.bootstrapAdmin();
-  const loginAttempts = new Map();
-  const contentRightsAttempts = new Map();
-  const aiAttempts = new Map();
+  // The in-process limiter is deliberately bounded and fails closed at capacity.
+  // Multi-instance deployments must replace it with a shared Redis-backed limiter.
+  const rateLimiter = createMemoryRateLimiter({ maxBuckets: 50_000 });
 
   function consumeAuthAttempt(key, limit, windowMs = 60_000) {
-    const timestamp = Date.now();
-    const bucket = loginAttempts.get(key) ?? { count: 0, reset: timestamp + windowMs };
-    if (timestamp > bucket.reset) { bucket.count = 0; bucket.reset = timestamp + windowMs; }
-    bucket.count += 1;
-    loginAttempts.set(key, bucket);
-    return bucket.count <= limit;
+    return rateLimiter.consume(`auth:${key}`, limit, windowMs);
   }
 
-  const server = http.createServer(async (req, res) => {
-    const requestUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
-    const pathname = decodeURIComponent(requestUrl.pathname);
+  const server = http.createServer({ maxHeaderSize: 16 * 1024 }, async (req, res) => {
     const method = req.method ?? 'GET';
     const ip = req.socket.remoteAddress ?? 'unknown';
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -164,7 +158,33 @@ export function createApp(overrides = {}) {
     if (config.cookieSecure) res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
 
+    let requestUrl;
+    let pathname;
     try {
+      const requestTarget = req.url ?? '/';
+      // Accept origin-form targets only. Never use the untrusted Host header as a URL base.
+      if (!requestTarget.startsWith('/') || requestTarget.startsWith('//')) throw new Error('Unsupported request target.');
+      requestUrl = new URL(requestTarget, 'http://useme.invalid');
+      if (requestUrl.origin !== 'http://useme.invalid') throw new Error('Invalid request origin.');
+      pathname = decodeURIComponent(requestUrl.pathname);
+      if (pathname.includes(String.fromCharCode(0)) || pathname.includes(String.fromCharCode(92))) throw new Error('Invalid request path.');
+    } catch {
+      return json(res, 400, { error: 'Invalid request target.' });
+    }
+
+    try {
+      // Public probes expose only service status, not environment or database details.
+      if (method === 'GET' && pathname === '/healthz') {
+        return json(res, 200, { status: 'ok', service: 'useme-api', timestamp: now() });
+      }
+      if (method === 'GET' && (pathname === '/readyz' || pathname === '/api/health')) {
+        try {
+          db.prepare('SELECT 1 AS ready').get();
+          return json(res, 200, { status: 'ok', service: 'useme-api', timestamp: now() });
+        } catch {
+          return json(res, 503, { status: 'unavailable', service: 'useme-api' });
+        }
+      }
       if (pathname.startsWith('/api/')) {
         if (method === 'POST' && pathname === '/api/webhooks/telephony') {
           const rawBody = await readBinary(req, 64 * 1024);
@@ -180,10 +200,9 @@ export function createApp(overrides = {}) {
           throw new AuthError('Missing same-origin request token or native bearer credential.', 403);
         }
         if (method === 'POST' && pathname === '/api/content-rights/reports') {
-          const bucket = contentRightsAttempts.get(ip) ?? { count: 0, resetAt: Date.now() + 60 * 60_000 };
-          if (Date.now() > bucket.resetAt) { bucket.count = 0; bucket.resetAt = Date.now() + 60 * 60_000; }
-          bucket.count += 1; contentRightsAttempts.set(ip, bucket);
-          if (bucket.count > 5) throw new AuthError('Too many intellectual-property reports from this connection. Please contact support if this is urgent.', 429);
+          if (!rateLimiter.consume(`content-rights:${ip}`, 5, 60 * 60_000)) {
+            throw new AuthError('Too many intellectual-property reports from this connection. Please contact support if this is urgent.', 429);
+          }
           const sourceIpHash = createHmac('sha256', config.sensitiveDataKey).update(ip).digest('hex');
           return json(res, 201, { report: contentRights.submitReport(await readJson(req, 16 * 1024), sourceIpHash) });
         }
@@ -196,9 +215,6 @@ export function createApp(overrides = {}) {
           json(res, status, payload);
         };
 
-        if (method === 'GET' && pathname === '/api/health') {
-          return json(res, 200, { status: 'ok', service: 'useme-api', environment: config.nodeEnv, database: 'sqlite-development-adapter', timestamp: now() });
-        }
         if (method === 'GET' && pathname === '/api/global-markets/capabilities') {
           return json(res, 200, { capabilities: { ...getGlobalizationCapabilities(), aiAssistant: aiAssistant.capabilities() } });
         }
@@ -248,20 +264,18 @@ export function createApp(overrides = {}) {
         }
 
         if (method === 'POST' && pathname === '/api/auth/register') {
-          const attempts = loginAttempts.get(`register:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
-          if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
-          attempts.count += 1; loginAttempts.set(`register:${ip}`, attempts);
-          if (attempts.count > 8) throw new AuthError('Too many registration attempts. Try again shortly.', 429);
+          if (!consumeAuthAttempt(`browser-register:${ip}`, 8, 60_000)) {
+            throw new AuthError('Too many registration attempts. Try again shortly.', 429);
+          }
           const body = await readJson(req);
           const result = auth.createAccount(body);
           setSessionCookie(res, result.token, config);
           return json(res, 201, { user: result.user });
         }
         if (method === 'POST' && pathname === '/api/auth/login') {
-          const attempts = loginAttempts.get(`login:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
-          if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
-          attempts.count += 1; loginAttempts.set(`login:${ip}`, attempts);
-          if (attempts.count > 12) throw new AuthError('Too many sign-in attempts. Try again shortly.', 429);
+          if (!consumeAuthAttempt(`browser-login:${ip}`, 12, 60_000)) {
+            throw new AuthError('Too many sign-in attempts. Try again shortly.', 429);
+          }
           const result = auth.login(await readJson(req), { userAgent: req.headers['user-agent'], ip });
           setSessionCookie(res, result.token, config);
           return json(res, 200, { user: result.user });
@@ -281,11 +295,9 @@ export function createApp(overrides = {}) {
           if (!aiAssistant.capabilities().configured) {
             throw new AuthError('USEME AI is not configured. No AI request was sent.', 503);
           }
-          const bucket = aiAttempts.get(current.userId) ?? { count: 0, resetAt: Date.now() + 10 * 60_000 };
-          if (Date.now() > bucket.resetAt) { bucket.count = 0; bucket.resetAt = Date.now() + 10 * 60_000; }
-          bucket.count += 1;
-          aiAttempts.set(current.userId, bucket);
-          if (bucket.count > 10) throw new AuthError('AI assistance rate limit reached. Try again later.', 429);
+          if (!rateLimiter.consume(`ai:${current.userId}`, 10, 10 * 60_000)) {
+            throw new AuthError('AI assistance rate limit reached. Try again later.', 429);
+          }
           const body = await readJson(req, 16 * 1024);
           if (body.aiProcessingConsent !== true) {
             throw new AuthError('Explicit AI-processing consent is required for each request.', 400);
@@ -1105,6 +1117,10 @@ export function createApp(overrides = {}) {
       return json(res, status, { error: status >= 500 && config.nodeEnv === 'production' ? 'Internal server error.' : error.message });
     }
   });
+  server.headersTimeout = 20_000;
+  server.keepAliveTimeout = 5_000;
+  server.maxHeadersCount = 100;
+  server.maxRequestsPerSocket = 1000;
 
   return { server, db, config };
 }

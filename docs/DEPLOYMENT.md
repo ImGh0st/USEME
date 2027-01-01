@@ -2,7 +2,7 @@
 
 ## Local development (tested)
 
-Node.js 22.9 or newer is sufficient; no third-party npm packages are needed for the local slice.
+Node.js 22.13.0 or newer is required; no third-party npm packages are needed for the local slice.
 
 ```bash
 cp .env.example .env
@@ -36,9 +36,11 @@ The PostGIS container executes SQL files in `db/postgres/migrations/` on first d
 
 ```bash
 docker build -t useme:dev .
+# Local-only container execution; production mode remains blocked until PostgreSQL runtime parity is complete.
+docker run --rm -e NODE_ENV=development -p 4100:4100 -v useme-dev-data:/app/data useme:dev
 ```
 
-The image serves the web client and API on port 4100. Configure TLS at a trusted reverse proxy, set `COOKIE_SECURE=true`, configure a persistent volume for `/app/data`, provision admin secrets from a secret manager, and apply network restrictions before exposing any endpoint publicly.
+The image sets `NODE_ENV=production` and serves the web client and API on port 4100. Its Docker healthcheck calls the unauthenticated `/readyz` endpoint, which only reports ready when the database probe succeeds. `/healthz` is a liveness-only probe; `/api/health` remains as a readiness-compatible alias. Configure TLS at a trusted reverse proxy, set `COOKIE_SECURE=true`, provision admin and encryption secrets from a secret manager, and apply network restrictions before exposing any endpoint publicly. The current API still refuses public production startup while the PostgreSQL runtime adapter is incomplete; the Docker image is not a public production release.
 
 ## Public legal and IP setup
 

@@ -37,6 +37,10 @@ npm start
 
 For a physical Android/iOS device, use an API URL reachable from that device. Do not use `localhost` unless the API server runs on the same device. Non-development deployments must use HTTPS.
 
+## Production API origin
+
+A production EAS build (`EAS_BUILD_PROFILE=production`) requires `EXPO_PUBLIC_API_BASE_URL` to be an absolute HTTPS API origin on a non-local, non-placeholder DNS hostname. App configuration fails the build when it is missing or invalid; local development retains the `http://localhost:4100` default. Set the variable in the production EAS environment, never in a committed file. CI exercises both rejected and accepted configurations.
+
 ## Build/export
 
 ```sh

@@ -1,5 +1,13 @@
 # Security baseline and current controls
 
+## Additional hardening in the production-readiness branch
+
+- HTTP request targets are restricted to origin-form, parsed against a fixed internal base rather than the client-controlled `Host` header, and malformed percent-encoding, NUL and backslash paths are rejected before route dispatch. Header size/count, header timeout, keep-alive timeout and per-socket request count are bounded.
+- Production startup requires a non-placeholder `SENSITIVE_DATA_KEY` of at least 32 UTF-8 bytes, an HTTPS public origin with no path/query/fragment, valid bounded numeric settings and secure cookies.
+- AI requests require an explicit provider-supported `AI_MODEL`. The HTTPS endpoint hostname must exactly match the `AI_ALLOWED_ENDPOINT_HOSTS` allowlist, and redirects are rejected. The default host allowlist contains only `api.openai.com`; alternate provider endpoints must be intentionally configured.
+- Process-local authentication, content-rights and AI rate-limit buckets share one bounded store (50,000 keys); expired keys are pruned and new keys are denied when the store is full. This is safe for a single instance only; multi-instance deployments must use a shared Redis limiter.
+- CI includes malformed-request, public-health-probe and bounded-rate-limiter regression tests, npm audit for installed mobile dependencies and a CodeQL JavaScript/TypeScript analysis workflow. Automated scanners are useful controls, not proof that no vulnerabilities exist.
+
 ## Implemented in the local vertical slice
 
 - `scrypt` password hashing with random 128-bit salts and 64-byte derived keys.
