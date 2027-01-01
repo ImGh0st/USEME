@@ -164,7 +164,8 @@ jobs:
                   'f0000000-0000-0000-0000-000000000001',
                   'f0000000-0000-0000-0000-000000000002'
                 );
-
+              END
+              \$\$;
             "
 
       - name: Install the maintained Prisma 7 CLI and client generator
