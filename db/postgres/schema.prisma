@@ -50,8 +50,23 @@ model User {
   reviewedPoolDocuments PoolVehicleDocument[] @relation("PoolDocumentReviewer")
   poolTripEvents        PoolTripEvent[]     @relation("PoolTripActor")
   categoryInterests     CategoryInterestRequest[]
+  regionalPreference    RegionalPreference?
 
   @@map("users")
+}
+
+model RegionalPreference {
+  userId           String   @id @map("user_id") @db.Uuid
+  countryCode      String   @default("IN") @map("country_code") @db.Char(2)
+  locale           String   @default("en-IN") @db.VarChar(64)
+  currency         String   @default("INR") @db.Char(3)
+  timeZone         String   @default("Asia/Kolkata") @map("time_zone") @db.VarChar(80)
+  languageProfile  Json     @default("{}") @map("language_profile")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("regional_preferences")
 }
 
 model UserRole {
