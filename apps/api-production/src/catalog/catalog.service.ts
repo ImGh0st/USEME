@@ -29,9 +29,13 @@ export class CatalogService {
     }
     const roots: unknown[] = [];
     for (const item of byId.values()) {
-      const parent = item.parentId ? byId.get(item.parentId) : null;
+      if (item.parentId === null) {
+        roots.push(item);
+        continue;
+      }
+      const parent = byId.get(item.parentId);
+      // Never promote an active child to the root when its parent is inactive.
       if (parent) parent.children.push(item);
-      else roots.push(item);
     }
     return roots;
   }
