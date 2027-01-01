@@ -130,7 +130,7 @@ export class BookingsService {
         category: { select: { id: true, slug: true, name: true } },
         offers: { where: { workerUserId }, select: { id: true } }
       },
-      orderBy: [{ urgency: 'desc' }, { createdAt: 'asc' }],
+      orderBy: { createdAt: 'asc' },
       take: 100
     });
     return {
@@ -163,10 +163,14 @@ export class BookingsService {
     if (input.estimatedMinMinutes !== undefined && input.estimatedMaxMinutes! < input.estimatedMinMinutes) {
       throw new BadRequestException('Maximum estimated time must be greater than or equal to the minimum.');
     }
-    const skill = await this.prisma.workerSkill.findFirst({
-      where: { workerUserId, categoryId: booking.categoryId }
-    });
+    const [skill, workerProfile] = await Promise.all([
+      this.prisma.workerSkill.findFirst({ where: { workerUserId, categoryId: booking.categoryId } }),
+      this.prisma.workerProfile.findUnique({ where: { userId: workerUserId }, select: { availability: true } })
+    ]);
     if (!skill) throw new ForbiddenException('Add this service to your worker profile before quoting.');
+    if (!workerProfile || workerProfile.availability !== 'AVAILABLE') {
+      throw new ForbiddenException('Set your worker availability to Available before submitting quotations.');
+    }
 
     const total = input.lineItems.reduce((sum, item) => sum + item.amountMinor, 0);
     if (!Number.isSafeInteger(total) || total > 100000000) throw new BadRequestException('Quotation total exceeds the allowed limit.');
@@ -194,10 +198,11 @@ export class BookingsService {
           },
           include: { lineItems: { orderBy: { sortOrder: 'asc' } } }
         });
-        await tx.booking.updateMany({
+        const changed = await tx.booking.updateMany({
           where: { id: bookingId, status: { in: REQUEST_STATES } },
           data: { status: 'OFFERS_RECEIVED' }
         });
+        if (changed.count !== 1) throw new ConflictException('This request stopped accepting quotations. Refresh and try again.');
         await tx.bookingEvent.create({
           data: {
             bookingId,
@@ -327,7 +332,7 @@ export class BookingsService {
       customer: isCustomer || isWorker ? item.customer : { id: null, displayName: 'Customer' },
       worker: item.worker,
       serviceAddress: isCustomer || isWorker ? item.serviceAddress : 'Exact location shared after provider assignment.',
-      offers: (isCustomer || isWorker ? item.offers : item.offers.filter((offer) => offer.workerUserId === userId))
+      offers: (isCustomer ? item.offers : item.offers.filter((offer) => offer.workerUserId === userId))
         .map((offer) => ({
           id: offer.id,
           worker: isCustomer || isWorker ? offer.worker : { id: null, displayName: 'Service provider' },
