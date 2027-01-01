@@ -13,7 +13,7 @@ const formatMoney = (minorUnits, currency = 'INR') => {
 };
 function parseMoneyInputToMinorUnits(raw, currency) {
   const value = String(raw ?? '').trim();
-  if (!/^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(value)) throw new Error('Enter a non-negative amount using a dot for decimals and no grouping separators.');
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(value)) throw new Error('Enter a non-negative amount using a dot for decimals and no grouping separators.');
   const precision = currencyPrecision(currency);
   const [whole, fraction = ''] = value.split('.');
   if (fraction.length > precision) throw new Error(currency + ' supports at most ' + precision + ' decimal places.');
