@@ -349,6 +349,7 @@ $('#auth-form').addEventListener('submit', async (event) => {
       const result = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       state.user = result.user; toast(`Welcome back, ${state.user.displayName}.`);
     }
+    try { state.preferences = (await api('/api/me/preferences')).preferences; } catch { state.preferences = null; }
     $('#auth-dialog').close(); updateHeader();
     const intent = state.pendingIntent; state.pendingIntent = null;
     if (intent?.type === 'booking') { openBooking(intent.categoryId); return; }
