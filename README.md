@@ -33,6 +33,18 @@ This creates clearly-labelled demo customer, worker and business accounts only i
 
 See `docs/SERVICE_CATALOG.md` for the complete service tree, activation controls, safety rules and PostgreSQL seed. See `docs/PUBLIC_PILOT_RELEASE_PLAN.md` for the bounded rollout gates, `docs/IP_OWNERSHIP_AND_COPYRIGHT.md` for brand/code/content provenance and IP reporting, and `docs/COPYRIGHT_REGISTRATION_PREPARATION.md` for the Indian software-copyright filing checklist. See `docs/IMPLEMENTATION_MATRIX.md` for feature status, `docs/BUILD_REPORT.md` for execution/test evidence, and `docs/REAL_WORLD_GAP_ANALYSIS.md` for research-backed customer/worker protections and launch priorities. See `docs/POOLING_REVENUE_AND_INSURANCE.md` for Worker Protection, ticket-booking intermediation, passenger/freight pooling and monetization scope.
 
+## AI assistance foundation
+
+The API includes an optional, server-side text assistant using the Responses API. It can help draft a clearer service request, ask clarification questions, simplify wording or translate text into a chosen BCP 47 language. Every request requires explicit consent, credentials remain on the server, prompts/responses are not persisted by USEME, and the user must review any suggestion. Payments, refunds, legal/safety decisions, worker ranking/suspension, identity/licence verification and automated booking are blocked tasks. The provider remains disabled until `AI_PROVIDER_API_KEY` is configured; no fake AI response is returned. See [AI assistance and safety boundaries](docs/AI_ASSISTANCE.md).
+
+## Globalization foundation
+
+Account-level country, locale, currency preference, time zone and eight language-purpose preferences are available through `/api/me/preferences`. The public currency catalogue uses Node's ICU/ECMA-402 runtime data for ISO currency names, symbols and minor-unit precision. Valid BCP 47 tags can be stored across the language-purpose fields.
+
+This is a foundation, not a claim of completed worldwide localization: the web UI translation pack is currently English only; machine translation and voice providers are not connected; live FX conversion is not configured. Existing transaction values must remain in their original transaction currency until a trusted rate and conversion/rounding policy is integrated.
+
+See [Globalization and regional preferences](docs/GLOBALIZATION.md) for data rules and integration boundaries.
+
 ## Test and validate
 
 ```bash

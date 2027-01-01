@@ -25,6 +25,9 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. â
 | Admin review moderation | Complete (dev) | Publish / hide / pending with audit record |
 | Admin dashboard foundation | Implemented (development) | Admin overview, people, booking, hierarchical service catalogue, activation gates and customer service-interest review |
 | Responsive web / installable PWA shell | Complete (dev) | Browser UI, manifest, basic shell service worker |
+| Account regional preferences | Complete (dev) | Per-account country, locale, ISO currency preference, IANA time zone and eight BCP 47 language-purpose preferences; SQLite persistence and PostgreSQL migration/Prisma model; owner-only read/update endpoints |
+| Runtime currency catalogue | Complete (runtime data) | Currency codes, localized names/symbols and minor-unit precision from Node ICU/ECMA-402; no exchange-rate conversion or payment settlement is implied |
+| Global language preferences | In progress | Valid BCP 47 tags accepted for display/reading/speaking/translation/voice/search/notifications/subtitles; web UI translation catalogue currently English only; machine translation and voice providers are not connected |
 | Native Android / iOS | In progress | Expo scaffold only; not built or device-tested |
 | Windows / Microsoft Store packaging | Not started | Requires packaged web/native build and signing |
 | Vehicle profiles / repair history | Not started | PostgreSQL entities prepared; APIs and UI pending |
@@ -48,7 +51,8 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. â
 | Pool trip route matching / ETA | Not started | Google Maps Routes/Route Matrix, geocoding, geospatial index and verified navigation provider required |
 | Live mapping / routing / navigation / GPS | Blocked | Google Maps keys, enabled APIs, billing, device permissions and provider SDKs |
 | Identity / Aadhaar / DigiLocker / licence | Blocked | Authorized verifier agreements, consent and legal review |
-| AI assistant / visual AI / smart ETA | Blocked | Model provider, safety layer, evaluation dataset and human review |
+| AI assistant text drafting / clarification / accessible rewrite / translation | In progress | Server-side Responses API adapter, per-request consent, bounded tasks, `store:false`, no USEME prompt/response persistence, human review required; provider key is unconfigured by default; language-quality evaluation still pending |
+| AI visual diagnosis / smart ETA / autonomous decisions | Blocked | Separate visual-safety evaluation, maps/GPS providers, quality datasets, human review, and regulated decision prohibitions remain required |
 | USEME PULSE public intelligence | Not started | Source register, provider terms, provenance and moderation pipeline pending |
 | Matrimony / recruitment / property / other divisions | Not started | Separate consent, moderation, legal and domain workflows required |
 | CI test workflow | Complete (dev) | GitHub Actions runs syntax checks and integration tests on push / pull request; see `npm test` for the current test count. |

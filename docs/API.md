@@ -292,3 +292,31 @@ A safety incident record does not place a call, dispatch emergency services or g
 | PATCH | `/admin/privacy/requests/{id}` | Admin | Record retention/legal review; account deletion cannot be marked fulfilled until an erasure job is integrated |
 
 Ledger journal posting is limited to administrators in this development version. Production must replace manual posting with signed, idempotent PSP webhook handlers, independent settlement reconciliation, approval separation and a controlled chart of accounts. A journal never proves that money moved.
+
+## Globalization and regional preferences
+
+| Method | Path | Access | Behaviour |
+|---|---|---|---|
+| GET | `/global-markets/capabilities` | Public | Reports current language, UI translation, currency registry, machine-translation, voice and FX integration coverage |
+| GET | `/global-markets/currencies?locale=en-IN` | Public | Lists runtime-supported ISO 4217 currency codes with localized names, symbols and minor-unit precision |
+| GET | `/me/preferences` | Session | Reads the signed-in account's regional preferences |
+| PATCH | `/me/preferences` | Session + `X-USEME-Client: web` | Partially updates country, BCP 47 locale, currency preference, IANA time zone and language-purpose preferences |
+
+Language purpose keys are `display`, `reading`, `speaking`, `translationTarget`, `voiceAssistant`, `search`, `notifications` and `subtitles`. Language tags are canonicalized using the runtime's BCP 47 support. The catalogue intentionally reports English as the only complete web UI translation pack; accepting a Telugu, Hindi, Arabic or other language preference does not claim that UI copy has been translated. Translation and voice APIs remain unconfigured.
+
+The currency registry uses the runtime ICU/ECMA-402 currency set and locale data. A preferred currency is a preference, not an exchange-rate quote: no FX rate is returned or inferred, and a transaction must continue to display in its actual charged currency. Live rates and payment settlement require separately configured, validated providers.
+
+
+## AI assistance
+
+| Method | Path | Access | Behaviour |
+|---|---|---|---|
+| POST | `/ai/assist` | Session + explicit consent + same-origin mutation header | Runs a bounded text-assistance task only when a server-side provider key is configured. Supported tasks: `SERVICE_REQUEST_DRAFT`, `NEED_CLARIFICATION`, `ACCESSIBLE_REWRITE`, `TRANSLATE`. |
+
+Request body fields:
+- `task`: one of the supported task identifiers.
+- `text`: user-supplied text, max 6,000 characters.
+- `targetLanguage`: required BCP 47 language tag for `TRANSLATE`.
+- `aiProcessingConsent`: must be `true` for this request.
+
+The endpoint rejects protected or unsupported decision tasks. USEME does not persist the submitted prompt or response; the provider request uses `store: false`. The user must review all generated text. API credentials remain server-side. The current per-user limit is process-local and must be replaced with a Redis-backed limit before multi-instance production deployment. This service is text-only; it does not process booking attachments, addresses or account profile fields.

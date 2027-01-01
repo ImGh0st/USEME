@@ -17,6 +17,8 @@ import { createRevenueService } from './src/modules/revenue/service.mjs';
 import { createPoolingService } from './src/modules/pooling/service.mjs';
 import { createPlatformOperationsService } from './src/modules/platform-operations/service.mjs';
 import { createContentRightsService } from './src/modules/content-rights/service.mjs';
+import { createRegionalPreferencesService, getGlobalizationCapabilities, listSupportedCurrencies } from './src/modules/global-markets/regional-preferences.mjs';
+import { AIServiceError, createAIService } from './src/modules/ai/assistant.mjs';
 import { classifyNeed } from './src/modules/universal-needs/service.mjs';
 import {
   createPersistentNeed,
@@ -132,9 +134,12 @@ export function createApp(overrides = {}) {
   const pooling = createPoolingService(db, { sensitiveDataKey: config.sensitiveDataKey });
   const platformOps = createPlatformOperationsService(db, { sensitiveDataKey: config.sensitiveDataKey });
   const contentRights = createContentRightsService(db, { sensitiveDataKey: config.sensitiveDataKey });
+  const regionalPreferences = createRegionalPreferencesService(db);
+  const aiAssistant = createAIService(config, overrides.aiFetchImpl ?? globalThis.fetch);
   auth.bootstrapAdmin();
   const loginAttempts = new Map();
   const contentRightsAttempts = new Map();
+  const aiAttempts = new Map();
 
   const server = http.createServer(async (req, res) => {
     const requestUrl = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -179,6 +184,22 @@ export function createApp(overrides = {}) {
         if (method === 'GET' && pathname === '/api/health') {
           return json(res, 200, { status: 'ok', service: 'useme-api', environment: config.nodeEnv, database: 'sqlite-development-adapter', timestamp: now() });
         }
+        if (method === 'GET' && pathname === '/api/global-markets/capabilities') {
+          return json(res, 200, { capabilities: { ...getGlobalizationCapabilities(), aiAssistant: aiAssistant.capabilities() } });
+        }
+        if (method === 'GET' && pathname === '/api/global-markets/currencies') {
+          try {
+            const locale = requestUrl.searchParams.get('locale') || 'en-IN';
+            return json(res, 200, {
+              locale,
+              currencies: listSupportedCurrencies(locale),
+              exchangeRates: { configured: false, provider: 'UNCONFIGURED' }
+            });
+          } catch (error) {
+            throw new AuthError(error.message, 400);
+          }
+        }
+
         if (method === 'POST' && pathname === '/api/auth/register') {
           const attempts = loginAttempts.get(`register:${ip}`) ?? { count: 0, reset: Date.now() + 60_000 };
           if (Date.now() > attempts.reset) { attempts.count = 0; attempts.reset = Date.now() + 60_000; }
@@ -203,10 +224,74 @@ export function createApp(overrides = {}) {
           clearSessionCookie(res, config);
           return json(res, 200, { success: true });
         }
+        if (method === 'POST' && pathname === '/api/ai/assist') {
+          const current = requireAuth(ctx);
+          if (!aiAssistant.capabilities().configured) {
+            throw new AuthError('USEME AI is not configured. No AI request was sent.', 503);
+          }
+          const bucket = aiAttempts.get(current.userId) ?? { count: 0, resetAt: Date.now() + 10 * 60_000 };
+          if (Date.now() > bucket.resetAt) { bucket.count = 0; bucket.resetAt = Date.now() + 10 * 60_000; }
+          bucket.count += 1;
+          aiAttempts.set(current.userId, bucket);
+          if (bucket.count > 10) throw new AuthError('AI assistance rate limit reached. Try again later.', 429);
+          const body = await readJson(req, 16 * 1024);
+          if (body.aiProcessingConsent !== true) {
+            throw new AuthError('Explicit AI-processing consent is required for each request.', 400);
+          }
+          const task = String(body.task ?? '').toUpperCase();
+          // Append the user's explicit, per-request consent before sending text to the provider.
+          platformOps.setConsent(current.userId, 'AI_ASSISTANCE', {
+            granted: true,
+            noticeVersion: '2027-01'
+          });
+          let assistance;
+          try {
+            assistance = await aiAssistant.assist({
+              task,
+              text: body.text,
+              targetLanguage: body.targetLanguage,
+              consent: true
+            });
+          } catch (error) {
+            if (error instanceof AIServiceError) throw new AuthError(error.message, error.status);
+            throw error;
+          }
+          recordAudit(db, {
+            actorUserId: current.userId,
+            action: 'AI_ASSISTANCE_COMPLETED',
+            resourceType: 'ai_assistance',
+            resourceId: assistance.responseId,
+            metadata: { task: assistance.task, targetLanguage: assistance.targetLanguage, model: assistance.model, outputLength: assistance.outputText.length }
+          });
+          return json(res, 200, { assistance });
+        }
         if (method === 'GET' && pathname === '/api/me') {
           const current = requireAuth(ctx);
           return json(res, 200, { user: auth.getPublicUser(current.userId) });
         }
+        if (method === 'GET' && pathname === '/api/me/preferences') {
+          const current = requireAuth(ctx);
+          return json(res, 200, { preferences: regionalPreferences.getForUser(current.userId) });
+        }
+        if (method === 'PATCH' && pathname === '/api/me/preferences') {
+          const current = requireAuth(ctx);
+          let preferences;
+          try {
+            preferences = regionalPreferences.updateForUser(current.userId, await readJson(req, 16 * 1024));
+          } catch (error) {
+            if (error instanceof TypeError) throw new AuthError(error.message, 400);
+            throw error;
+          }
+          recordAudit(db, {
+            actorUserId: current.userId,
+            action: 'REGIONAL_PREFERENCES_UPDATED',
+            resourceType: 'user',
+            resourceId: current.userId,
+            metadata: { countryCode: preferences.countryCode, currency: preferences.currency, locale: preferences.locale, timeZone: preferences.timeZone }
+          });
+          return json(res, 200, { preferences });
+        }
+
         const rightsStatusMatch = pathname.match(/^\/api\/content-rights\/reports\/([A-Z0-9-]+)$/i);
         if (method === 'GET' && rightsStatusMatch) return json(res, 200, { report: contentRights.publicStatus(rightsStatusMatch[1]) });
         if (method === 'POST' && pathname === '/api/me/phone-verification/start') {

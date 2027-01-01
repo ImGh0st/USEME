@@ -1,0 +1,40 @@
+# USEME globalization foundation
+
+## Scope implemented
+
+- Country/market preference: two-letter ISO 3166-1 region code validated against runtime region names.
+- Locale preference: canonical BCP 47 tags validated by ECMA-402.
+- Currency preference: three-letter ISO 4217 code validated against the Node runtime currency registry.
+- Time-zone preference: IANA identifier validated by `Intl.DateTimeFormat`.
+- Language-purpose preferences: display, reading, speaking, translation target, voice assistant, search, notifications and subtitles.
+- Currency catalogue: localized display name and symbol plus currency minor-unit precision from runtime ICU data.
+- Authenticated, owner-scoped persistence and audit event on updates.
+- SQLite development table, PostgreSQL migration 012 and Prisma model.
+
+## API
+
+- `GET /api/global-markets/capabilities`
+- `GET /api/global-markets/currencies?locale=en-IN`
+- `GET /api/me/preferences`
+- `PATCH /api/me/preferences` (session required, same-origin mutation header required)
+
+PATCH is partial. Omitted values are preserved. Invalid fields are rejected with HTTP 400; failed updates do not overwrite the current preference record.
+
+## Important currency rules
+
+A selected currency is a user preference, not permission to re-denominate existing transactions. Service quotations, agreed prices, ledger entries, payment records and refunds must carry their actual ISO currency and use integer minor units or exact decimal arithmetic. No live FX rate, currency conversion, payment capture, refund, or payout is provided by this feature. A future FX integration must supply the provider, rate timestamp, base/quote pair, precision, rounding policy and display disclosure.
+
+## Language and translation rules
+
+The API accepts valid BCP 47 tags for the language-purpose fields and canonicalizes their casing. The application currently ships a complete English web UI catalogue only. Storing `te-IN`, `hi-IN`, `ar-SA`, `zh-Hant-TW` or another valid language preference does not itself translate interface copy. Machine translation and voice-assistant providers remain unconfigured.
+
+Future translation providers must preserve source text, language direction, provider/model and timestamp, confidence or quality evidence, and a human confirmation path for high-impact content. Safety, financial, legal, identity and employment decisions must not rely on an unreviewed machine translation.
+
+## Runtime compatibility
+
+The currency list is built from `Intl.supportedValuesOf('currency')` where available and formatted with ECMA-402. The project Node engine is 22.13 or later. A future mobile/web split should use the same server-provided preference contract and must not independently invent exchange rates or currency minor-unit rules.
+
+
+## Optional language assistance
+
+When the server-side AI provider is configured, the authenticated `POST /api/ai/assist` endpoint also supports a `TRANSLATE` task with a BCP 47 target-language tag. Translation is an optional per-request service, not a replacement for reviewed interface translation packs. The user must explicitly consent each time, and generated text always requires human review. USEME does not store the prompt or response. The current UI remains English-only; machine translation quality across all languages has not yet been validated.

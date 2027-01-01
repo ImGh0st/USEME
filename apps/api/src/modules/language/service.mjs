@@ -1,4 +1,4 @@
-const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+const MAX_LANGUAGE_TAG_LENGTH = 64;
 
 export const LANGUAGE_SETTINGS = Object.freeze([
   'display',
@@ -12,12 +12,14 @@ export const LANGUAGE_SETTINGS = Object.freeze([
 ]);
 
 export function validateLanguageTag(tag) {
-  if (typeof tag !== 'string' || !LANGUAGE_TAG.test(tag)) {
+  if (typeof tag !== 'string' || !tag.trim() || tag.length > MAX_LANGUAGE_TAG_LENGTH) {
     throw new TypeError('A valid BCP 47 language tag is required.');
   }
 
   try {
-    return Intl.getCanonicalLocales(tag)[0];
+    const canonical = Intl.getCanonicalLocales(tag.trim());
+    if (canonical.length !== 1) throw new TypeError('A single BCP 47 language tag is required.');
+    return canonical[0];
   } catch {
     throw new TypeError('Unsupported language tag format.');
   }

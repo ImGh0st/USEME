@@ -97,7 +97,8 @@ jobs:
                 IF to_regclass('public.users') IS NULL
                    OR to_regclass('public.bookings') IS NULL
                    OR to_regclass('public.ledger_journals') IS NULL
-                   OR to_regclass('public.category_interest_requests') IS NULL THEN
+                   OR to_regclass('public.category_interest_requests') IS NULL
+                   OR to_regclass('public.regional_preferences') IS NULL THEN
                   RAISE EXCEPTION 'Required USEME tables are missing after migrations';
                 END IF;
               END
