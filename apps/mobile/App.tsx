@@ -33,8 +33,9 @@ type Opportunity = {
 type Tokens = { accessToken: string; refreshToken: string; tokenType: 'Bearer'; accessExpiresAt: string; refreshExpiresAt: string };
 
 let accessToken: string | null = null;
+let refreshFlight: Promise<boolean> | null = null;
 
-async function refreshNativeSession(): Promise<boolean> {
+async function performNativeRefresh(): Promise<boolean> {
   const stored = await SecureStore.getItemAsync(REFRESH_KEY).catch(() => null);
   if (!stored) { accessToken = null; return false; }
   try {
@@ -55,6 +56,13 @@ async function refreshNativeSession(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function refreshNativeSession(): Promise<boolean> {
+  if (!refreshFlight) {
+    refreshFlight = performNativeRefresh().finally(() => { refreshFlight = null; });
+  }
+  return refreshFlight;
 }
 
 async function apiRequest<T>(
