@@ -154,7 +154,7 @@ export class AccountsService {
     });
     await this.prisma.user.update({
       where: { id: userId },
-      data: { preferredLanguage: normalized.languageProfile.display }
+      data: { preferredLanguage: normalized.languageProfile.display.split('-')[0] }
     });
     return normalized;
   }
