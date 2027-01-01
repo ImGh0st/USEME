@@ -364,13 +364,13 @@ export default function App() {
   }
 
   if (booting) {
-    return <SafeAreaView style={styles.boot}><StatusBar barStyle="light-content" backgroundColor={palette.navy} /><ActivityIndicator size="large" color={palette.purple} /><Text style={styles.bootText}>Preparing your USEME workspace…</Text></SafeAreaView>;
+    return <SafeAreaView style={styles.boot}><StatusBar barStyle="light-content" /><ActivityIndicator size="large" color={palette.purple} /><Text style={styles.bootText}>Preparing your USEME workspace…</Text></SafeAreaView>;
   }
 
   if (!user) {
     return (
       <SafeAreaView style={styles.safe}>
-        <StatusBar barStyle="light-content" backgroundColor={palette.navy} />
+        <StatusBar barStyle="light-content" />
         <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.authPage} keyboardShouldPersistTaps="handled">
             <View style={styles.authBrand}>
@@ -416,7 +416,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={palette.navy} />
+      <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View style={styles.headerBrand}><View style={styles.headerMark}><Text style={styles.headerMarkText}>u<Text style={styles.brandDot}>·</Text></Text></View><Text style={styles.headerWord}>useme.</Text></View>
