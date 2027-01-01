@@ -9,6 +9,25 @@ test('web UI language packs include the initial supported regional languages', (
   assert.deepEqual(codes, ['en','te','hi','ta','bn','kn','ml','mr','gu','pa','ur']);
 });
 
+test('every reviewed UI pack covers the primary service and preferences journey', () => {
+  for (const { code } of i18n.availableLanguages) {
+    for (const key of [
+      'nav.discover',
+      'hero.title1',
+      'hero.intro',
+      'search.label',
+      'category.title',
+      'booking.title',
+      'booking.submit',
+      'preferences.displayLanguage',
+      'preferences.save'
+    ]) {
+      const value = i18n.translate(key, code);
+      assert.ok(value && value !== key, `Missing ${key} in ${code}`);
+    }
+  }
+});
+
 test('locale tags select language packs across regional subtags', () => {
   assert.equal(i18n.languageFor('te-IN'), 'te');
   assert.equal(i18n.languageFor('hi-Latn-IN'), 'hi');
