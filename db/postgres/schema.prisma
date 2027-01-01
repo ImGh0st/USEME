@@ -25,6 +25,7 @@ model User {
   updatedAt           DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
   roles               UserRole[]
   sessions            UserSession[]
+  nativeRefreshTokens NativeRefreshToken[]
   workerProfile       WorkerProfile?
   createdBusinesses   Business[]           @relation("BusinessCreator")
   businessMemberships BusinessMembership[]
@@ -93,6 +94,23 @@ model UserSession {
 
   @@index([userId, expiresAt])
   @@map("user_sessions")
+}
+
+model NativeRefreshToken {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  familyId  String   @map("family_id") @db.Uuid
+  tokenHash Bytes    @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId, status])
+  @@index([expiresAt])
+  @@map("native_refresh_tokens")
 }
 
 model WorkerProfile {
