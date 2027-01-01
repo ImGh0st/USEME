@@ -24,3 +24,16 @@
 
 .category-gate-note{display:block!important;max-width:none!important;margin-top:7px;color:#a36a2b!important;font-size:8px!important;line-height:1.45!important}.brand-name small{font-size:7px;letter-spacing:.55px}.category-status{margin-top:9px}
 @media(max-width:760px){.brand-name small{font-size:6px;letter-spacing:.35px}}
+
+
+.global-preferences-trigger{white-space:nowrap}
+.regional-preference-grid,.regional-language-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.regional-language-title{font-size:14px;margin:22px 0 10px;color:#23314a}
+.regional-language-grid .form-input,.regional-preference-grid .form-input{width:100%;min-width:0}
+#preferences-dialog .modal-card{max-height:min(90vh,900px);overflow-y:auto}
+#preferences-dialog .form-help{line-height:1.55;margin:14px 0}
+@media(max-width:760px){
+  .global-preferences-trigger{max-width:38px;overflow:hidden;font-size:0;padding-left:10px;padding-right:10px}
+  .global-preferences-trigger:before{content:"◎";font-size:16px}
+  .regional-preference-grid,.regional-language-grid{grid-template-columns:1fr}
+}
