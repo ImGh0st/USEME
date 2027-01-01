@@ -443,9 +443,11 @@ document.addEventListener('click', async (event) => {
     if (action === 'request-change') {
       const description = prompt('Describe the additional work that the customer must approve.');
       if (!description) return;
-      const amount = Number(prompt('Additional amount in INR (not paise):'));
-      if (!Number.isFinite(amount) || amount <= 0) { toast('Enter a valid additional amount.'); return; }
-      await api(`/api/bookings/${button.dataset.booking}/change-requests`, { method: 'POST', body: JSON.stringify({ description, additionalAmountPaise: Math.round(amount * 100) }) });
+      const currency = button.dataset.currency || 'INR';
+      let additionalAmountMinor;
+      try { additionalAmountMinor = parseMoneyInputToMinorUnits(prompt('Additional amount in ' + currency + ' (decimal amount):'), currency); }
+      catch (error) { toast(error.message); return; }
+      await api(`/api/bookings/${button.dataset.booking}/change-requests`, { method: 'POST', body: JSON.stringify({ description, additionalAmountMinor, currency }) });
       toast('Additional work sent for customer approval.'); await reloadBookings();
     }
     if (action === 'respond-change') {
@@ -591,16 +593,17 @@ document.addEventListener('submit', async (event) => {
     for (const [itemType, label, field] of lineSpecs) {
       const raw = String(data.get(field) ?? '').trim();
       if (!raw) continue;
-      const amount = Number(raw);
-      if (!Number.isFinite(amount) || amount < 0 || amount > 1000000) { toast(`Enter a valid ${label.toLowerCase()} amount.`); return; }
-      if (amount > 0) lineItems.push({ itemType, description: label, amountPaise: Math.round(amount * 100) });
+      let amountMinor;
+      try { amountMinor = parseMoneyInputToMinorUnits(raw, form.dataset.currency || 'INR'); }
+      catch (error) { toast(label + ': ' + error.message); return; }
+      if (amountMinor > 0) lineItems.push({ itemType, description: label, amountMinor, currency: form.dataset.currency || 'INR' });
     }
     if (!lineItems.length) { toast('Add at least one priced quotation line.'); return; }
     const minMinutes = String(data.get('minutesMin') || '').trim();
     const maxMinutes = String(data.get('minutesMax') || '').trim();
     if (Boolean(minMinutes) !== Boolean(maxMinutes)) { toast('Enter both minimum and maximum time, or leave both blank.'); return; }
     const timeEstimate = minMinutes ? { estimatedMinMinutes: Number(minMinutes), estimatedMaxMinutes: Number(maxMinutes) } : {};
-    try { await api(`/api/bookings/${form.dataset.booking}/offers`, { method: 'POST', body: JSON.stringify({ lineItems, ...timeEstimate, message: data.get('message') }) }); toast('Your itemised quotation has been sent.'); await renderWorker(); }
+    try { await api(`/api/bookings/${form.dataset.booking}/offers`, { method: 'POST', body: JSON.stringify({ currency: form.dataset.currency || 'INR', lineItems, ...timeEstimate, message: data.get('message') }) }); toast('Your itemised quotation has been sent.'); await renderWorker(); }
     catch (error) { toast(error.message); }
   }
 });
