@@ -27,7 +27,7 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. â
 | Responsive web / installable PWA shell | Complete (dev) | Browser UI, manifest, basic shell service worker |
 | Account regional preferences | Complete (dev) | Per-account country, locale, ISO currency preference, IANA time zone and eight BCP 47 language-purpose preferences; SQLite persistence and PostgreSQL migration/Prisma model; owner-only read/update endpoints |
 | Runtime currency catalogue | Complete (runtime data) | Currency codes, localized names/symbols and minor-unit precision from Node ICU/ECMA-402; no exchange-rate conversion or payment settlement is implied |
-| Global language preferences | In progress | Valid BCP 47 tags accepted for display/reading/speaking/translation/voice/search/notifications/subtitles; web UI translation catalogue currently English only; machine translation and voice providers are not connected |
+| Global language preferences | In progress | Valid BCP 47 tags accepted for 8 language purposes; reviewed web UI starter packs for English, Telugu, Hindi, Tamil, Bengali, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Urdu cover primary navigation/discovery/search/booking/preferences; other pages/dynamic content fall back to English; AI translation is optional and unconfigured by default |
 | Native Android / iOS | In progress | Expo scaffold only; not built or device-tested |
 | Windows / Microsoft Store packaging | Not started | Requires packaged web/native build and signing |
 | Vehicle profiles / repair history | Not started | PostgreSQL entities prepared; APIs and UI pending |
