@@ -49,7 +49,7 @@
     'preferences.locale': 'Number and date locale (BCP 47)',
     'preferences.currency': 'Preferred currency',
     'preferences.timezone': 'Time zone (IANA)',
-    'preferences.languages': 'Language preferences'
+    'preferences.languages': 'Language preferences', 'preferences.displayLanguage': 'Display language', 'preferences.readingLanguage': 'Reading language', 'preferences.speakingLanguage': 'Speaking language', 'preferences.translationLanguage': 'Translation target', 'preferences.voiceLanguage': 'Voice assistant', 'preferences.searchLanguage': 'Search', 'preferences.notificationLanguage': 'Notifications', 'preferences.subtitleLanguage': 'Subtitles'
   };
 
   const PACKS = {
@@ -79,7 +79,7 @@
       'preferences.title': 'భాష, ప్రాంతం & కరెన్సీ', 'preferences.intro': 'USEME ప్రాంతీయ సమాచారాన్ని ఎలా చూపించాలో, మీరు ఇష్టపడే భాషలను ఎంచుకోండి.',
       'preferences.save': 'ప్రాధాన్యతలను భద్రపరచండి', 'preferences.country': 'దేశం / మార్కెట్',
       'preferences.locale': 'సంఖ్యలు, తేదీల భాషా సెట్టింగ్ (BCP 47)', 'preferences.currency': 'ఇష్టమైన కరెన్సీ',
-      'preferences.timezone': 'సమయ మండలం (IANA)', 'preferences.languages': 'భాషా ప్రాధాన్యతలు'
+      'preferences.timezone': 'సమయ మండలం (IANA)', 'preferences.languages': 'భాషా ప్రాధాన్యతలు', 'preferences.displayLanguage': 'ప్రదర్శన భాష', 'preferences.readingLanguage': 'చదవడానికి భాష', 'preferences.speakingLanguage': 'మాట్లాడే భాష', 'preferences.translationLanguage': 'అనువాద లక్ష్య భాష', 'preferences.voiceLanguage': 'వాయిస్ సహాయక భాష', 'preferences.searchLanguage': 'శోధన భాష', 'preferences.notificationLanguage': 'నోటిఫికేషన్ భాష', 'preferences.subtitleLanguage': 'ఉపశీర్షికల భాష'
     },
     hi: {
       'nav.discover': 'खोजें', 'nav.activity': 'मेरी गतिविधियाँ', 'nav.worker': 'काम कमाएँ',
@@ -106,7 +106,7 @@
       'preferences.title': 'भाषा, क्षेत्र और मुद्रा', 'preferences.intro': 'चुनें कि USEME क्षेत्रीय जानकारी कैसे दिखाए और आप कौन-सी भाषाएँ पसंद करते हैं।',
       'preferences.save': 'प्राथमिकताएँ सहेजें', 'preferences.country': 'देश / बाज़ार',
       'preferences.locale': 'संख्या और तारीख़ का लोकेल (BCP 47)', 'preferences.currency': 'पसंदीदा मुद्रा',
-      'preferences.timezone': 'समय क्षेत्र (IANA)', 'preferences.languages': 'भाषा प्राथमिकताएँ'
+      'preferences.timezone': 'समय क्षेत्र (IANA)', 'preferences.languages': 'भाषा प्राथमिकताएँ', 'preferences.displayLanguage': 'प्रदर्शन भाषा', 'preferences.readingLanguage': 'पढ़ने की भाषा', 'preferences.speakingLanguage': 'बोलने की भाषा', 'preferences.translationLanguage': 'अनुवाद लक्ष्य भाषा', 'preferences.voiceLanguage': 'वॉइस सहायक भाषा', 'preferences.searchLanguage': 'खोज भाषा', 'preferences.notificationLanguage': 'सूचनाओं की भाषा', 'preferences.subtitleLanguage': 'उपशीर्षक भाषा'
     },
     ta: {
       'nav.discover': 'கண்டறியுங்கள்', 'nav.activity': 'எனது செயல்பாடுகள்', 'nav.worker': 'வேலை வாய்ப்புகள்',
@@ -133,7 +133,7 @@
       'preferences.title': 'மொழி, பகுதி & நாணயம்', 'preferences.intro': 'USEME பிராந்தியத் தகவலை எப்படிக் காட்ட வேண்டும், உங்களுக்கு விருப்பமான மொழிகள் எவை என்பதைத் தேர்ந்தெடுக்கவும்.',
       'preferences.save': 'விருப்பங்களைச் சேமிக்கவும்', 'preferences.country': 'நாடு / சந்தை',
       'preferences.locale': 'எண் மற்றும் தேதி இடம் (BCP 47)', 'preferences.currency': 'விருப்ப நாணயம்',
-      'preferences.timezone': 'நேர மண்டலம் (IANA)', 'preferences.languages': 'மொழி விருப்பங்கள்'
+      'preferences.timezone': 'நேர மண்டலம் (IANA)', 'preferences.languages': 'மொழி விருப்பங்கள்', 'preferences.displayLanguage': 'காட்சி மொழி', 'preferences.readingLanguage': 'வாசிப்பு மொழி', 'preferences.speakingLanguage': 'பேசும் மொழி', 'preferences.translationLanguage': 'மொழிபெயர்ப்பு இலக்கு மொழி', 'preferences.voiceLanguage': 'குரல் உதவி மொழி', 'preferences.searchLanguage': 'தேடல் மொழி', 'preferences.notificationLanguage': 'அறிவிப்பு மொழி', 'preferences.subtitleLanguage': 'வசன மொழி'
     },
     bn: {
       'nav.discover': 'খুঁজুন', 'nav.activity': 'আমার কার্যকলাপ', 'nav.worker': 'কাজের সুযোগ',
@@ -160,7 +160,7 @@
       'preferences.title': 'ভাষা, অঞ্চল ও মুদ্রা', 'preferences.intro': 'USEME কীভাবে আঞ্চলিক তথ্য দেখাবে এবং আপনি কোন ভাষা পছন্দ করেন তা বেছে নিন।',
       'preferences.save': 'পছন্দগুলি সংরক্ষণ করুন', 'preferences.country': 'দেশ / বাজার',
       'preferences.locale': 'সংখ্যা ও তারিখের লোকেল (BCP 47)', 'preferences.currency': 'পছন্দের মুদ্রা',
-      'preferences.timezone': 'সময় অঞ্চল (IANA)', 'preferences.languages': 'ভাষার পছন্দ'
+      'preferences.timezone': 'সময় অঞ্চল (IANA)', 'preferences.languages': 'ভাষার পছন্দ', 'preferences.displayLanguage': 'প্রদর্শনের ভাষা', 'preferences.readingLanguage': 'পড়ার ভাষা', 'preferences.speakingLanguage': 'বলার ভাষা', 'preferences.translationLanguage': 'অনুবাদের লক্ষ্য ভাষা', 'preferences.voiceLanguage': 'ভয়েস সহায়কের ভাষা', 'preferences.searchLanguage': 'অনুসন্ধানের ভাষা', 'preferences.notificationLanguage': 'বিজ্ঞপ্তির ভাষা', 'preferences.subtitleLanguage': 'সাবটাইটেলের ভাষা'
     },
     kn: {
       'nav.discover': 'ಹುಡುಕಿ', 'nav.activity': 'ನನ್ನ ಚಟುವಟಿಕೆಗಳು', 'nav.worker': 'ಕೆಲಸ ಗಳಿಸಿ',
@@ -187,7 +187,7 @@
       'preferences.title': 'ಭಾಷೆ, ಪ್ರದೇಶ ಮತ್ತು ಕರೆನ್ಸಿ', 'preferences.intro': 'USEME ಪ್ರಾದೇಶಿಕ ಮಾಹಿತಿಯನ್ನು ಹೇಗೆ ತೋರಿಸಬೇಕು ಮತ್ತು ನೀವು ಇಷ್ಟಪಡುವ ಭಾಷೆಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
       'preferences.save': 'ಆದ್ಯತೆಗಳನ್ನು ಉಳಿಸಿ', 'preferences.country': 'ದೇಶ / ಮಾರುಕಟ್ಟೆ',
       'preferences.locale': 'ಸಂಖ್ಯೆ ಮತ್ತು ದಿನಾಂಕದ ಲೊಕೇಲ್ (BCP 47)', 'preferences.currency': 'ಆದ್ಯತೆಯ ಕರೆನ್ಸಿ',
-      'preferences.timezone': 'ಸಮಯ ವಲಯ (IANA)', 'preferences.languages': 'ಭಾಷಾ ಆದ್ಯತೆಗಳು'
+      'preferences.timezone': 'ಸಮಯ ವಲಯ (IANA)', 'preferences.languages': 'ಭಾಷಾ ಆದ್ಯತೆಗಳು', 'preferences.displayLanguage': 'ಪ್ರದರ್ಶನ ಭಾಷೆ', 'preferences.readingLanguage': 'ಓದುವ ಭಾಷೆ', 'preferences.speakingLanguage': 'ಮಾತನಾಡುವ ಭಾಷೆ', 'preferences.translationLanguage': 'ಅನುವಾದ ಗುರಿ ಭಾಷೆ', 'preferences.voiceLanguage': 'ಧ್ವನಿ ಸಹಾಯಕ ಭಾಷೆ', 'preferences.searchLanguage': 'ಹುಡುಕಾಟ ಭಾಷೆ', 'preferences.notificationLanguage': 'ಅಧಿಸೂಚನೆ ಭಾಷೆ', 'preferences.subtitleLanguage': 'ಉಪಶೀರ್ಷಿಕೆ ಭಾಷೆ'
     },
     ml: {
       'nav.discover': 'കണ്ടെത്തുക', 'nav.activity': 'എന്റെ പ്രവർത്തനങ്ങൾ', 'nav.worker': 'വരുമാനം നേടുക',
@@ -214,7 +214,7 @@
       'preferences.title': 'ഭാഷ, പ്രദേശം, കറൻസി', 'preferences.intro': 'USEME പ്രാദേശിക വിവരങ്ങൾ എങ്ങനെ കാണിക്കണമെന്നും നിങ്ങൾക്ക് ഇഷ്ടമുള്ള ഭാഷകളും തിരഞ്ഞെടുക്കുക.',
       'preferences.save': 'മുൻഗണനകൾ സംരക്ഷിക്കുക', 'preferences.country': 'രാജ്യം / വിപണി',
       'preferences.locale': 'നമ്പർ, തീയതി ലോക്കേൽ (BCP 47)', 'preferences.currency': 'ഇഷ്ടപ്പെട്ട കറൻസി',
-      'preferences.timezone': 'സമയ മേഖല (IANA)', 'preferences.languages': 'ഭാഷാ മുൻഗണനകൾ'
+      'preferences.timezone': 'സമയ മേഖല (IANA)', 'preferences.languages': 'ഭാഷാ മുൻഗണനകൾ', 'preferences.displayLanguage': 'പ്രദർശന ഭാഷ', 'preferences.readingLanguage': 'വായനാ ഭാഷ', 'preferences.speakingLanguage': 'സംസാര ഭാഷ', 'preferences.translationLanguage': 'വിവർത്തന ലക്ഷ്യ ഭാഷ', 'preferences.voiceLanguage': 'ശബ്ദ സഹായ ഭാഷ', 'preferences.searchLanguage': 'തിരയൽ ഭാഷ', 'preferences.notificationLanguage': 'അറിയിപ്പ് ഭാഷ', 'preferences.subtitleLanguage': 'ഉപശീർഷക ഭാഷ'
     },
     mr: {
       'nav.discover': 'शोधा', 'nav.activity': 'माझे उपक्रम', 'nav.worker': 'काम मिळवा',
@@ -241,7 +241,7 @@
       'preferences.title': 'भाषा, प्रदेश आणि चलन', 'preferences.intro': 'USEME प्रादेशिक माहिती कशी दाखवेल आणि तुम्हाला कोणत्या भाषा हव्या आहेत ते निवडा.',
       'preferences.save': 'प्राधान्ये जतन करा', 'preferences.country': 'देश / बाजार',
       'preferences.locale': 'संख्या आणि तारखेचा लोकेल (BCP 47)', 'preferences.currency': 'आवडते चलन',
-      'preferences.timezone': 'वेळ क्षेत्र (IANA)', 'preferences.languages': 'भाषा प्राधान्ये'
+      'preferences.timezone': 'वेळ क्षेत्र (IANA)', 'preferences.languages': 'भाषा प्राधान्ये', 'preferences.displayLanguage': 'प्रदर्शन भाषा', 'preferences.readingLanguage': 'वाचन भाषा', 'preferences.speakingLanguage': 'बोलण्याची भाषा', 'preferences.translationLanguage': 'भाषांतर लक्ष्य भाषा', 'preferences.voiceLanguage': 'आवाज सहाय्यक भाषा', 'preferences.searchLanguage': 'शोध भाषा', 'preferences.notificationLanguage': 'सूचना भाषा', 'preferences.subtitleLanguage': 'उपशीर्षक भाषा'
     },
     gu: {
       'nav.discover': 'શોધો', 'nav.activity': 'મારી પ્રવૃત્તિ', 'nav.worker': 'કામ મેળવો',
@@ -268,7 +268,7 @@
       'preferences.title': 'ભાષા, પ્રદેશ અને ચલણ', 'preferences.intro': 'USEME પ્રાદેશિક માહિતી કેવી રીતે બતાવે અને તમને કઈ ભાષાઓ ગમે છે તે પસંદ કરો.',
       'preferences.save': 'પસંદગીઓ સાચવો', 'preferences.country': 'દેશ / બજાર',
       'preferences.locale': 'સંખ્યા અને તારીખનું લોકેલ (BCP 47)', 'preferences.currency': 'પસંદગીનું ચલણ',
-      'preferences.timezone': 'સમય ક્ષેત્ર (IANA)', 'preferences.languages': 'ભાષાની પસંદગીઓ'
+      'preferences.timezone': 'સમય ક્ષેત્ર (IANA)', 'preferences.languages': 'ભાષાની પસંદગીઓ', 'preferences.displayLanguage': 'પ્રદર્શન ભાષા', 'preferences.readingLanguage': 'વાંચન ભાષા', 'preferences.speakingLanguage': 'બોલવાની ભાષા', 'preferences.translationLanguage': 'અનુવાદ લક્ષ્ય ભાષા', 'preferences.voiceLanguage': 'અવાજ સહાયક ભાષા', 'preferences.searchLanguage': 'શોધ ભાષા', 'preferences.notificationLanguage': 'સૂચના ભાષા', 'preferences.subtitleLanguage': 'ઉપશીર્ષક ભાષા'
     },
     pa: {
       'nav.discover': 'ਖੋਜੋ', 'nav.activity': 'ਮੇਰੀਆਂ ਸਰਗਰਮੀਆਂ', 'nav.worker': 'ਕੰਮ ਕਮਾਓ',
@@ -295,7 +295,7 @@
       'preferences.title': 'ਭਾਸ਼ਾ, ਖੇਤਰ ਅਤੇ ਮੁਦਰਾ', 'preferences.intro': 'ਚੁਣੋ ਕਿ USEME ਖੇਤਰੀ ਜਾਣਕਾਰੀ ਕਿਵੇਂ ਦਿਖਾਏ ਅਤੇ ਤੁਹਾਨੂੰ ਕਿਹੜੀਆਂ ਭਾਸ਼ਾਵਾਂ ਪਸੰਦ ਹਨ।',
       'preferences.save': 'ਪਸੰਦਾਂ ਸੰਭਾਲੋ', 'preferences.country': 'ਦੇਸ਼ / ਬਾਜ਼ਾਰ',
       'preferences.locale': 'ਅੰਕ ਅਤੇ ਮਿਤੀ ਦਾ ਲੋਕੇਲ (BCP 47)', 'preferences.currency': 'ਪਸੰਦੀਦਾ ਮੁਦਰਾ',
-      'preferences.timezone': 'ਸਮਾਂ ਖੇਤਰ (IANA)', 'preferences.languages': 'ਭਾਸ਼ਾ ਪਸੰਦਾਂ'
+      'preferences.timezone': 'ਸਮਾਂ ਖੇਤਰ (IANA)', 'preferences.languages': 'ਭਾਸ਼ਾ ਪਸੰਦਾਂ', 'preferences.displayLanguage': 'ਡਿਸਪਲੇ ਭਾਸ਼ਾ', 'preferences.readingLanguage': 'ਪੜ੍ਹਨ ਦੀ ਭਾਸ਼ਾ', 'preferences.speakingLanguage': 'ਬੋਲਣ ਦੀ ਭਾਸ਼ਾ', 'preferences.translationLanguage': 'ਅਨੁਵਾਦ ਟੀਚਾ ਭਾਸ਼ਾ', 'preferences.voiceLanguage': 'ਵੌਇਸ ਸਹਾਇਕ ਭਾਸ਼ਾ', 'preferences.searchLanguage': 'ਖੋਜ ਭਾਸ਼ਾ', 'preferences.notificationLanguage': 'ਸੂਚਨਾ ਭਾਸ਼ਾ', 'preferences.subtitleLanguage': 'ਉਪਸਿਰਲੇਖ ਭਾਸ਼ਾ'
     },
     ur: {
       'nav.discover': 'دریافت کریں', 'nav.activity': 'میری سرگرمیاں', 'nav.worker': 'کام کمائیں',
@@ -322,7 +322,7 @@
       'preferences.title': 'زبان، خطہ اور کرنسی', 'preferences.intro': 'منتخب کریں کہ USEME علاقائی معلومات کیسے دکھائے اور آپ کون سی زبانیں پسند کرتے ہیں۔',
       'preferences.save': 'ترجیحات محفوظ کریں', 'preferences.country': 'ملک / مارکیٹ',
       'preferences.locale': 'نمبر اور تاریخ کا لوکیل (BCP 47)', 'preferences.currency': 'پسندیدہ کرنسی',
-      'preferences.timezone': 'ٹائم زون (IANA)', 'preferences.languages': 'زبان کی ترجیحات'
+      'preferences.timezone': 'ٹائم زون (IANA)', 'preferences.languages': 'زبان کی ترجیحات', 'preferences.displayLanguage': 'نمائش کی زبان', 'preferences.readingLanguage': 'مطالعے کی زبان', 'preferences.speakingLanguage': 'بولنے کی زبان', 'preferences.translationLanguage': 'ترجمے کی ہدف زبان', 'preferences.voiceLanguage': 'صوتی معاون کی زبان', 'preferences.searchLanguage': 'تلاش کی زبان', 'preferences.notificationLanguage': 'اطلاعات کی زبان', 'preferences.subtitleLanguage': 'ذیلی عنوانات کی زبان'
     }
   };
 
