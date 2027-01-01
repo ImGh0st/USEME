@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
 import { Roles } from '../common/http/roles.decorator.js';
 import { RolesGuard } from '../common/http/roles.guard.js';
@@ -29,7 +29,7 @@ export class BookingsController {
   }
 
   @Get(':id')
-  async detail(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  async detail(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string) {
     return { booking: await this.bookings.detail(user.userId, id) };
   }
 
@@ -37,7 +37,7 @@ export class BookingsController {
   @Roles('worker')
   async submitQuote(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: CreateQuoteDto
   ) {
     return { offer: await this.bookings.submitQuote(user.userId, id, body) };
@@ -47,7 +47,7 @@ export class BookingsController {
   @Roles('customer')
   async selectQuote(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: SelectQuoteDto
   ) {
     return { selection: await this.bookings.selectQuote(user.userId, id, body.offerId) };
@@ -56,7 +56,7 @@ export class BookingsController {
   @Patch(':id/status')
   async transition(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: BookingTransitionDto
   ) {
     return { transition: await this.bookings.transition(user.userId, id, body) };
