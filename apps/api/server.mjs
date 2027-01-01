@@ -177,6 +177,18 @@ export function createApp(overrides = {}) {
     }
 
     try {
+      // Public probes expose only service status, not environment or database details.
+      if (method === 'GET' && pathname === '/healthz') {
+        return json(res, 200, { status: 'ok', service: 'useme-api', timestamp: now() });
+      }
+      if (method === 'GET' && (pathname === '/readyz' || pathname === '/api/health')) {
+        try {
+          db.prepare('SELECT 1 AS ready').get();
+          return json(res, 200, { status: 'ok', service: 'useme-api', timestamp: now() });
+        } catch {
+          return json(res, 503, { status: 'unavailable', service: 'useme-api' });
+        }
+      }
       if (pathname.startsWith('/api/')) {
         if (method === 'POST' && pathname === '/api/webhooks/telephony') {
           const rawBody = await readBinary(req, 64 * 1024);
@@ -208,9 +220,6 @@ export function createApp(overrides = {}) {
           json(res, status, payload);
         };
 
-        if (method === 'GET' && pathname === '/api/health') {
-          return json(res, 200, { status: 'ok', service: 'useme-api', environment: config.nodeEnv, database: 'sqlite-development-adapter', timestamp: now() });
-        }
         if (method === 'GET' && pathname === '/api/global-markets/capabilities') {
           return json(res, 200, { capabilities: { ...getGlobalizationCapabilities(), aiAssistant: aiAssistant.capabilities() } });
         }
