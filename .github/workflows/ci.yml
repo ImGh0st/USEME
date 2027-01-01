@@ -33,7 +33,7 @@ jobs:
         run: npm test
 
   postgres-contract:
-    name: PostgreSQL migrations and Prisma schema
+    name: PostgreSQL, Prisma and production API integration
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -49,10 +49,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
 
     env:
       DATABASE_URL: postgresql://useme:useme_ci_password@localhost:5432/useme?schema=public
       PGPASSWORD: useme_ci_password
+      REDIS_URL: redis://127.0.0.1:6379
 
     steps:
       - name: Checkout source
@@ -113,3 +123,43 @@ jobs:
 
       - name: Generate the typed Prisma 7 client
         run: npx prisma generate --config=prisma.config.mjs
+
+      - name: Install and compile the asynchronous NestJS production API
+        working-directory: apps/api-production
+        run: npm install && npm run build
+
+      - name: Run production API unit tests
+        working-directory: apps/api-production
+        run: npm test
+
+      - name: Start production API and verify live HTTP workflows
+        working-directory: apps/api-production
+        env:
+          NODE_ENV: test
+          PORT: 4200
+          COOKIE_SECURE: false
+          REQUIRE_POLICY_ACCEPTANCE: true
+          SESSION_DAYS: 30
+        shell: bash
+        run: |
+          set -euo pipefail
+          node dist/main.js > /tmp/useme-production-api.log 2>&1 &
+          api_pid=$!
+          cleanup() {
+            kill "$api_pid" 2>/dev/null || true
+            wait "$api_pid" 2>/dev/null || true
+            cat /tmp/useme-production-api.log
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:4200/api/health/live >/dev/null; then
+              break
+            fi
+            if ! kill -0 "$api_pid" 2>/dev/null; then
+              cat /tmp/useme-production-api.log
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:4200/api/health/ready
+          node test/live-smoke.mjs
