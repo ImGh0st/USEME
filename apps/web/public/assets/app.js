@@ -242,6 +242,10 @@ async function openRegionalPreferences() {
       state.preferences = prefs;
     }
     applyUiLanguage();
+    const accountNote = $('#preferences-account-note');
+    if (accountNote) accountNote.textContent = state.user
+      ? 'These preferences sync with your USEME account.'
+      : 'No account is needed to choose a language. Guest preferences stay on this device and can sync after you sign in.';
     $('#preferences-country').value = prefs.countryCode;
     $('#preferences-locale').value = prefs.locale;
     $('#preferences-timezone').value = prefs.timeZone;
@@ -476,7 +480,8 @@ $('#preferences-form').addEventListener('submit', async (event) => {
       state.preferences = result.preferences;
     } else {
       state.preferences = canonicalGuestPreferences(payload);
-      localStorage.setItem(GUEST_PREFERENCES_KEY, JSON.stringify(state.preferences));
+      try { localStorage.setItem(GUEST_PREFERENCES_KEY, JSON.stringify(state.preferences)); }
+      catch { toast('Language changed for this session, but this browser did not allow device storage.'); }
     }
     applyUiLanguage();
     $('#preferences-dialog').close();
