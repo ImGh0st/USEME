@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
+import net from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,27 +8,29 @@ import { createApp } from '../apps/api/server.mjs';
 
 function rawRequest(port, requestPath, hostHeader = 'localhost') {
   return new Promise((resolve, reject) => {
-    const request = http.request({
-      hostname: '127.0.0.1',
-      port,
-      path: requestPath,
-      method: 'GET',
-      headers: { Host: hostHeader }
-    }, (response) => {
-      const chunks = [];
-      response.on('data', (chunk) => chunks.push(chunk));
-      response.on('end', () => resolve({
-        status: response.statusCode,
-        headers: response.headers,
-        body: Buffer.concat(chunks).toString('utf8')
-      }));
+    const socket = net.createConnection({ host: '127.0.0.1', port }, () => {
+      socket.end(`GET ${requestPath} HTTP/1.1\r\nHost: ${hostHeader}\r\nConnection: close\r\n\r\n`);
     });
-    request.on('error', reject);
-    request.end();
+    const chunks = [];
+    socket.on('data', (chunk) => chunks.push(chunk));
+    socket.on('error', reject);
+    socket.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('latin1');
+      const separator = raw.indexOf('\r\n\r\n');
+      const head = separator < 0 ? raw : raw.slice(0, separator);
+      const body = separator < 0 ? '' : raw.slice(separator + 4);
+      const status = Number(head.match(/^HTTP\/1\.\d\s+(\d+)/)?.[1] ?? 0);
+      const headerLines = head.split('\r\n').slice(1);
+      const headers = Object.fromEntries(headerLines.map((line) => {
+        const index = line.indexOf(':');
+        return index < 0 ? ['', ''] : [line.slice(0, index).trim().toLowerCase(), line.slice(index + 1).trim()];
+      }));
+      resolve({ status, headers, body });
+    });
   });
 }
 
-test('HTTP parser ignores Host for routing and handles malformed or absolute request targets safely', async (t) => {
+test('HTTP parser ignores Host for routing and safely rejects malformed or absolute request targets', async (t) => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'useme-http-hardening-'));
   const app = createApp({
     dbPath: path.join(directory, 'useme.sqlite'),
