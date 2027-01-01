@@ -27,13 +27,14 @@ export class AuthController {
     if (client === 'mobile') {
       return response.json({ user: result.user, accessToken: result.token, expiresAt: result.expiresAt });
     }
-    const secure = process.env.COOKIE_SECURE !== 'false' && process.env.NODE_ENV === 'production';
+    const secure = process.env.COOKIE_SECURE === 'true';
     response.cookie('useme_session', result.token, {
       httpOnly: true,
       secure,
       sameSite: 'lax',
       path: '/',
-      expires: result.expiresAt
+      expires: result.expiresAt,
+      maxAge: Math.max(0, result.expiresAt.getTime() - Date.now())
     });
     return response.json({ user: result.user, expiresAt: result.expiresAt });
   }
@@ -71,7 +72,7 @@ export class AuthController {
     @Headers('x-useme-client') client = 'web'
   ) {
     await this.auth.logout(user.sessionId);
-    if (client !== 'mobile') response.clearCookie('useme_session', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
+    if (client !== 'mobile') response.clearCookie('useme_session', { httpOnly: true, secure: process.env.COOKIE_SECURE === 'true', sameSite: 'lax', path: '/' });
     return response.json({ success: true });
   }
 
