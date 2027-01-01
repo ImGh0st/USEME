@@ -56,13 +56,13 @@ function extractOutputText(response) {
 
 export function createAIService(config = {}, fetchImpl = globalThis.fetch) {
   const apiKey = String(config.aiProviderApiKey ?? '').trim();
-  const model = String(config.aiModel ?? 'gpt-6-luna').trim();
+  const model = String(config.aiModel ?? '').trim();
   const endpoint = String(config.aiEndpoint ?? 'https://api.openai.com/v1/responses').trim();
   const timeoutMs = Math.min(Math.max(Number(config.aiTimeoutMs ?? 20000), 1000), 60000);
 
   function capabilities() {
     return Object.freeze({
-      configured: Boolean(apiKey),
+      configured: Boolean(apiKey && model),
       provider: apiKey ? 'openai-responses' : 'UNCONFIGURED',
       model: apiKey ? model : null,
       tasks: Object.keys(TASK_INSTRUCTIONS),
@@ -81,6 +81,7 @@ export function createAIService(config = {}, fetchImpl = globalThis.fetch) {
     const instructions = TASK_INSTRUCTIONS[task];
     if (!instructions) throw new AIServiceError('Unsupported AI assistance task.', 400);
     if (!apiKey) throw new AIServiceError('USEME AI is not configured. No AI request was sent.', 503);
+    if (!model) throw new AIServiceError('USEME AI has no provider-supported model configured. No AI request was sent.', 503);
     if (input.consent !== true) throw new AIServiceError('Explicit AI-processing consent is required for each request.', 400);
 
     const sourceText = String(input.text ?? '').trim();
@@ -126,7 +127,8 @@ export function createAIService(config = {}, fetchImpl = globalThis.fetch) {
           max_output_tokens: 700,
           store: false
         }),
-        signal: AbortSignal.timeout(timeoutMs)
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: 'error'
       });
     } catch (error) {
       if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
