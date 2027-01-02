@@ -364,3 +364,4 @@ jobs:
           node test/admin-smoke.mjs
           node test/ai-smoke.mjs
           node test/platform-operations-smoke.mjs
+          node test/worker-protection-smoke.mjs
