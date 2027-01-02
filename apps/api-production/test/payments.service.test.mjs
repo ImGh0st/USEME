@@ -166,8 +166,8 @@ test('invalid Razorpay signatures never update payment state', async () => {
 
 test('checkout signature verification uses the stored order ID and retains authorization until capture', async () => {
   const secret = 'razorpay-test-secret';
-  const orderId = 'order_test_authorized';
-  const paymentId = 'pay_test_authorized';
+  const orderId = 'order_testauthorized';
+  const paymentId = 'pay_testauthorized';
   const signature = createHmac('sha256', secret).update(orderId + '|' + paymentId).digest('hex');
   const currentPayment = {
     id: 'payment-2', bookingId: testBooking().id, payerUserId: 'customer-1',
@@ -204,7 +204,7 @@ test('checkout signature verification uses the stored order ID and retains autho
 });
 
 test('checkout signature verification refuses a client-supplied different or invalid signature', async () => {
-  const orderId = 'order_test_authorized';
+  const orderId = 'order_testauthorized';
   const currentPayment = {
     id: 'payment-3', bookingId: testBooking().id, payerUserId: 'customer-1',
     provider: 'RAZORPAY', providerOrderId: orderId, amountMinor: 9000n,
@@ -222,7 +222,7 @@ test('checkout signature verification refuses a client-supplied different or inv
 
   await assert.rejects(
     service.verifyRazorpayCheckout('customer-1', currentPayment.bookingId, {
-      paymentId: 'pay_test_invalid', signature: 'ab'.repeat(32)
+      paymentId: 'pay_testinvalid', signature: 'ab'.repeat(32)
     }),
     /checkout signature is invalid/
   );
