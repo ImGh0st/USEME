@@ -49,8 +49,13 @@ export class ConversationsController {
         try { subscriber.next({ data: JSON.parse(message) as Record<string, unknown> }); }
         catch { /* Persisted message history remains authoritative. */ }
       }).then(async (unsubscribe) => {
-        if (closed) await unsubscribe();
-        else stop = unsubscribe;
+        if (closed) {
+          await unsubscribe();
+        } else {
+          stop = unsubscribe;
+          // Signal readiness only after the per-booking Redis subscription is active.
+          subscriber.next({ type: 'ready', data: { ready: true } });
+        }
       }).catch((error: unknown) => subscriber.error(error));
       return () => { closed = true; if (stop) void stop(); };
     });
