@@ -49,12 +49,20 @@ type Booking = {
   id: string; title: string; description: string; status: string; urgency: string;
   categoryName: string; serviceAddress: string; createdAt: string;
   agreedAmountMinor?: number | null; agreedAmountPaise?: number | null; currency?: string; relation?: string;
+  workerName?: string | null;
 };
 type Opportunity = {
   id: string; title: string; description: string; urgency: string;
   categoryName: string; offerCount: number; currency: string;
 };
 type Tokens = { accessToken: string; refreshToken: string; tokenType: 'Bearer'; accessExpiresAt: string; refreshExpiresAt: string };
+type ConversationMessage = {
+  id: string; conversationId: string; senderUserId: string; senderName: string; body: string; createdAt: string;
+};
+type AppNotification = {
+  id: string; templateKey: string; payload: Record<string, unknown>; status: string; createdAt: string;
+  deliveredAt: string | null; readAt: string | null;
+};
 
 let accessToken: string | null = null;
 let refreshFlight: Promise<boolean> | null = null;
@@ -105,7 +113,10 @@ async function apiRequest<T>(
   if (response.status === 401 && retryAuth && !options.anonymous) {
     if (await refreshNativeSession()) return apiRequest<T>(path, options, false);
   }
-  if (!response.ok) throw new Error(data.error || 'The request could not be completed.');
+  if (!response.ok) {
+    const serverMessage = Array.isArray(data.message) ? data.message.join(' ') : data.message;
+    throw new Error(data.error || serverMessage || 'The request could not be completed.');
+  }
   return data as T;
 }
 
@@ -185,6 +196,14 @@ export default function App() {
   const [localeDraft, setLocaleDraft] = useState('en-IN');
   const [currencyDraft, setCurrencyDraft] = useState('INR');
   const [languageDraft, setLanguageDraft] = useState('en');
+  const [conversationBooking, setConversationBooking] = useState<Booking | null>(null);
+  const [conversationMessages, setConversationMessages] = useState<ConversationMessage[]>([]);
+  const [messageDraft, setMessageDraft] = useState('');
+  const [messageBusy, setMessageBusy] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationsBusy, setNotificationsBusy] = useState(false);
 
   const bookableCategories = useMemo(
     () => categories.filter((item) => item.parentId && item.availabilityStatus === 'AVAILABLE'),
@@ -387,6 +406,101 @@ export default function App() {
     } finally { setBusy(false); }
   }
 
+  async function openConversation(booking: Booking) {
+    setConversationBooking(booking);
+    setConversationMessages([]);
+    setMessageDraft('');
+    setMessageBusy(true);
+    setError('');
+    try {
+      await apiRequest<{ conversation: { id: string; bookingId: string } }>(
+        '/api/bookings/' + booking.id + '/conversation'
+      );
+      const result = await apiRequest<{ messages: ConversationMessage[] }>(
+        '/api/bookings/' + booking.id + '/conversation/messages?limit=50'
+      );
+      setConversationMessages(result.messages);
+      await apiRequest('/api/bookings/' + booking.id + '/conversation/read', { method: 'PATCH' });
+    } catch (cause) {
+      setConversationBooking(null);
+      setError(cause instanceof Error ? cause.message : 'Could not open this booking conversation.');
+    } finally {
+      setMessageBusy(false);
+    }
+  }
+
+  async function refreshConversation() {
+    if (!conversationBooking) return;
+    setMessageBusy(true);
+    try {
+      const result = await apiRequest<{ messages: ConversationMessage[] }>(
+        '/api/bookings/' + conversationBooking.id + '/conversation/messages?limit=50'
+      );
+      setConversationMessages(result.messages);
+      await apiRequest('/api/bookings/' + conversationBooking.id + '/conversation/read', { method: 'PATCH' });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not refresh messages.');
+    } finally {
+      setMessageBusy(false);
+    }
+  }
+
+  async function sendConversationMessage() {
+    if (!conversationBooking || !messageDraft.trim() || messageBusy) return;
+    const body = messageDraft.trim();
+    if (body.length > 4000) {
+      setError('Messages must be 4,000 characters or fewer.');
+      return;
+    }
+    setMessageBusy(true);
+    setError('');
+    try {
+      const dedupeKey = 'mobile:' + Date.now() + ':' + Math.random().toString(36).slice(2, 12);
+      const result = await apiRequest<{ message: ConversationMessage }>(
+        '/api/bookings/' + conversationBooking.id + '/conversation/messages',
+        { method: 'POST', body: { body, dedupeKey } }
+      );
+      setConversationMessages((current) => current.some((item) => item.id === result.message.id)
+        ? current : [...current, result.message]);
+      setMessageDraft('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not send your message.');
+    } finally {
+      setMessageBusy(false);
+    }
+  }
+
+  async function loadNotifications() {
+    setNotificationsBusy(true);
+    setError('');
+    try {
+      const [inbox, count] = await Promise.all([
+        apiRequest<{ notifications: AppNotification[] }>('/api/notifications?limit=50'),
+        apiRequest<{ unreadCount: number }>('/api/notifications/unread-count')
+      ]);
+      setNotifications(inbox.notifications);
+      setUnreadCount(count.unreadCount);
+      setNotificationsOpen(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load notifications.');
+    } finally {
+      setNotificationsBusy(false);
+    }
+  }
+
+  async function markNotificationRead(notification: AppNotification) {
+    if (notification.readAt) return;
+    try {
+      const result = await apiRequest<{ changed: boolean; notification: AppNotification }>(
+        '/api/notifications/' + notification.id + '/read', { method: 'PATCH' }
+      );
+      setNotifications((current) => current.map((item) => item.id === notification.id ? result.notification : item));
+      if (result.changed) setUnreadCount((current) => Math.max(0, current - 1));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not mark notification as read.');
+    }
+  }
+
   if (booting) {
     return <SafeAreaView style={styles.boot}><StatusBar barStyle="light-content" /><ActivityIndicator size="large" color={palette.purple} /><Text style={styles.bootText}>Preparing your USEME workspace…</Text></SafeAreaView>;
   }
@@ -488,6 +602,33 @@ export default function App() {
 
         {activeTab === 'activity' && (
           <>
+            <View style={styles.activityActions}>
+              <ActionButton
+                title={notificationsBusy ? 'Loading…' : notificationsOpen ? 'Hide notifications' : 'Notifications' + (unreadCount ? ' (' + unreadCount + ')' : '')}
+                onPress={() => notificationsOpen ? setNotificationsOpen(false) : loadNotifications()}
+                secondary
+                disabled={notificationsBusy}
+              />
+            </View>
+            {notificationsOpen && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Notifications</Text>
+                {notifications.length === 0 ? <Text style={styles.muted}>You have no notifications yet.</Text> :
+                  notifications.map((notification) => (
+                    <View key={notification.id} style={styles.notificationRow}>
+                      <View style={styles.notificationCopy}>
+                        <Text style={styles.notificationTitle}>{notification.templateKey.replaceAll('_', ' ').toLowerCase()}</Text>
+                        <Text style={styles.detailLine}>{new Date(notification.createdAt).toLocaleString()}</Text>
+                      </View>
+                      {notification.readAt ? <Text style={styles.readLabel}>Read</Text> :
+                        <Pressable accessibilityRole="button" onPress={() => markNotificationRead(notification)} style={styles.readAction}>
+                          <Text style={styles.readActionText}>Mark read</Text>
+                        </Pressable>}
+                    </View>
+                  ))
+                }
+              </View>
+            )}
             <Text style={styles.blockHeading}>Bookings and requests</Text>
             {bookings.length === 0 ? <View style={styles.emptyCard}><Text style={styles.emptyTitle}>Nothing here yet</Text><Text style={styles.muted}>Your service requests and assigned work will appear here.</Text></View> :
               bookings.map((booking) => (
@@ -497,9 +638,44 @@ export default function App() {
                   {!!booking.description && <Text style={styles.muted}>{booking.description}</Text>}
                   <Text style={styles.detailLine}>Location: {booking.serviceAddress || 'Shared after assignment'}</Text>
                   <Text style={styles.detailLine}>Role: {(booking.relation || user.activeRole).toLowerCase()}</Text>
+                  {!!booking.workerName && booking.relation !== 'QUOTED' && (
+                    <ActionButton title="Open private messages" onPress={() => openConversation(booking)} disabled={messageBusy} />
+                  )}
                 </View>
               ))
             }
+            {conversationBooking && (
+              <View style={styles.card}>
+                <View style={styles.cardTopline}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.cardTitle}>Private booking conversation</Text>
+                    <Text style={styles.muted}>{conversationBooking.title}</Text>
+                  </View>
+                  <Pressable accessibilityRole="button" onPress={() => { setConversationBooking(null); setConversationMessages([]); setMessageDraft(''); }} style={styles.closeConversation}>
+                    <Text style={styles.closeConversationText}>Close</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.messageList}>
+                  {messageBusy && conversationMessages.length === 0 ? <ActivityIndicator color={palette.purple} /> :
+                    conversationMessages.length === 0 ? <Text style={styles.muted}>No messages yet. Start the conversation with the assigned participant.</Text> :
+                      conversationMessages.map((message) => {
+                        const own = message.senderUserId === user.id;
+                        return (
+                          <View key={message.id} style={[styles.messageBubble, own ? styles.messageOwn : styles.messageOther]}>
+                            <Text style={styles.messageSender}>{own ? 'You' : message.senderName}</Text>
+                            <Text style={styles.messageBody}>{message.body}</Text>
+                            <Text style={styles.messageTime}>{new Date(message.createdAt).toLocaleString()}</Text>
+                          </View>
+                        );
+                      })
+                  }
+                </View>
+                <ActionButton title={messageBusy ? 'Refreshing…' : 'Refresh messages'} onPress={refreshConversation} secondary disabled={messageBusy} />
+                <Field label="Message" value={messageDraft} onChangeText={setMessageDraft} placeholder="Write a message to the assigned participant…" multiline />
+                <ActionButton title={messageBusy ? 'Sending…' : 'Send message'} onPress={sendConversationMessage} disabled={messageBusy || !messageDraft.trim() || messageDraft.length > 4000} />
+                <Text style={styles.disclosure}>Only the customer and assigned worker can access this booking conversation. Do not send passwords, payment credentials or identity documents.</Text>
+              </View>
+            )}
           </>
         )}
 
@@ -663,6 +839,22 @@ const styles = StyleSheet.create({
   categoryChipText: { color: palette.muted, fontSize: 12, fontWeight: '700' },
   categoryChipTextSelected: { color: palette.purple },
   card: { backgroundColor: palette.white, borderRadius: 18, padding: 16, marginBottom: 13, borderWidth: 1, borderColor: '#EEF0F5' },
+  activityActions: { alignItems: 'flex-start', marginBottom: 8 },
+  notificationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#F0F1F5' },
+  notificationCopy: { flex: 1 },
+  notificationTitle: { color: palette.ink, fontSize: 13, fontWeight: '700', textTransform: 'capitalize' },
+  readLabel: { color: palette.green, fontSize: 11, fontWeight: '700' },
+  readAction: { borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: palette.purpleSoft },
+  readActionText: { color: palette.purple, fontSize: 11, fontWeight: '800' },
+  closeConversation: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: palette.purpleSoft },
+  closeConversationText: { color: palette.purple, fontSize: 12, fontWeight: '800' },
+  messageList: { marginTop: 14, gap: 9 },
+  messageBubble: { maxWidth: '88%', borderRadius: 13, padding: 11, borderWidth: 1 },
+  messageOwn: { alignSelf: 'flex-end', backgroundColor: palette.purpleSoft, borderColor: '#DCD5FF' },
+  messageOther: { alignSelf: 'flex-start', backgroundColor: '#F8F9FC', borderColor: palette.line },
+  messageSender: { color: palette.ink, fontSize: 10, fontWeight: '900', marginBottom: 4 },
+  messageBody: { color: palette.ink, fontSize: 13, lineHeight: 19 },
+  messageTime: { color: palette.muted, fontSize: 9, marginTop: 6 },
   cardTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   cardKicker: { color: palette.purple, fontSize: 10, fontWeight: '900', textTransform: 'uppercase', letterSpacing: 0.6, flex: 1 },
   statusPill: { fontSize: 9, fontWeight: '800', textTransform: 'capitalize', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 20, overflow: 'hidden' },
