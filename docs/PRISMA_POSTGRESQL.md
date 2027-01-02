@@ -20,8 +20,12 @@ DATABASE_URL='postgresql://user:password@localhost:5432/useme?schema=public' npx
 DATABASE_URL='postgresql://user:password@localhost:5432/useme?schema=public' npx prisma@7.10.1 generate --config=prisma.config.mjs
 ```
 
-CI installs the exact CLI/client versions, applies every SQL migration to a fresh PostGIS database, validates the schema, and generates the client.
+CI installs the exact CLI/client versions, applies every SQL migration to a fresh PostGIS database, validates the schema, and generates the client. Main CI #832 passed the migration/schema checks.
+
+## Separate PostgreSQL runtime slice
+
+Draft PR [#21](https://github.com/ImGh0st/USEME/pull/21) adds `apps/api-production/`, a separate NestJS runtime using Prisma 7, PostgreSQL/PostGIS and Redis. Its PR CI [#825](https://github.com/ImGh0st/USEME/actions/runs/53315903093) and push CI [#824](https://github.com/ImGh0st/USEME/actions/runs/53315901324) passed the PostgreSQL API Docker build and live HTTP smoke suite for the modules migrated in that branch. These checks validate a separate runtime slice, not full application cutover.
 
 ## What this does not mean
 
-The generated Prisma client is not yet used by the running API. Existing service modules use synchronous SQLite statements; Prisma/PostgreSQL operations are asynchronous. A safe migration requires async repositories, transactional service ports, authorization and data-privacy parity tests, database-backed integration tests, concurrent-request/load validation, backup/restore verification, and a controlled deployment/data migration plan. Do not change `DATABASE_URL` in a production environment until this work is finished.
+The root `apps/api/server.mjs` and existing web application still use synchronous SQLite statements. The `apps/api-production/` runtime is not yet a complete replacement for every legacy domain or connected to all existing web/mobile/admin clients. A safe cutover requires full domain/API parity, client migration, async repository/service parity, data migration and rollback drills, authorization/privacy/concurrency tests, production backups/restore, monitoring, secrets, and deployment verification. Do not route public traffic or remove the SQLite compatibility path until those gates pass.
