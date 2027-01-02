@@ -414,7 +414,9 @@ assert.equal(assignedCustomerPayload.booking.workerUserId, assigned.selection.wo
 assert.ok(assignedCustomerPayload.booking.workerName);
 const customerPaymentsResponse = await get(`bookings/${bookingId}/payments`, { headers: { cookie: customerCookie } });
 assert.equal(customerPaymentsResponse.status, 200);
-assert.deepEqual((await customerPaymentsResponse.json()).payments, []);
+const customerPayments = await customerPaymentsResponse.json();
+assert.deepEqual(customerPayments.payments, []);
+assert.equal(customerPayments.onlineCheckoutAvailable, false, 'checkout must remain hidden without provider API and webhook credentials');
 
 const assignedWorkerBookingListResponse = await get('bookings', { headers: mobileHeaders });
 assert.equal(assignedWorkerBookingListResponse.status, 200);
