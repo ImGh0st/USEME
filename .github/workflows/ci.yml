@@ -367,3 +367,4 @@ jobs:
           node test/worker-protection-smoke.mjs
           node test/revenue-rules-smoke.mjs
           node test/travel-marketplace-smoke.mjs
+          node test/content-rights-smoke.mjs
