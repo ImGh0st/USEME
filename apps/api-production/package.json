@@ -1,0 +1,46 @@
+{
+  "name": "@useme/api-production",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "prisma:generate": "prisma generate --config=prisma.config.mjs",
+    "build": "npm run prisma:generate && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:dev": "npm run prisma:generate && tsx watch src/main.ts",
+    "start:prod": "node dist/main.js",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "admin:grant": "node scripts/grant-admin.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.8.0",
+    "@nestjs/core": "12.8.0",
+    "@nestjs/platform-express": "12.8.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "cookie-parser": "1.4.7",
+    "helmet": "9.0.0",
+    "pg": "8.23.1",
+    "redis": "6.4.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "1.4.9",
+    "@types/express": "5.0.3",
+    "@types/node": "22.19.3",
+    "@types/pg": "8.15.5",
+    "prisma": "7.10.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "effect": "3.22.1",
+    "mysql2": "3.25.0"
+  }
+}

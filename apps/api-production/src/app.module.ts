@@ -1,0 +1,30 @@
+import { Module } from '@nestjs/common';
+import { PrismaModule } from './prisma/prisma.module.js';
+import { RedisModule } from './redis/redis.module.js';
+import { HealthModule } from './health/health.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { AccountsModule } from './accounts/accounts.module.js';
+import { CatalogModule } from './catalog/catalog.module.js';
+import { WorkersModule } from './workers/workers.module.js';
+import { BookingsModule } from './bookings/bookings.module.js';
+import { NeedsModule } from './needs/needs.module.js';
+import { BusinessesModule } from './businesses/businesses.module.js';
+import { CsrfGuard } from './common/http/csrf.guard.js';
+import { RateLimitGuard } from './common/http/rate-limit.guard.js';
+
+@Module({
+  imports: [
+    PrismaModule,
+    RedisModule,
+    HealthModule,
+    AuthModule,
+    AccountsModule,
+    CatalogModule,
+    WorkersModule,
+    BookingsModule,
+    NeedsModule,
+    BusinessesModule
+  ],
+  providers: [CsrfGuard, RateLimitGuard]
+})
+export class AppModule {}

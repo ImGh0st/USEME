@@ -10,7 +10,7 @@ USEME is a universal service, employment and middlemanship marketplace. This rep
 
 The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a clean database. Schema validation and client generation use the maintained Prisma ORM 7.10.1 toolchain, with `prisma.config.mjs` and the `prisma-client` TypeScript generator. To validate locally, set a PostgreSQL `DATABASE_URL` and run `npx prisma@7.10.1 validate --config=prisma.config.mjs` followed by `npx prisma@7.10.1 generate --config=prisma.config.mjs`.
 
-**Important:** the current API entry point still uses the synchronous SQLite development adapter. Passing a PostgreSQL URL fails closed. The generated Prisma client is not yet wired into the existing services; the API needs an async PostgreSQL repository/runtime migration and parity tests before PostgreSQL can be described as the production application database.
+**Runtime split:** the legacy root API still uses the synchronous SQLite development adapter and deliberately rejects PostgreSQL URLs. A separate NestJS/Prisma API slice now exists under apps/api-production/; its CI applies migrations to PostGIS, builds/tests it, and exercises live HTTP flows with PostgreSQL and Redis. Its wired HTTP modules cover accounts/sessions, regional preferences, the catalogue, worker profiles, booking/quotation flows, customer-owned universal needs, and middlemanship cases. Provider assignment/response, accepted-provider location release, staff-only case transitions and append-only audit inspection are exposed behind role checks. Admin capability is provisioned only by the audited operator CLI, never public signup. It does **not** yet replace all existing admin, operations, media, calling, travel, pooling, worker-protection, financial, content-rights, or web functionality. Do not switch the public root service to this partial API or claim production parity. See docs/PRISMA_COMPUTE_DEPLOYMENT.md.
 
 ## Requirements
 
@@ -57,7 +57,7 @@ See [Globalization and regional preferences](docs/GLOBALIZATION.md) for data rul
 
 ## Native mobile client
 
-The Expo application under `apps/mobile` connects to the existing API for registration/sign-in, service discovery, booking requests, activity and worker quotations. It stores a rotating refresh token with platform secure storage and keeps access tokens in memory. See [native app setup and known limits](apps/mobile/README.md). CI checks the Expo dependency set, TypeScript and Android/iOS bundle export; it does not create signed binaries or certify the app on physical devices.
+The Expo application under `apps/mobile` connects to the existing API for registration/sign-in, service discovery, booking requests, activity and worker quotations. It stores a rotating refresh token with platform secure storage and keeps access tokens in memory. See [native app setup and known limits](apps/mobile/README.md). The committed npm lockfile supports reproducible `npm ci`; CI runs Expo compatibility, dependency audit, TypeScript and Android/iOS JavaScript bundle exports. These are not signed store binaries or physical-device certification.
 
 ## Test and validate
 
@@ -95,7 +95,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 
 ## Important implementation boundaries
 
-- Local SQLite is a development adapter. The PostgreSQL/PostGIS schema and migrations under `db/postgres/` define the intended production database foundation, including `009_platform_operations.sql` and `011_service_catalog_and_interest.sql`; seed it with `db/postgres/seeds/001_service_catalog.sql`; the runtime does not automatically connect to PostgreSQL yet.
+- The legacy root application remains on its SQLite development adapter and deliberately refuses production startup / PostgreSQL URLs; it does not automatically connect to PostgreSQL. The separate `apps/api-production` service is a CI-tested PostgreSQL/PostGIS + Redis API slice for the modules listed above, not full persistence parity for the root application's domains.
 - Password/session authentication is functional for this slice. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
 - Quotations, travel requests and pool join requests are coordination records; no money is collected. Payment gateway integration, regulated settlement flows, refunds and commissions are not active.
 - The map view is a location-data entry point only. It does not fabricate live GPS, traffic, route ETAs, Street View or 3D imagery. Google Maps credentials and provider licensing are required before those features can be enabled.
@@ -107,8 +107,9 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 ```text
 apps/
   api/                 Node HTTP API, modular domain services and SQLite adapter
+  api-production/      NestJS + Prisma/PostgreSQL API slice (partial domain coverage)
   web/public/          Responsive web/PWA client and admin shell
-  mobile/              Expo-ready native app scaffold (not yet built or tested)
+  mobile/              Expo React Native app (CI typecheck and Android/iOS JS exports; unsigned)
 db/postgres/           PostgreSQL production schema and migrations
 docs/                  Architecture, API, security and implementation matrix
 tests/                 Integration tests for auth, booking, media, private calls, worker protection, travel and pooling
