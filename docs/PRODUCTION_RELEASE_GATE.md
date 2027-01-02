@@ -8,10 +8,10 @@ Last evidence review: 2 January 2027. This document is the release gate, not a c
 
 | Gate | Current evidence | Status |
 |---|---|---|
-| Main syntax and automated regression suite | Main CI #832 on commit `672b171d02eb1af1245d6a068db6330ad2150cf0` | PASS |
-| Main PostGIS migrations and Prisma schema/client checks | Main CI #832 | PASS |
-| Main Expo TypeScript check and Android/iOS JavaScript bundle exports | Main CI #832; committed `apps/mobile/package-lock.json`; CI uses `npm ci` | PASS |
-| Main CodeQL analysis | CodeQL #554 | PASS |
+| Main syntax and automated regression suite | Main CI #854 on commit `d513b7634bec15187a4e55f7b12d8d3da233c6ea` | PASS |
+| Main PostGIS migrations and Prisma schema/client checks | Main CI #854 | PASS |
+| Main Expo TypeScript check and Android/iOS JavaScript bundle exports | Main CI #854; committed `apps/mobile/package-lock.json`; CI uses `npm ci` | PASS |
+| Main CodeQL analysis | CodeQL #576 | PASS |
 | Separate PostgreSQL API slice | Draft PR #21; CI #825 and push CI #824 built the NestJS/Prisma image and passed Postgres/Redis live smoke tests for modules in that slice | PASS FOR SLICE ONLY |
 | Full root API PostgreSQL cutover | Root `apps/api/server.mjs` still uses the SQLite adapter | BLOCKED |
 | Full existing web/mobile/admin client parity against the PostgreSQL API | Not established by the separate API smoke suite | BLOCKED |
