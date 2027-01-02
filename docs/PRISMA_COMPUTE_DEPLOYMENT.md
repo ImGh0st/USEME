@@ -12,17 +12,17 @@ A browser page that says only "upstream error" cannot distinguish a failed build
 
 apps/api-production/ is a separate NestJS + Prisma 7 + PostgreSQL/PostGIS + Redis API. Its checked-in CI workflow applies the SQL migrations and catalogue seed to clean PostgreSQL, generates Prisma Client, builds/tests the API, starts it against PostgreSQL and Redis, and exercises live HTTP workflows.
 
-This is a tested service slice, **not feature parity with the existing USEME application**. It currently covers the core account/session, preferences, catalogue, worker, booking/quotation, and universal-need/middlemanship paths. It does not replace all legacy admin and operational workflows, attachments/media scanning, private calling, travel, passenger/freight pooling, worker protection, revenue/settlements, content-rights operations, or the full web delivery layer. Do not switch the public root service to it until the missing modules and web integration have regression coverage.
+This is a tested service slice, **not feature parity with the existing USEME application**. Its wired HTTP modules cover account/session, preferences, service catalogue, worker profiles, and booking/quotation flows. Need classification and middlemanship service foundations exist in source, but they are not registered as an HTTP module/controller and must not be described as available API endpoints. It does not replace all legacy admin and operational workflows, attachments/media scanning, private calling, travel, passenger/freight pooling, worker protection, revenue/settlements, content-rights operations, or the full web delivery layer. Do not switch the public root service to it until the missing modules and web integration have regression coverage.
 
 ## Build-time and runtime database settings
 
-Prisma Compute supplies service variables at runtime, not while the app is built. Client generation must therefore be able to run without a production password. apps/api-production/prisma.config.mjs uses a loopback-only placeholder solely for Prisma schema/client generation when DATABASE_URL is absent. It is not a production connection string and is not used by the running API.
+Prisma Compute supplies service variables at runtime, not while the app is built. Client generation must therefore be able to run without a production password. apps/api-production/prisma.config.mjs uses a loopback-only placeholder solely for Prisma schema/client generation when DATABASE_URL is absent; the API test job explicitly tests this build with DATABASE_URL empty. It is not a production connection string and is not used by the running API. The API Dockerfile now uses the committed lockfile and npm ci in both build and runtime stages.
 
 At runtime, the production API fails closed unless the following are set:
 
 - DATABASE_URL: a real PostgreSQL connection URL for the database with all db/postgres/migrations/*.sql migrations applied in order and db/postgres/seeds/001_service_catalog.sql seeded.
 - REDIS_URL: a real redis:// or rediss:// endpoint. Redis is required by the distributed rate-limit guard; missing or disconnected Redis causes readiness/startup to fail closed.
-- NODE_ENV=production, COOKIE_SECURE=true, CORS_ORIGINS with the exact HTTPS web origin(s), and SESSION_DAYS from 1 through 90.
+- NODE_ENV=production, COOKIE_SECURE=true, CORS_ORIGINS with exact HTTPS origin(s) (not paths), and SESSION_DAYS from 1 through 90. REQUIRE_POLICY_ACCEPTANCE defaults to true in production and should remain enabled.
 - TRUST_PROXY=true only when the service is behind the trusted platform proxy; otherwise leave it false.
 
 Do not put production URLs, passwords, API keys, or other secrets in Git, the build command, or committed .env files. Set runtime values in the Prisma Compute service/variable-group settings. Use a separate non-production database and Redis namespace for previews.
