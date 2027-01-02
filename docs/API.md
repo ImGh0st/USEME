@@ -322,6 +322,34 @@ Request body fields:
 The endpoint rejects protected or unsupported decision tasks. USEME does not persist the submitted prompt or response; the provider request uses `store: false`. The user must review all generated text. API credentials remain server-side. The current per-user limit is process-local and must be replaced with a Redis-backed limit before multi-instance production deployment. This service is text-only; it does not process booking attachments, addresses or account profile fields.
 
 
+## PostgreSQL draft API additions (PR #21 — not on the main runtime)
+
+The following routes are implemented only in the separate NestJS/Prisma runtime under `apps/api-production/`. They are not exposed by the legacy SQLite root server and are not a production launch claim. Browser mutations still require same-origin `X-USEME-Client: web`; native mutations use bearer tokens and `X-USEME-Client: mobile`.
+
+### Booking conversations and notifications
+
+| Method | Endpoint | Access | Behaviour |
+|---|---|---|---|
+| GET | `/bookings/{id}/conversation` | Customer or assigned worker | Opens/returns the booking conversation and member state. |
+| GET | `/bookings/{id}/conversation/messages?limit=50&before=` | Conversation participant | Returns paginated, decrypted messages for that participant only. |
+| POST | `/bookings/{id}/conversation/messages` | Conversation participant | Sends a message (max 4,000 characters); optional dedupe key makes retries idempotent. |
+| PATCH | `/bookings/{id}/conversation/read` | Conversation participant | Updates the caller's read receipt. |
+| GET | `/bookings/{id}/conversation/stream` | Conversation participant | Redis-backed server-sent events; message history remains authoritative. |
+| GET | `/notifications`, `/notifications/unread-count` | Session | Read the caller's in-app inbox and unread count. |
+| PATCH | `/notifications/{id}/read`, `/notifications/read-all` | Session | Mark only the caller's notifications as read. |
+
+Messages are booking-scoped, stored encrypted at rest by the API, and only the customer and assigned worker are members. The web client uses the SSE stream; native supports refresh-based message history. Push, SMS/email delivery and Socket.IO presence are not implemented.
+
+### Razorpay INR payment foundation
+
+| Method | Endpoint | Access | Behaviour |
+|---|---|---|---|
+| GET | `/bookings/{id}/payments` | Booking customer or assigned worker | Returns payment status history without provider secrets. |
+| POST | `/bookings/{id}/payments/razorpay-order` | Booking customer | Creates an INR provider order from the persisted, customer-approved booking amount; requires an assigned worker, safe amount, server-side key ID/secret and idempotency key. |
+| POST | `/webhooks/razorpay` | Razorpay signed callback | Verifies HMAC-SHA256 over the exact raw body using `RAZORPAY_WEBHOOK_SECRET`, validates provider order/amount/currency and idempotently records capture/failure events. |
+
+Required server-only variables: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. The public key ID is returned only for checkout initialization; key secret and webhook secret are never returned. The current implementation creates orders and records captured/failed events only. It does not provide web/native checkout UI, refunds, chargebacks, payouts, settlements, reconciliation, taxes or merchant activation. Do not represent this foundation as a live PSP connection or collect real money until all release gates pass.
+
 ## Native mobile authentication
 
 The React Native client uses bearer authentication instead of browser cookies.
