@@ -4,10 +4,10 @@ import { loadAppConfig, normalizeEmail } from '../dist/config/app-config.js';
 
 const original = { ...process.env };
 function withEnv(values, callback) {
-  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE','AI_PROVIDER_API_KEY','AI_MODEL','AI_ENDPOINT','AI_ALLOWED_ENDPOINT_HOSTS','AI_REQUEST_TIMEOUT_MS','SENSITIVE_DATA_KEY']) {
+  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE','AI_PROVIDER_API_KEY','AI_MODEL','AI_ENDPOINT','AI_ALLOWED_ENDPOINT_HOSTS','AI_REQUEST_TIMEOUT_MS','SENSITIVE_DATA_KEY','PRIVATE_ATTACHMENT_DIR']) {
     delete process.env[key];
   }
-  Object.assign(process.env, values);
+  Object.assign(process.env, { PRIVATE_ATTACHMENT_DIR: '/tmp/useme-test-private-attachments' }, values);
   try { callback(); }
   finally {
     for (const key of Object.keys(process.env)) {
@@ -161,4 +161,30 @@ test('invalid configuration is rejected and email addresses are canonicalized', 
   });
   assert.equal(normalizeEmail('  USER@Example.COM '), 'user@example.com');
   assert.throws(() => normalizeEmail('not-an-email'), /valid email address/);
+});
+
+
+test('production requires an absolute private attachment storage directory', () => {
+  withEnv({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
+    REDIS_URL: 'rediss://redis.example:6380',
+    COOKIE_SECURE: 'true',
+    CORS_ORIGINS: 'https://app.useme.example',
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes'
+  }, () => {
+    delete process.env.PRIVATE_ATTACHMENT_DIR;
+    assert.throws(() => loadAppConfig(), /PRIVATE_ATTACHMENT_DIR must be an absolute persistent storage path/);
+  });
+  withEnv({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
+    REDIS_URL: 'rediss://redis.example:6380',
+    COOKIE_SECURE: 'true',
+    CORS_ORIGINS: 'https://app.useme.example',
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes',
+    PRIVATE_ATTACHMENT_DIR: 'relative/storage/path'
+  }, () => {
+    assert.throws(() => loadAppConfig(), /PRIVATE_ATTACHMENT_DIR must be an absolute persistent storage path/);
+  });
 });
