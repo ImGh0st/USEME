@@ -19,6 +19,11 @@ test('sensitive encryption round-trips without storing plaintext', () => {
   } finally { restore(); }
 });
 
+test('sensitive encryption rejects published example keys even outside production config', () => {
+  process.env.SENSITIVE_DATA_KEY = 'CHANGE_ME_TO_A_RANDOM_SECRET_AT_LEAST_32_BYTES';
+  assert.throws(() => sealSensitiveText('private payload'), /randomly generated SENSITIVE_DATA_KEY/);
+});
+
 test('sensitive encryption fails closed without a sufficiently long key', () => {
   delete process.env.SENSITIVE_DATA_KEY;
   try {
