@@ -117,7 +117,7 @@ scripts/               Local demo data seeder
 
 ## Production deployment direction
 
-The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current API intentionally remains dependency-free so the vertical slice can be executed in restricted/offline development environments.
+The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current development API intentionally remains dependency-light so existing local workflows can run in restricted/offline development environments; this is not the final PostgreSQL deployment architecture.
 
 Before production: complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; replace the SQLite adapter with the PostgreSQL repository implementation, apply the SQL migration, deploy Redis, configure secrets and a real email/SMS provider, connect payment and map providers, conduct independent security/privacy reviews, complete accessibility/load testing, and obtain required legal/operational approvals.
 
