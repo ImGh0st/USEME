@@ -192,8 +192,8 @@ jobs:
         with:
           node-version: 22.13.0
 
-      - name: Install mobile dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install mobile dependencies from the committed lockfile
+        run: npm ci --no-audit --no-fund
 
       - name: Audit installed mobile dependency tree
         run: npm audit --audit-level=high
