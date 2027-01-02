@@ -3,7 +3,7 @@
 // Run `prisma migrate deploy` only after configuring a PostgreSQL/PostGIS database.
 generator client {
   provider = "prisma-client"
-  output   = "./generated/client"
+  output   = "../../apps/api-production/src/generated/prisma"
 }
 
 datasource db {
@@ -15,6 +15,8 @@ model User {
   email               String               @unique @db.Citext
   phoneE164           String?              @unique @map("phone_e164")
   phoneVerifiedAt     DateTime?            @map("phone_verified_at") @db.Timestamptz(6)
+  phoneEncrypted      Bytes?               @map("phone_e164_encrypted")
+  phoneFingerprint    String?              @unique @map("phone_fingerprint") @db.Char(64)
   displayName         String               @map("display_name") @db.VarChar(80)
   passwordHash        String               @map("password_hash")
   status              String               @default("ACTIVE")
@@ -52,6 +54,13 @@ model User {
   poolTripEvents        PoolTripEvent[]     @relation("PoolTripActor")
   categoryInterests     CategoryInterestRequest[]
   regionalPreference    RegionalPreference?
+  universalNeeds          UniversalNeed[]       @relation("UniversalNeedCustomer")
+  middlemanshipCases      MiddlemanshipCase[]   @relation("MiddlemanshipCaseCustomer")
+  providerAssignments     ProviderAssignment[]  @relation("MiddlemanshipAssignmentProvider")
+  universalAuditEvents    UniversalAuditEvent[] @relation("UniversalAuditActor")
+  notifications           Notification[]
+  conversationMessages    ConversationMessage[]
+  conversationMemberships ConversationMember[]
 
   @@map("users")
 }
@@ -266,6 +275,7 @@ model Booking {
   payments         Payment[]
   commissionLedger CommissionLedger[]
   attachments       BookingAttachment[]
+  conversation       BookingConversation?
   callSessions      BookingCallSession[]
 
   @@index([customerUserId, createdAt(sort: Desc)])
@@ -501,7 +511,9 @@ model BookingCallEvent {
 model PhoneVerificationChallenge {
   id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId            String   @map("user_id") @db.Uuid
-  phoneE164         String   @map("phone_e164") @db.VarChar(16)
+  phoneE164         String?  @map("phone_e164") @db.VarChar(16)
+  phoneEncrypted    Bytes?   @map("phone_e164_encrypted")
+  phoneFingerprint  String?  @map("phone_fingerprint") @db.Char(64)
   provider          String   @db.VarChar(40)
   providerReference String   @map("provider_reference") @db.VarChar(200)
   status            String
@@ -511,7 +523,7 @@ model PhoneVerificationChallenge {
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt(sort: Desc)])
-  @@index([phoneE164, createdAt(sort: Desc)])
+  @@index([phoneFingerprint, createdAt(sort: Desc)])
   @@index([status, expiresAt])
   @@map("phone_verification_challenges")
 }
@@ -831,7 +843,7 @@ model SupportCase {
   priority            String   @default("NORMAL") @db.VarChar(12)
   status              String   @default("OPEN") @db.VarChar(24)
   assignedAdminUserId String?  @map("assigned_admin_user_id") @db.Uuid
-  resolutionSummary   String   @default("") @map("resolution_summary") @db.VarChar(1200)
+  resolutionSummary   String   @default("") @map("resolution_summary")
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   @@index([requesterUserId, createdAt(sort: Desc)])
@@ -989,4 +1001,142 @@ model ContentRightsReport {
   @@index([status, createdAt(sort: Desc)])
   @@index([referenceCode])
   @@map("content_rights_reports")
+}
+
+model UniversalNeed {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reference             String   @unique @db.VarChar(32)
+  customerUserId        String   @map("customer_id") @db.Uuid
+  customer              User     @relation("UniversalNeedCustomer", fields: [customerUserId], references: [id], onDelete: Cascade)
+  description           String   @db.Text
+  category              String   @default("GENERAL") @db.VarChar(80)
+  matchedCategories     Json     @default("[]") @map("matched_categories")
+  location              Json?    @map("location_json")
+  budgetMinor           BigInt?  @map("budget_minor")
+  currency              String?  @db.Char(3)
+  urgency               String   @default("NORMAL") @db.VarChar(16)
+  status                String   @default("REQUESTED") @db.VarChar(32)
+  originalLanguage      String?  @map("original_language") @db.VarChar(64)
+  classificationMethod String   @default("RULE_BASED") @map("classification_method") @db.VarChar(32)
+  requiresClarification Boolean  @default(false) @map("requires_clarification")
+  requiresHumanReview   Boolean  @default(true) @map("requires_human_review")
+  metadata              Json     @default("{}") @map("metadata_json")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([customerUserId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("universal_needs")
+}
+
+model MiddlemanshipCase {
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseNumber     String               @unique @map("case_number") @db.VarChar(32)
+  needId         String               @unique @map("need_id") @db.Uuid
+  customerUserId String               @map("customer_id") @db.Uuid
+  customer       User                 @relation("MiddlemanshipCaseCustomer", fields: [customerUserId], references: [id], onDelete: Cascade)
+  status         String               @default("REQUESTED") @db.VarChar(32)
+  version        Int                  @default(1)
+  assignments    ProviderAssignment[]
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([customerUserId, createdAt(sort: Desc)])
+  @@index([status, updatedAt(sort: Desc)])
+  @@map("middlemanship_cases")
+}
+
+model ProviderAssignment {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  caseId          String           @map("case_id") @db.Uuid
+  case            MiddlemanshipCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  serviceCategory String           @map("service_category") @db.VarChar(120)
+  providerUserId  String           @map("provider_id") @db.Uuid
+  provider        User             @relation("MiddlemanshipAssignmentProvider", fields: [providerUserId], references: [id], onDelete: Restrict)
+  contractingModel String          @default("FACILITATOR") @map("contracting_model") @db.VarChar(24)
+  status          String           @default("PROPOSED") @db.VarChar(24)
+  quoteMinor      BigInt?          @map("quote_minor")
+  currency        String?          @db.Char(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  @@index([caseId, createdAt])
+  @@index([providerUserId, status])
+  @@map("provider_assignments")
+}
+
+model UniversalAuditEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  aggregateType String   @map("aggregate_type") @db.VarChar(32)
+  aggregateId   String   @map("aggregate_id") @db.Uuid
+  actorId       String?  @map("actor_id") @db.Uuid
+  actor         User?    @relation("UniversalAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  eventType     String   @map("event_type") @db.VarChar(48)
+  eventJson     Json     @default("{}") @map("event_json")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([aggregateType, aggregateId, createdAt])
+  @@map("universal_audit_events")
+}
+
+
+model Notification {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel          String    @db.VarChar(24)
+  templateKey      String    @map("template_key") @db.VarChar(80)
+  payload          Json      @default("{}")
+  status           String    @default("QUEUED") @db.VarChar(24)
+  scheduledAt      DateTime  @default(now()) @map("scheduled_at") @db.Timestamptz(6)
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(6)
+  readAt           DateTime? @map("read_at") @db.Timestamptz(6)
+  dedupeKey        String?   @unique @map("dedupe_key") @db.VarChar(160)
+  deliveryAttempts Int       @default(0) @map("delivery_attempts")
+  lastError        String    @default("") @map("last_error") @db.VarChar(500)
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId, scheduledAt(sort: Desc)])
+  @@index([userId, readAt, scheduledAt(sort: Desc)])
+  @@index([status, scheduledAt])
+  @@map("notifications")
+}
+
+
+model BookingConversation {
+  id            String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId     String                 @unique @map("booking_id") @db.Uuid
+  booking       Booking                @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime?              @map("last_message_at") @db.Timestamptz(6)
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  members       ConversationMember[]
+  messages      ConversationMessage[]
+
+  @@map("booking_conversations")
+}
+
+model ConversationMember {
+  conversationId String             @map("conversation_id") @db.Uuid
+  userId         String             @map("user_id") @db.Uuid
+  conversation   BookingConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastReadAt     DateTime?          @map("last_read_at") @db.Timestamptz(6)
+  joinedAt       DateTime           @default(now()) @map("joined_at") @db.Timestamptz(6)
+
+  @@id([conversationId, userId])
+  @@index([userId, lastReadAt])
+  @@map("booking_conversation_members")
+}
+
+model ConversationMessage {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String              @map("conversation_id") @db.Uuid
+  senderUserId   String              @map("sender_user_id") @db.Uuid
+  conversation   BookingConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User                @relation(fields: [senderUserId], references: [id])
+  bodyEncrypted  String              @map("body_encrypted")
+  dedupeKey      String?             @map("dedupe_key") @db.VarChar(160)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([conversationId, dedupeKey])
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@map("conversation_messages")
 }

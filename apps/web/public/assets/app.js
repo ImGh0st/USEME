@@ -84,7 +84,7 @@ async function uploadEvidence(bookingId, file, shareWithProviders, evidenceNote)
   const params = new URLSearchParams({ filename: prepared.name, caption: evidenceNote || '', shareWithProviders: String(shareWithProviders) });
   const response = await fetch(`/api/bookings/${bookingId}/attachments?${params}`, {
     method: 'POST', credentials: 'same-origin',
-    headers: { 'X-USEME-Client': 'web', 'Content-Type': prepared.type || 'application/octet-stream' },
+    headers: { 'X-USEME-Client': 'web', 'Content-Type': 'application/octet-stream' },
     body: prepared,
   });
   const result = await response.json().catch(() => ({}));
