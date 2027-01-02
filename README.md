@@ -10,7 +10,7 @@ USEME is a universal service, employment and middlemanship marketplace. This rep
 
 The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a clean database. Schema validation and client generation use the maintained Prisma ORM 7.10.1 toolchain, with `prisma.config.mjs` and the `prisma-client` TypeScript generator. To validate locally, set a PostgreSQL `DATABASE_URL` and run `npx prisma@7.10.1 validate --config=prisma.config.mjs` followed by `npx prisma@7.10.1 generate --config=prisma.config.mjs`.
 
-**Important:** the current API entry point still uses the synchronous SQLite development adapter. Passing a PostgreSQL URL fails closed. The generated Prisma client is not yet wired into the existing services; the API needs an async PostgreSQL repository/runtime migration and parity tests before PostgreSQL can be described as the production application database.
+**Important:** the default root API entry point still uses the synchronous SQLite development adapter. Passing a PostgreSQL URL fails closed. A separate NestJS runtime at `apps/api-production` is now wired to this PostgreSQL schema and Redis, with a working vertical slice for authentication, preferences, service catalogue, worker skills/availability, bookings and quotations. It is a partial API, not a full migration of the root API's many other domains.
 
 ## Requirements
 
@@ -117,9 +117,9 @@ scripts/               Local demo data seeder
 
 ## Production deployment direction
 
-The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current API intentionally remains dependency-free so the vertical slice can be executed in restricted/offline development environments.
+The intended production architecture remains a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + private object storage + web and native clients. The separate NestJS runtime can be started through the Compose `production` profile; the root SQLite API remains the local development entry point. PostgreSQL migrations are validated in CI against a clean PostGIS database, but persistent-environment upgrades still require a controlled migration job and restore process.
 
-Before production: complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; replace the SQLite adapter with the PostgreSQL repository implementation, apply the SQL migration, deploy Redis, configure secrets and a real email/SMS provider, connect payment and map providers, conduct independent security/privacy reviews, complete accessibility/load testing, and obtain required legal/operational approvals.
+Before production: complete PostgreSQL route/domain parity with every required web/mobile workflow and provider adapter; build the controlled migration/restore process; complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; replace the SQLite adapter with the PostgreSQL repository implementation, apply the SQL migration, deploy Redis, configure secrets and a real email/SMS provider, connect payment and map providers, conduct independent security/privacy reviews, complete accessibility/load testing, and obtain required legal/operational approvals.
 
 The shared operations layer includes partner and verification workflows, encrypted grievance/safety cases, consent and privacy requests, workmanship warranties, operational metrics, an append-only double-entry accounting journal, and encrypted copyright/IP report intake with administrator review. The journal rejects a reused idempotency key with a different payload and prevents one external event from being posted twice; it does not process payments or prove settlement.
 
