@@ -7,7 +7,7 @@ ALTER TABLE users
   ADD COLUMN IF NOT EXISTS phone_e164_encrypted bytea,
   ADD COLUMN IF NOT EXISTS phone_fingerprint char(64);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_fingerprint_unique
-  ON users(phone_fingerprint) WHERE phone_fingerprint IS NOT NULL;
+  ON users(phone_fingerprint);
 
 ALTER TABLE phone_verification_challenges
   ALTER COLUMN phone_e164 DROP NOT NULL,
