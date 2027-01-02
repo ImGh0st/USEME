@@ -99,6 +99,8 @@ export class BookingsService {
         currency: booking.currency,
         createdAt: booking.createdAt,
         category: booking.category,
+        categoryName: booking.category.name,
+        agreedAmountMinor: booking.agreedAmountMinor === null ? null : Number(booking.agreedAmountMinor),
         serviceAddress: participant ? booking.serviceAddress : 'Exact location shared after provider assignment.',
         customerName: participant ? booking.customer.displayName : 'Customer',
         workerName: booking.worker?.displayName ?? null,
@@ -128,7 +130,8 @@ export class BookingsService {
       },
       include: {
         category: { select: { id: true, slug: true, name: true } },
-        offers: { where: { workerUserId }, select: { id: true } }
+        offers: { where: { workerUserId }, select: { id: true } },
+        _count: { select: { offers: true } }
       },
       orderBy: { createdAt: 'asc' },
       take: 100
@@ -145,6 +148,8 @@ export class BookingsService {
         currency: item.currency,
         createdAt: item.createdAt,
         category: item.category,
+        categoryName: item.category.name,
+        offerCount: item._count.offers,
         quoteAlreadySubmitted: item.offers.length > 0
       }))
     };
@@ -158,6 +163,12 @@ export class BookingsService {
     if (!booking) throw new NotFoundException('Booking not found.');
     if (booking.customerUserId === workerUserId) throw new ForbiddenException('You cannot quote on your own request.');
     if (!REQUEST_STATES.includes(booking.status)) throw new ConflictException('This request is no longer accepting quotations.');
+    if (input.currency !== undefined && input.currency !== booking.currency) {
+      throw new BadRequestException('Quotation currency must match the currency selected for this booking.');
+    }
+    if (input.lineItems.some((item) => item.currency !== undefined && item.currency !== booking.currency)) {
+      throw new BadRequestException('Every quotation line must use the booking currency.');
+    }
     if ((input.estimatedMinMinutes === undefined) !== (input.estimatedMaxMinutes === undefined)) {
       throw new BadRequestException('Provide both ends of the estimated time range, or leave both blank.');
     }
