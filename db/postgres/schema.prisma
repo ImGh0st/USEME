@@ -1123,7 +1123,7 @@ model ConversationMember {
 
   @@id([conversationId, userId])
   @@index([userId, lastReadAt])
-  @@map("conversation_members")
+  @@map("booking_conversation_members")
 }
 
 model ConversationMessage {
