@@ -40,6 +40,17 @@ Base path: `/api`. JSON request and response bodies. Browser mutations require `
 | PATCH | `/admin/categories/{id}/launch-status` | Admin | Change a service activation gate with mandatory review note |
 | PATCH | `/admin/category-interests/{id}` | Admin | Update a customer interest status with audit note |
 
+## PostgreSQL draft API additions — Google Routes (PR #21 only)
+
+| Method | Endpoint | Access | Behaviour |
+|---|---|---|---|
+| GET | `/maps/capabilities` | Session | Reports whether server-side Google Routes requests are configured; it never exposes the API key. |
+| POST | `/maps/routes/compute` | Session | Computes a route from validated origin/destination coordinates using the selected travel mode and optional avoid-toll/highway/ferry modifiers. Requires `consentToShareLocationWithGoogle: true` on each request. |
+
+Required server-only variable: `GOOGLE_MAPS_API_KEY`. Restrict the key to the Routes API and the backend's allowed egress/IP. The adapter requests only distance, duration, static duration and encoded polyline fields, uses a 15-second timeout, does not persist coordinates and returns the required Google attribution string. The feature is unavailable until the key, Routes API and billing are enabled. Two-wheeler coverage and other travel modes depend on Google regional availability.
+
+This does **not** implement map rendering, web/native Maps SDKs, geocoding, live/on-duty worker GPS, background tracking, turn-by-turn navigation, vehicle-specific restrictions or a production location-consent control centre. It is a backend route-calculation adapter, not a live maps launch.
+
 ## Registration request
 
 ```json
@@ -321,6 +332,35 @@ Request body fields:
 
 The endpoint rejects protected or unsupported decision tasks. USEME does not persist the submitted prompt or response; the provider request uses `store: false`. The user must review all generated text. API credentials remain server-side. The current per-user limit is process-local and must be replaced with a Redis-backed limit before multi-instance production deployment. This service is text-only; it does not process booking attachments, addresses or account profile fields.
 
+
+## PostgreSQL draft API additions (PR #21 — not on the main runtime)
+
+The following routes are implemented only in the separate NestJS/Prisma runtime under `apps/api-production/`. They are not exposed by the legacy SQLite root server and are not a production launch claim. Browser mutations still require same-origin `X-USEME-Client: web`; native mutations use bearer tokens and `X-USEME-Client: mobile`.
+
+### Booking conversations and notifications
+
+| Method | Endpoint | Access | Behaviour |
+|---|---|---|---|
+| GET | `/bookings/{id}/conversation` | Customer or assigned worker | Opens/returns the booking conversation and member state. |
+| GET | `/bookings/{id}/conversation/messages?limit=50&before=` | Conversation participant | Returns paginated, decrypted messages for that participant only. |
+| POST | `/bookings/{id}/conversation/messages` | Conversation participant | Sends a message (max 4,000 characters); optional dedupe key makes retries idempotent. |
+| PATCH | `/bookings/{id}/conversation/read` | Conversation participant | Updates the caller's read receipt. |
+| GET | `/bookings/{id}/conversation/stream` | Conversation participant | Redis-backed server-sent events; message history remains authoritative. |
+| GET | `/notifications`, `/notifications/unread-count` | Session | Read the caller's in-app inbox and unread count. |
+| PATCH | `/notifications/{id}/read`, `/notifications/read-all` | Session | Mark only the caller's notifications as read. |
+
+Messages are booking-scoped, stored encrypted at rest by the API, and only the customer and assigned worker are members. The web client uses the SSE stream; native supports refresh-based message history. Push, SMS/email delivery and Socket.IO presence are not implemented.
+
+### Razorpay INR payment foundation
+
+| Method | Endpoint | Access | Behaviour |
+|---|---|---|---|
+| GET | `/bookings/{id}/payments` | Booking customer or assigned worker | Returns payment status history without provider secrets, plus `onlineCheckoutAvailable`; the web client must not show a payment action unless this is `true`. |
+| POST | `/bookings/{id}/payments/razorpay-order` | Booking customer | Creates an INR provider order for the unpaid balance of the persisted, customer-approved amount; requires an assigned worker, safe amount, server-side key ID/secret and idempotency key. |
+| POST | `/bookings/{id}/payments/razorpay/verify` | Booking customer | Verifies checkout HMAC using the order ID retrieved from the database and server-held key secret; records `AUTHORIZED`, not capture. |
+| POST | `/webhooks/razorpay` | Razorpay signed callback | Verifies HMAC-SHA256 over the exact raw body using `RAZORPAY_WEBHOOK_SECRET`, validates provider order/amount/currency and idempotently records capture; failed attempts do not close the order and can retry the same order. |
+
+Required server-only variables: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. The public key ID is returned only for checkout initialization; key secret and webhook secret are never returned. The web client now includes a checkout action that creates a server-side order and posts the returned payment proof for server-side signature verification. The native client does not yet include the Razorpay native SDK. Capture remains confirmed by the signed webhook; a client checkout callback alone never marks a booking as paid. The API supports additional approved-balance payments after prior captures. Refunds, chargebacks, payouts, settlements, reconciliation, taxes and merchant activation remain unimplemented. Do not represent this foundation as a live PSP connection or collect real money until all release gates pass.
 
 ## Native mobile authentication
 
