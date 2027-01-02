@@ -44,6 +44,32 @@ const nativeRefresh1 = nativeRegistered.tokens.refreshToken;
 const nativeBearer = { ...nativeHeaders, authorization: `Bearer ${nativeAccess1}` };
 const nativeMe = await get('auth/me', { headers: nativeBearer });
 assert.equal(nativeMe.status, 200);
+
+// Google Routes is intentionally unconfigured in CI: prove that capability reporting is honest,
+// location forwarding requires explicit consent, and a missing server key never triggers a provider call.
+const mapsCapabilitiesResponse = await get('maps/capabilities', { headers: nativeBearer });
+assert.equal(mapsCapabilitiesResponse.status, 200);
+const mapsCapabilities = await mapsCapabilitiesResponse.json();
+assert.equal(mapsCapabilities.configured, false);
+assert.equal(mapsCapabilities.routeCalculation, false);
+assert.equal(mapsCapabilities.liveGps, false);
+assert.equal(mapsCapabilities.storesPreciseCoordinates, false);
+const mapsRouteRequest = {
+  originLat: 16.5062, originLng: 80.648,
+  destinationLat: 16.52, destinationLng: 80.63,
+  travelMode: 'DRIVE'
+};
+const mapsWithoutConsent = await get('maps/routes/compute', {
+  method: 'POST', headers: nativeBearer,
+  body: JSON.stringify({ ...mapsRouteRequest, consentToShareLocationWithGoogle: false })
+});
+assert.equal(mapsWithoutConsent.status, 400);
+const mapsNoKey = await get('maps/routes/compute', {
+  method: 'POST', headers: nativeBearer,
+  body: JSON.stringify({ ...mapsRouteRequest, consentToShareLocationWithGoogle: true })
+});
+assert.equal(mapsNoKey.status, 503);
+
 const addWorkerCapability = await get('me/roles', { method: 'POST', headers: nativeBearer, body: JSON.stringify({ role: 'worker' }) });
 assert.equal(addWorkerCapability.status, 201);
 const workerCapabilityUser = (await addWorkerCapability.json()).user;
