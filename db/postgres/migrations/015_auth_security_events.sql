@@ -39,8 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_auth_security_events_user_time
   ON auth_security_events(user_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_auth_security_events_family_time
-  ON auth_security_events(family_id, created_at DESC)
-  WHERE family_id IS NOT NULL;
+  ON auth_security_events(family_id, created_at DESC);
 
 CREATE OR REPLACE FUNCTION useme_reject_auth_security_event_mutation()
 RETURNS trigger
