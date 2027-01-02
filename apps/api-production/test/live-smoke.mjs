@@ -42,6 +42,8 @@ const registerResponse = await get('auth/register', {
   })
 });
 assert.equal(registerResponse.status, 201);
+assert.equal(registerResponse.headers.get('cache-control'), 'no-store');
+assert.equal(registerResponse.headers.get('pragma'), 'no-cache');
 const cookie = registerResponse.headers.get('set-cookie');
 assert.ok(cookie?.includes('useme_session='));
 assert.ok(cookie.includes('HttpOnly'));
@@ -75,6 +77,8 @@ const mobileLogin = await get('auth/login', {
   body: JSON.stringify({ email, password })
 });
 assert.equal(mobileLogin.status, 200);
+assert.equal(mobileLogin.headers.get('cache-control'), 'no-store');
+assert.equal(mobileLogin.headers.get('pragma'), 'no-cache');
 const initialMobileCredentials = await mobileLogin.json();
 assert.ok(initialMobileCredentials.accessToken);
 assert.ok(initialMobileCredentials.refreshToken);
@@ -93,6 +97,8 @@ const firstRefresh = await get('auth/refresh', {
   body: JSON.stringify({ refreshToken: initialMobileCredentials.refreshToken })
 });
 assert.equal(firstRefresh.status, 200);
+assert.equal(firstRefresh.headers.get('cache-control'), 'no-store');
+assert.equal(firstRefresh.headers.get('pragma'), 'no-cache');
 const rotatedMobileCredentials = await firstRefresh.json();
 assert.ok(rotatedMobileCredentials.accessToken);
 assert.ok(rotatedMobileCredentials.refreshToken);
