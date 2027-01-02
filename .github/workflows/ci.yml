@@ -113,7 +113,14 @@ jobs:
                    OR to_regclass('public.bookings') IS NULL
                    OR to_regclass('public.ledger_journals') IS NULL
                    OR to_regclass('public.category_interest_requests') IS NULL
-                   OR to_regclass('public.regional_preferences') IS NULL THEN
+                   OR to_regclass('public.regional_preferences') IS NULL
+                   OR to_regclass('public.native_refresh_tokens') IS NULL
+                   OR to_regclass('public.auth_security_events') IS NULL
+                   OR NOT EXISTS (
+                     SELECT 1 FROM pg_trigger
+                     WHERE tgname = 'trg_auth_security_events_append_only'
+                       AND NOT tgisinternal
+                   ) THEN
                   RAISE EXCEPTION 'Required USEME tables are missing after migrations';
                 END IF;
               END
@@ -168,3 +175,45 @@ jobs:
           done
           curl --silent --show-error --fail http://127.0.0.1:4200/api/health/ready
           node test/live-smoke.mjs
+
+      - name: Verify native refresh replay audit is append-only in PostgreSQL
+        run: |
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
+            --username=useme --dbname=useme --command="
+              DO \$\$
+              DECLARE
+                replay_event_id uuid;
+              BEGIN
+                SELECT id INTO replay_event_id
+                FROM auth_security_events
+                WHERE event_type = 'NATIVE_REFRESH_REUSE_DETECTED'
+                ORDER BY created_at DESC
+                LIMIT 1;
+
+                IF replay_event_id IS NULL THEN
+                  RAISE EXCEPTION 'Native refresh replay was not recorded';
+                END IF;
+
+                BEGIN
+                  UPDATE auth_security_events
+                  SET metadata = metadata
+                  WHERE id = replay_event_id;
+                  RAISE EXCEPTION 'Append-only trigger did not reject UPDATE';
+                EXCEPTION WHEN raise_exception THEN
+                  IF SQLERRM <> 'auth_security_events is append-only' THEN
+                    RAISE;
+                  END IF;
+                END;
+
+                BEGIN
+                  DELETE FROM auth_security_events
+                  WHERE id = replay_event_id;
+                  RAISE EXCEPTION 'Append-only trigger did not reject DELETE';
+                EXCEPTION WHEN raise_exception THEN
+                  IF SQLERRM <> 'auth_security_events is append-only' THEN
+                    RAISE;
+                  END IF;
+                END;
+              END
+              \$\$;
+            "
