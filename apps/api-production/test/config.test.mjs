@@ -149,6 +149,16 @@ test('production requires a sufficiently strong sensitive-data encryption key', 
   }, () => {
     assert.ok(loadAppConfig().sensitiveDataKey.length >= 32);
   });
+  withEnv({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
+    REDIS_URL: 'rediss://redis.example:6380',
+    COOKIE_SECURE: 'true',
+    CORS_ORIGINS: 'https://app.useme.example',
+    SENSITIVE_DATA_KEY: 'CHANGE_ME_TO_A_RANDOM_SECRET_AT_LEAST_32_BYTES'
+  }, () => {
+    assert.throws(() => loadAppConfig(), /must be a randomly generated secret/);
+  });
 });
 
 test('invalid configuration is rejected and email addresses are canonicalized', () => {
