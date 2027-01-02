@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { BookingTransitionDto, CreateBookingDto, CreateQuoteDto } from './bookings.dto.js';
 
 const REQUEST_STATES = ['REQUESTED', 'MATCHING', 'OFFERS_RECEIVED'];
@@ -21,7 +22,7 @@ const TRANSITIONS: Record<string, string[]> = {
 
 @Injectable()
 export class BookingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
   async create(customerUserId: string, input: CreateBookingDto) {
     const title = input.title.trim();
@@ -226,6 +227,9 @@ export class BookingsService {
         });
         return quote;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      await this.notifications.createInApp(booking.customerUserId, 'BOOKING_QUOTE_RECEIVED', {
+        bookingId, offerId: created.id, amountMinor: created.amountMinor.toString(), currency: created.currency
+      }, 'booking-offer:' + created.id + ':customer');
       return this.presentQuote(created);
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
@@ -263,7 +267,7 @@ export class BookingsService {
 
   async selectQuote(customerUserId: string, bookingId: string, offerId: string) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const selection = await this.prisma.$transaction(async (tx) => {
         const booking = await tx.booking.findUnique({
           where: { id: bookingId },
           select: { id: true, customerUserId: true, status: true, currency: true }
@@ -299,6 +303,10 @@ export class BookingsService {
         });
         return { bookingId, workerUserId: offer.workerUserId, agreedAmountMinor: offer.amountMinor.toString(), currency: offer.currency, status: 'CONFIRMED' };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      await this.notifications.createInApp(selection.workerUserId, 'BOOKING_QUOTE_ACCEPTED', {
+        bookingId, agreedAmountMinor: selection.agreedAmountMinor, currency: selection.currency
+      }, 'booking-offer:' + offerId + ':accepted-worker');
+      return selection;
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && (error.code === 'P2034' || error.code === 'P2002')) {
         throw new ConflictException('This request changed while the quotation was being selected. Refresh and try again.');
