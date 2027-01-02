@@ -192,8 +192,8 @@ jobs:
         with:
           node-version: 22.13.0
 
-      - name: Install mobile dependencies
-        run: npm install --no-audit --no-fund
+      - name: Install mobile dependencies from the committed lockfile
+        run: npm ci --no-audit --no-fund
 
       - name: Audit installed mobile dependency tree
         run: npm audit --audit-level=high
@@ -301,15 +301,20 @@ jobs:
           npx prisma validate --config=prisma.config.mjs
           npx prisma generate --config=prisma.config.mjs
 
-      - name: Install and audit production API dependencies
+      - name: Install and audit production API dependencies from the committed lockfile
         working-directory: apps/api-production
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm audit --audit-level=high
 
-      - name: Build and run production API unit tests
+      - name: Build and run production API unit tests without build-time runtime secrets
         working-directory: apps/api-production
+        env:
+          DATABASE_URL: ""
         run: npm test
+
+      - name: Build the production API Docker image
+        run: docker build --file apps/api-production/Dockerfile --tag useme-api-production:ci .
 
       - name: Start production API and verify live HTTP workflows
         working-directory: apps/api-production
