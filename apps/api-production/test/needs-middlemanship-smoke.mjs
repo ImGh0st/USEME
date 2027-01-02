@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import pg from 'pg';
+
+const { Pool } = pg;
 
 const baseUrl = process.env.USEME_API_URL || 'http://127.0.0.1:4200/api';
 const origin = new URL(baseUrl).origin;
@@ -91,6 +94,48 @@ const worker = await request(`middlemanship/cases/${middlemanshipCase.id}`, {
 });
 assert.equal(worker.status, 404, 'unassigned workers must not discover customer cases');
 
+const workerMe = await request('auth/me', {
+  headers: { ...mobileHeaders, authorization: `Bearer ${workerTokens.accessToken}` }
+});
+assert.equal(workerMe.status, 200);
+const workerUserId = (await workerMe.json()).user.id;
+const categoriesResponse = await request('services/categories');
+assert.equal(categoriesResponse.status, 200);
+function flatten(items) {
+  return items.flatMap((item) => [item, ...flatten(item.children || [])]);
+}
+const assignmentCategory = flatten((await categoriesResponse.json()).categories)
+  .find((item) => item.slug === 'handyman-service' && item.launchStatus === 'AVAILABLE');
+assert.ok(assignmentCategory);
+
+const skill = await request('workers/me/skills', {
+  method: 'POST',
+  headers: { ...mobileHeaders, authorization: `Bearer ${workerTokens.accessToken}` },
+  body: JSON.stringify({ categoryId: assignmentCategory.id, skillName: 'General handyman', proficiency: 'BASIC' })
+});
+assert.equal(skill.status, 201);
+const availability = await request('workers/me/availability', {
+  method: 'PATCH',
+  headers: { ...mobileHeaders, authorization: `Bearer ${workerTokens.accessToken}` },
+  body: JSON.stringify({ availability: 'AVAILABLE' })
+});
+assert.equal(availability.status, 200);
+
+const ownerMe = await request('auth/me', { headers: { cookie: ownerCookie } });
+assert.equal(ownerMe.status, 200);
+const ownerId = (await ownerMe.json()).user.id;
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+try {
+  // Test-only role bootstrap against the disposable CI database. Production
+  // administrator capability is granted separately by an authorized operator.
+  await pool.query(
+    'INSERT INTO user_roles (user_id, role) VALUES ($1, $2) ON CONFLICT (user_id, role) DO NOTHING',
+    [ownerId, 'admin']
+  );
+} finally {
+  await pool.end();
+}
+
 const assignment = await request(`middlemanship/cases/${middlemanshipCase.id}/assignments`, {
   method: 'POST',
   headers: { ...webHeaders, cookie: ownerCookie },
@@ -101,6 +146,41 @@ const assignment = await request(`middlemanship/cases/${middlemanshipCase.id}/as
   })
 });
 assert.equal(assignment.status, 403, 'customers cannot assign providers');
+
+const adminAssignment = await request(`middlemanship/cases/${middlemanshipCase.id}/assignments`, {
+  method: 'POST',
+  headers: { ...webHeaders, cookie: ownerCookie },
+  body: JSON.stringify({
+    serviceCategory: assignmentCategory.id,
+    providerId: workerUserId,
+    contractingModel: 'FACILITATOR',
+    quoteMinor: 125000,
+    currency: 'INR'
+  })
+});
+assert.equal(adminAssignment.status, 201);
+const assigned = (await adminAssignment.json()).assignment;
+assert.equal(assigned.status, 'PROPOSED');
+
+const pendingLocation = await request(`middlemanship/cases/${middlemanshipCase.id}`, {
+  headers: { ...mobileHeaders, authorization: `Bearer ${workerTokens.accessToken}` }
+});
+assert.equal(pendingLocation.status, 200);
+assert.equal((await pendingLocation.json()).case.need.location, null);
+
+const assignmentResponse = await request(`middlemanship/assignments/${assigned.id}/respond`, {
+  method: 'PATCH',
+  headers: { ...mobileHeaders, authorization: `Bearer ${workerTokens.accessToken}` },
+  body: JSON.stringify({ status: 'ACCEPTED' })
+});
+assert.equal(assignmentResponse.status, 200);
+assert.equal((await assignmentResponse.json()).assignment.status, 'ACCEPTED');
+
+const acceptedLocation = await request(`middlemanship/cases/${middlemanshipCase.id}`, {
+  headers: { ...mobileHeaders, authorization: `Bearer ${workerTokens.accessToken}` }
+});
+assert.equal(acceptedLocation.status, 200);
+assert.deepEqual((await acceptedLocation.json()).case.need.location, { city: 'Test City', country: 'IN' });
 
 const transition = await request(`middlemanship/cases/${middlemanshipCase.id}/status`, {
   method: 'PATCH',
@@ -114,4 +194,20 @@ const audit = await request(`middlemanship/cases/${middlemanshipCase.id}/audit`,
 });
 assert.equal(audit.status, 403, 'audit inspection is staff-only');
 
-console.log('Needs/middlemanship route smoke passed: create, ownership, case workflow, worker privacy and staff-only controls.');
+const adminTransition = await request(`middlemanship/cases/${middlemanshipCase.id}/status`, {
+  method: 'PATCH',
+  headers: { ...webHeaders, cookie: ownerCookie },
+  body: JSON.stringify({ status: 'QUOTED', expectedVersion: 2 })
+});
+assert.equal(adminTransition.status, 200);
+assert.equal((await adminTransition.json()).transition.status, 'QUOTED');
+
+const adminAudit = await request(`middlemanship/cases/${middlemanshipCase.id}/audit`, {
+  headers: { cookie: ownerCookie }
+});
+assert.equal(adminAudit.status, 200);
+assert.ok((await adminAudit.json()).events.length >= 4);
+
+
+
+console.log('Needs/middlemanship route smoke passed: create, ownership, case workflow, worker privacy, authorized assignment, acceptance and staff-only controls.');
