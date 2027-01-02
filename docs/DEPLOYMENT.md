@@ -30,7 +30,13 @@ export REDIS_PASSWORD='<different-strong-secret>'
 docker compose up -d postgres redis
 ```
 
-The PostGIS container executes SQL files in `db/postgres/migrations/` on first database initialization. The checked-in SQL creates the extended relational schema and geospatial indexes. The runtime adapter is still SQLite-only in this release; do **not** point the current app at a PostgreSQL URL and assume it has switched databases.
+The PostGIS container executes SQL files in `db/postgres/migrations/` on first database initialization. The checked-in SQL creates the extended relational schema and geospatial indexes. Main CI #832 verifies clean migrations and Prisma schema/client checks.
+
+A separate NestJS/Prisma PostgreSQL runtime exists only on draft PR [#21](https://github.com/ImGh0st/USEME/pull/21). Its API integration workflow passed live Postgres/Redis smoke tests, but it does not replace the root SQLite API or cover every existing route/client. Do **not** point the main app at a PostgreSQL URL, merge the draft as a production cutover, or remove SQLite as a shortcut.
+
+## Separate PostgreSQL API runtime (integration only; not a public release)
+
+The `apps/api-production/Dockerfile` and production Compose profile are maintained in draft PR #21. The profile requires PostgreSQL and Redis credentials, HTTPS `CORS_ORIGINS`, and a randomly generated `SENSITIVE_DATA_KEY` of at least 32 bytes. The image and live integration test passed in PR CI #825. This is a tested integration environment, not an approved production deployment: full root-domain parity, connected clients, real provider contracts, data migration/rollback, backup/restore, monitoring and independent security verification remain open.
 
 ## Container image
 
