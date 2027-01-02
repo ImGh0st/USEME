@@ -49,7 +49,7 @@ test('payment order uses the database-approved booking amount and exposes only t
     }
   };
   const gateway = new RazorpayGateway(
-    { keyId: 'rzp_test_public', keySecret: 'private-test-secret' },
+    { keyId: 'rzp_test_public', keySecret: 'private-test-secret', webhookSecret: 'webhook_test_secret' },
     async (_url, options) => {
       const payload = JSON.parse(options.body);
       assert.equal(payload.amount, 9000);
@@ -82,7 +82,7 @@ test('payment order rejects a booking outside the customer account', async () =>
     booking: { findUnique: async () => testBooking({ customerUserId: 'someone-else' }) }
   };
   const gateway = new RazorpayGateway(
-    { keyId: 'rzp_test', keySecret: 'secret' },
+    { keyId: 'rzp_test', keySecret: 'secret', webhookSecret: 'webhook_test_secret' },
     async () => { providerCalled = true; return new Response('{}'); }
   );
   const service = new PaymentsService(prisma, gateway);
@@ -100,7 +100,7 @@ test('payment order blocks unsupported currencies before contacting Razorpay', a
     booking: { findUnique: async () => testBooking({ currency: 'USD' }) }
   };
   const gateway = new RazorpayGateway(
-    { keyId: 'rzp_test', keySecret: 'secret' },
+    { keyId: 'rzp_test', keySecret: 'secret', webhookSecret: 'webhook_test_secret' },
     async () => { providerCalled = true; return new Response('{}'); }
   );
   const service = new PaymentsService(prisma, gateway);
@@ -258,7 +258,7 @@ test('subsequent payment orders charge only the unpaid balance after a captured 
     }
   };
   const gateway = new RazorpayGateway(
-    { keyId: 'rzp_test_public', keySecret: 'private-test-secret' },
+    { keyId: 'rzp_test_public', keySecret: 'private-test-secret', webhookSecret: 'webhook_test_secret' },
     async (_url, options) => {
       orderAmount = JSON.parse(options.body).amount;
       return new Response(JSON.stringify({
