@@ -11,7 +11,7 @@ The target deployment is a modular service platform rather than one monolithic c
 - **Realtime/background:** Socket.IO gateways with per-booking authorization; BullMQ jobs for notifications, matching, reconciliation, indexing and report ingestion.
 - **Observability:** structured JSON logs, request/trace IDs, metrics, error reporting, audit trails and alert policies.
 
-The current runnable slice uses Node's built-in HTTP server and `node:sqlite` because the execution environment has no Docker/PostgreSQL and cannot reach the npm registry. This removes installation friction but is not a replacement for the production NestJS/PostgreSQL deployment target.
+The current root application uses Node's built-in HTTP server and `node:sqlite` for local development. It is a working compatibility runtime, not the final production database architecture. PostgreSQL/PostGIS + Prisma is the intended system of record, and the migration must preserve all existing domain behavior before the local SQLite adapter is retired.
 
 ## Context and trust boundaries
 
@@ -29,7 +29,7 @@ The current runnable slice uses Node's built-in HTTP server and `node:sqlite` be
 
 12. Cross-division operations share partner due-diligence, verification queues, encrypted grievances, safety reporting, consent history, privacy requests, provider-issued warranties and an immutable double-entry ledger. Partner verification and legal authorization are separate states; a support/safety workflow does not itself contact emergency services; deletion requests are held for retention review; warranty cover is not insurance; ledger records are not payment/settlement confirmation.
 
-## Booking state machine in this slice
+## Booking state machine
 
 `REQUESTED -> OFFERS_RECEIVED -> CONFIRMED -> EN_ROUTE -> ARRIVED -> INSPECTION -> IN_PROGRESS -> COMPLETED`; when priced extra work is proposed, the booking pauses in `AWAITING_APPROVAL` until the customer approves (adding the agreed amount) or rejects (restoring the previous status).
 
@@ -37,11 +37,11 @@ Participants may cancel permitted pre-completion states. A worker can progress o
 
 ## PostgreSQL migration boundary
 
-The checked-in PostgreSQL 16/PostGIS migrations and Prisma schema are a data-contract foundation. CI applies every SQL migration to a clean PostgreSQL service, asserts required extensions/tables, validates the Prisma 7.10.1 schema and generates a typed client. The API is not yet using that client: `apps/api/server.mjs` still composes synchronous SQLite services. Do not point this entry point at PostgreSQL, and do not deploy it as a PostgreSQL-backed production service. The next architectural increment must introduce asynchronous repository interfaces and port each domain module with transactional, authorization and compatibility tests before moving traffic.
+The checked-in PostgreSQL 16/PostGIS migrations and Prisma schema form the target data contract. CI applies the migrations to a clean PostgreSQL service and validates Prisma. The root `apps/api/server.mjs` still composes synchronous SQLite-backed domain services. Do not point it at a PostgreSQL URL or route production traffic to an incomplete backend. Each domain must be ported to asynchronous PostgreSQL repositories with transactional, authorization, compatibility and concurrency tests; web/mobile/admin contracts must be verified against the unified runtime before SQLite retirement.
 
 ## Production hardening still required
 
-- Move the runtime repository layer to PostgreSQL and use the checked-in PostGIS migration.
+- Port every remaining domain repository and runtime path to PostgreSQL/PostGIS, then verify full route/client parity and a recoverable SQLite-to-PostgreSQL data migration before removing SQLite.
 - Add MFA, email/phone verification, account recovery and secure device management.
 - Add object upload scanning/quarantine, private object storage and retention/deletion jobs.
 - Configure CSRF/session strategy for native clients, reverse proxy trust, CSP/nonces, HSTS and origin policy.
