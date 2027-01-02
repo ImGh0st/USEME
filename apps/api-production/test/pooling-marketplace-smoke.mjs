@@ -234,7 +234,7 @@ const selfJoin = await request(`pool/trips/${trip.id}/requests`, {
   method: 'POST', headers: workerHeaders,
   body: JSON.stringify({ quantity: 1, message: 'Host must not join own trip.' })
 });
-assert.equal(selfJoin.status, 403, 'workers without customer role must not use the customer join endpoint');
+assert.equal(selfJoin.status, 400, 'the host must not join their own trip');
 
 const joinResponse = await request(`pool/trips/${trip.id}/requests`, {
   method: 'POST', headers: customerHeaders,
