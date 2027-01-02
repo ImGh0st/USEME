@@ -62,3 +62,28 @@ export class BookingsController {
     return { transition: await this.bookings.transition(user.userId, id, body) };
   }
 }
+
+
+// Existing Expo route alias; keep the canonical /bookings/opportunities endpoint too.
+@Controller()
+@UseGuards(SessionGuard, RolesGuard)
+export class MobileWorkerOpportunitiesController {
+  constructor(private readonly bookings: BookingsService) {}
+
+  @Get('worker/opportunities')
+  @Roles('worker')
+  async opportunities(@CurrentUser() user: AuthenticatedUser) {
+    const result = await this.bookings.opportunities(user.userId);
+    return {
+      opportunities: result.opportunities.map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        urgency: item.urgency,
+        categoryName: item.categoryName,
+        offerCount: item.offerCount,
+        currency: item.currency
+      }))
+    };
+  }
+}
