@@ -20,17 +20,24 @@ BOOTSTRAP_ADMIN_PASSWORD=<at-least-14-random-characters>
 
 The bootstrap process creates a new admin identity. It deliberately refuses to promote an existing non-admin user based only on an email match.
 
-## PostgreSQL / Redis services
+## PostgreSQL / Redis and separate production API
 
-On a host with Docker Compose:
+The root/local development API (`npm run dev`, port 4100) still uses the SQLite development adapter. A separate NestJS runtime exists at `apps/api-production`; it connects Prisma 7 to PostgreSQL/PostGIS and Redis. It currently implements the authentication/account/preferences, service catalogue, worker and booking vertical slice only. It is not a drop-in replacement for all legacy SQLite modules and does not yet have full feature parity.
+
+For a clean database and an isolated production-profile API container:
 
 ```bash
-export POSTGRES_PASSWORD='<strong-secret>'
-export REDIS_PASSWORD='<different-strong-secret>'
-docker compose up -d postgres redis
+export POSTGRES_PASSWORD='<strong-secret-from-secret-manager>'
+export REDIS_PASSWORD='<different-strong-secret-from-secret-manager>'
+export CORS_ORIGINS='https://app.your-domain.example'
+docker compose --profile production up -d --build
 ```
 
-The PostGIS container executes SQL files in `db/postgres/migrations/` on first database initialization. The checked-in SQL creates the extended relational schema and geospatial indexes. The runtime adapter is still SQLite-only in this release; do **not** point the current app at a PostgreSQL URL and assume it has switched databases.
+The `api-production` service listens on container port 4200 and is exposed only to the Compose network; terminate TLS at a trusted ingress/reverse proxy and route the API hostname to that service. It requires PostgreSQL and Redis health checks, secure cookies, HTTPS CORS origins and policy acceptance. Do not expose PostgreSQL/Redis ports publicly.
+
+The PostGIS image processes `db/postgres/migrations/*.sql` through `/docker-entrypoint-initdb.d` **only when its data directory is first initialized**. Adding a later SQL file does not update an already-initialized persistent volume. CI applies all migrations to a clean database, but production upgrades still require a controlled, one-time migration job with backups, ordering, checksum/release tracking and rollback/restore procedure. Do not delete a live database volume to force scripts to run again.
+
+The native auth flow in this runtime uses short-lived access tokens and rotating, hashed refresh-token families. It is not yet consumed by the Expo shell; secure Keychain/Keystore storage and client-side single-flight refresh still need to be implemented and tested.
 
 ## Container image
 
@@ -46,7 +53,7 @@ The public website now includes draft Terms, Privacy, Copyright/IP, Community an
 
 ## Required production release gates
 
-1. Implement and validate the PostgreSQL repository/Prisma runtime; apply migrations in a controlled deployment job.
+1. Complete PostgreSQL runtime parity across the existing USEME domains; implement a controlled migration runner and release/restore process for persistent environments.
 2. Add Redis-backed session throttling, job queues, socket presence and notification delivery.
 3. Configure secrets, TLS, domain/origin allow-lists, HSTS, backups, point-in-time recovery and restore verification.
 4. Complete SAST/SCA, dependency SBOM, DAST, ASVS/API authorization and independent penetration tests.
