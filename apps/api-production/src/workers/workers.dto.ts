@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class AddWorkerSkillDto {
   @IsUUID()
@@ -23,4 +23,28 @@ export class WorkerAvailabilityDto {
   @Min(1)
   @Max(80)
   experienceYears?: number;
+}
+
+
+export class UpdateWorkerProfileDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  headline!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  bio?: string;
+
+  @IsInt()
+  @Min(0)
+  @Max(80)
+  experienceYears!: number;
+
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  categoryIds!: string[];
 }
