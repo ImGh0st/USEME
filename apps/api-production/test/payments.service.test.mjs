@@ -265,3 +265,53 @@ test('subsequent payment orders charge only the unpaid balance after a captured 
   assert.equal(orderAmount, 6500);
   assert.equal(result.amountMinor, '6500');
 });
+
+
+test('Razorpay payment.failed does not close the order or block retrying that order', async () => {
+  const secret = 'razorpay-webhook-secret';
+  const rawBody = Buffer.from(JSON.stringify({
+    event: 'payment.failed',
+    payload: { payment: { entity: { id: 'pay_failed_1', order_id: 'order_test_1' } } }
+  }));
+  const signature = createHmac('sha256', secret).update(rawBody).digest('hex');
+  let paymentLookupCalled = false;
+  const prisma = {
+    payment: { findFirst: async () => { paymentLookupCalled = true; throw new Error('Failed attempts are not terminal order state.'); } }
+  };
+  const gateway = new RazorpayGateway({ webhookSecret: secret });
+  const service = new PaymentsService(prisma, gateway);
+
+  const result = await service.handleRazorpayWebhook(rawBody, signature);
+  assert.deepEqual(result, { received: true, ignored: true, retrySameOrder: true });
+  assert.equal(paymentLookupCalled, false);
+});
+
+test('duplicate capture webhook does not post a second booking event', async () => {
+  const rawBody = Buffer.from(JSON.stringify({
+    event: 'payment.captured',
+    payload: { payment: { entity: {
+      id: 'pay_test_1', order_id: 'order_test_1', amount: 9000, currency: 'INR'
+    } } }
+  }));
+  const secret = 'razorpay-webhook-secret';
+  const signature = createHmac('sha256', secret).update(rawBody).digest('hex');
+  const prisma = {
+    payment: {
+      findFirst: async () => ({
+        id: 'payment-1', bookingId: testBooking().id, amountMinor: 9000n,
+        currency: 'INR', providerPaymentId: 'pay_test_1'
+      })
+    },
+    $transaction: async (callback) => callback({
+      payment: {
+        findUnique: async () => ({ id: 'payment-1', status: 'CAPTURED', providerPaymentId: 'pay_test_1' }),
+        update: async () => { throw new Error('Duplicate capture must not update a settled payment.'); }
+      },
+      bookingEvent: { create: async () => { throw new Error('Duplicate capture must not create a second event.'); } }
+    })
+  };
+  const gateway = new RazorpayGateway({ webhookSecret: secret });
+  const service = new PaymentsService(prisma, gateway);
+  const result = await service.handleRazorpayWebhook(rawBody, signature);
+  assert.deepEqual(result, { received: true, matched: true, updated: false, status: 'CAPTURED' });
+});
