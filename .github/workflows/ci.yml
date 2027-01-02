@@ -115,6 +115,51 @@ jobs:
                   RAISE EXCEPTION 'Booking currency integrity triggers are missing after migrations';
                 END IF;
 
+                -- Legacy chat and booking chat must use separate membership tables.
+                IF to_regclass('public.conversation_members') IS NULL
+                   OR to_regclass('public.booking_conversation_members') IS NULL THEN
+                  RAISE EXCEPTION 'Legacy and booking conversation membership tables must both exist';
+                END IF;
+                IF NOT EXISTS (
+                  SELECT 1
+                  FROM information_schema.columns
+                  WHERE table_schema = 'public'
+                    AND table_name = 'booking_conversation_members'
+                    AND column_name = 'last_read_at'
+                ) THEN
+                  RAISE EXCEPTION 'Booking conversation read receipts column is missing';
+                END IF;
+                IF NOT EXISTS (
+                  SELECT 1
+                  FROM information_schema.table_constraints tc
+                  JOIN information_schema.constraint_column_usage ccu
+                    ON ccu.constraint_catalog = tc.constraint_catalog
+                   AND ccu.constraint_schema = tc.constraint_schema
+                   AND ccu.constraint_name = tc.constraint_name
+                  WHERE tc.table_schema = 'public'
+                    AND tc.table_name = 'booking_conversation_members'
+                    AND tc.constraint_type = 'FOREIGN KEY'
+                    AND ccu.table_name = 'booking_conversations'
+                    AND ccu.column_name = 'id'
+                ) THEN
+                  RAISE EXCEPTION 'Booking conversation memberships must reference booking_conversations';
+                END IF;
+                IF NOT EXISTS (
+                  SELECT 1
+                  FROM information_schema.table_constraints tc
+                  JOIN information_schema.constraint_column_usage ccu
+                    ON ccu.constraint_catalog = tc.constraint_catalog
+                   AND ccu.constraint_schema = tc.constraint_schema
+                   AND ccu.constraint_name = tc.constraint_name
+                  WHERE tc.table_schema = 'public'
+                    AND tc.table_name = 'conversation_members'
+                    AND tc.constraint_type = 'FOREIGN KEY'
+                    AND ccu.table_name = 'conversations'
+                    AND ccu.column_name = 'id'
+                ) THEN
+                  RAISE EXCEPTION 'Legacy conversation memberships must retain their conversations relation';
+                END IF;
+
                 -- Exercise the integrity guards using disposable CI fixture rows.
                 INSERT INTO users(id,email,display_name,password_hash)
                 VALUES ('f0000000-0000-0000-0000-000000000001','currency-check-customer@invalid.test','Currency CI Customer','not-a-login-hash'),
