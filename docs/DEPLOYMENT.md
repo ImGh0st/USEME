@@ -22,23 +22,31 @@ The bootstrap process creates a new admin identity. It deliberately refuses to p
 
 ## PostgreSQL / Redis services
 
-On a host with Docker Compose:
+The legacy root application still runs SQLite. A separate, CI-tested PostgreSQL API slice can be run with the Compose production profile; it is **not** a drop-in replacement for all web/admin and operational modules.
+
+For a local disposable environment (use a secret manager rather than shell history for shared/production hosts):
 
 ```bash
-export POSTGRES_PASSWORD='<strong-secret>'
-export REDIS_PASSWORD='<different-strong-secret>'
-docker compose up -d postgres redis
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export REDIS_PASSWORD="$(openssl rand -hex 32)"
+export CORS_ORIGINS="https://app.example.com"
+docker compose --profile production up -d --build
 ```
 
-The PostGIS container executes SQL files in `db/postgres/migrations/` on first database initialization. The checked-in SQL creates the extended relational schema and geospatial indexes. The runtime adapter is still SQLite-only in this release; do **not** point the current app at a PostgreSQL URL and assume it has switched databases.
+Use URL-safe random hex passwords because the Compose service builds PostgreSQL/Redis connection URLs from these values. The database and Redis host ports bind to loopback only; the API connects over the private Compose network. Put a trusted HTTPS reverse proxy in front of the API and set CORS_ORIGINS to the exact deployed web origin before any browser traffic is sent.
 
-## Container image
+On the first initialization of a **new** Postgres data volume, the PostGIS image runs the SQL migrations in filename order and then imports `db/postgres/seeds/001_service_catalog.sql`. These init scripts do not rerun against an existing data volume. For an existing database, apply new migrations using a controlled, reviewed migration job and run the seed only when appropriate; never delete a live volume to force initialization.
+
+This profile starts only `apps/api-production` (NestJS/Prisma), Postgres and Redis. It does not activate the legacy root web UI or replace its admin, media, call, travel, pooling, worker-protection, revenue, content-rights and other modules. The API also requires real runtime DATABASE_URL/REDIS_URL values (supplied by Compose here); readiness remains false until both dependencies respond.
+
+## Legacy development container
 
 ```bash
 docker build -t useme:dev .
-# Local-only container execution; production mode remains blocked until PostgreSQL runtime parity is complete.
 docker run --rm -e NODE_ENV=development -p 4100:4100 -v useme-dev-data:/app/data useme:dev
 ```
+
+For the separate API image, the CI workflow builds `apps/api-production/Dockerfile` with committed npm lockfiles and `npm ci`. The Compose production profile above is the local integration example; it still does not make the complete USEME platform production-ready.
 
 The image sets `NODE_ENV=production` and serves the web client and API on port 4100. Its Docker healthcheck calls the unauthenticated `/readyz` endpoint, which only reports ready when the database probe succeeds. `/healthz` is a liveness-only probe; `/api/health` remains as a readiness-compatible alias. Configure TLS at a trusted reverse proxy, set `COOKIE_SECURE=true`, provision admin and encryption secrets from a secret manager, and apply network restrictions before exposing any endpoint publicly. The current API still refuses public production startup while the PostgreSQL runtime adapter is incomplete; the Docker image is not a public production release.
 
