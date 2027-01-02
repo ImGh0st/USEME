@@ -111,8 +111,8 @@ model NativeRefreshToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   session   UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
-  @@index([familyId, status])
-  @@index([expiresAt])
+  @@index([familyId, status], map: "idx_native_refresh_family")
+  @@index([expiresAt], map: "idx_native_refresh_expiry")
   @@index([sessionId, expiresAt], map: "idx_native_refresh_session_expiry")
   @@map("native_refresh_tokens")
 }
@@ -126,8 +126,8 @@ model AuthSecurityEvent {
   metadata  Json     @default("{}")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([userId, createdAt])
-  @@index([familyId, createdAt])
+  @@index([userId, createdAt(sort: Desc)], map: "idx_auth_security_events_user_time")
+  @@index([familyId, createdAt(sort: Desc)], map: "idx_auth_security_events_family_time")
   @@map("auth_security_events")
 }
 
