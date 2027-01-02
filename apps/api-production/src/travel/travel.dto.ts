@@ -10,11 +10,11 @@ export class CreateTravelRequestDto {
   @IsString() @MinLength(2) @MaxLength(120)
   destination!: string;
 
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
   departureDate!: string;
 
   @IsOptional()
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
   returnDate?: string;
 
   @IsOptional() @IsInt() @Min(1) @Max(9)
