@@ -120,6 +120,9 @@ assert.equal(unassignedCase.status, 404, 'unassigned workers must not discover c
 const workerQueueBefore = await request('middlemanship/cases', { headers: workerHeaders });
 assert.equal(workerQueueBefore.status, 200);
 assert.equal((await workerQueueBefore.json()).cases.some((item) => item.id === middlemanshipCase.id), false);
+const workerQueueBefore = await request('middlemanship/cases', { headers: workerHeaders });
+assert.equal(workerQueueBefore.status, 200);
+assert.equal((await workerQueueBefore.json()).cases.some((item) => item.id === middlemanshipCase.id), false);
 
 const workerMe = await request('auth/me', { headers: workerHeaders });
 assert.equal(workerMe.status, 200);
