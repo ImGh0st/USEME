@@ -26,6 +26,7 @@ model User {
   roles               UserRole[]
   sessions            UserSession[]
   nativeRefreshTokens NativeRefreshToken[]
+  authSecurityEvents   AuthSecurityEvent[]
   workerProfile       WorkerProfile?
   createdBusinesses   Business[]           @relation("BusinessCreator")
   businessMemberships BusinessMembership[]
@@ -91,6 +92,7 @@ model UserSession {
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nativeRefreshTokens NativeRefreshToken[]
 
   @@index([userId, expiresAt])
   @@map("user_sessions")
@@ -106,11 +108,29 @@ model NativeRefreshToken {
   status    String   @default("ACTIVE")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session   UserSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([familyId, status])
   @@index([expiresAt])
+  @@index([sessionId, expiresAt])
   @@map("native_refresh_tokens")
+}
+
+model AuthSecurityEvent {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  sessionId String?  @map("session_id") @db.Uuid
+  familyId  String?  @map("family_id") @db.Uuid
+  eventType String   @map("event_type") @db.VarChar(64)
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([familyId, createdAt])
+  @@map("auth_security_events")
 }
 
 model WorkerProfile {
