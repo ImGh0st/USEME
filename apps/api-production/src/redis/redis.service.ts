@@ -44,6 +44,31 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return Number(value);
   }
 
+  async publishUserNotification(userId: string, event: Record<string, unknown>): Promise<boolean> {
+    if (!this.isReady()) return false;
+    const channel = 'useme:user-notifications:' + userId;
+    await this.client.publish(channel, JSON.stringify(event));
+    return true;
+  }
+
+  async subscribeUserNotifications(userId: string, onMessage: (message: string) => void): Promise<() => Promise<void>> {
+    if (!this.isReady()) throw new Error('Redis is not ready; realtime notifications cannot be streamed.');
+    const channel = 'useme:user-notifications:' + userId;
+    const subscriber = this.client.duplicate();
+    subscriber.on('error', (error) => this.logger.error('Redis notification subscriber error: ' + error.message));
+    await subscriber.connect();
+    try {
+      await subscriber.subscribe(channel, onMessage);
+    } catch (error) {
+      if (subscriber.isOpen) await subscriber.quit().catch(() => undefined);
+      throw error;
+    }
+    return async () => {
+      if (!subscriber.isOpen) return;
+      await subscriber.unsubscribe(channel).catch(() => undefined);
+      await subscriber.quit().catch(() => undefined);
+    };
+  }
   async ping(): Promise<boolean> {
     if (!this.isReady()) return false;
     return (await this.client.ping()) === 'PONG';
