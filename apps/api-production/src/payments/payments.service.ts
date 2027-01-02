@@ -49,14 +49,23 @@ export class PaymentsService {
     if (booking.currency !== 'INR') {
       throw new BadRequestException('This Razorpay integration currently supports INR bookings only. No currency conversion is performed.');
     }
-    if (booking.agreedAmountMinor > MAX_SAFE_MINOR_UNITS) {
-      throw new BadRequestException('The booking amount exceeds the payment provider safe-integer limit.');
+    const captured = await this.prisma.payment.aggregate({
+      where: { bookingId: booking.id, provider: 'RAZORPAY', status: 'CAPTURED' },
+      _sum: { amountMinor: true }
+    });
+    const capturedMinor = captured._sum.amountMinor ?? 0n;
+    const amountDueMinor = booking.agreedAmountMinor - capturedMinor;
+    if (amountDueMinor <= 0n) {
+      throw new ConflictException('The approved booking amount is already fully paid.');
+    }
+    if (amountDueMinor > MAX_SAFE_MINOR_UNITS) {
+      throw new BadRequestException('The remaining payment amount exceeds the provider safe-integer limit.');
     }
 
     const existing = await this.prisma.payment.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
     if (existing) {
       if (existing.bookingId !== booking.id || existing.payerUserId !== userId
-        || existing.amountMinor !== booking.agreedAmountMinor || existing.currency !== booking.currency
+        || existing.amountMinor !== amountDueMinor || existing.currency !== booking.currency
         || existing.provider !== 'RAZORPAY') {
         throw new ConflictException('The idempotency key was already used for a different payment request.');
       }
@@ -67,12 +76,9 @@ export class PaymentsService {
     }
 
     const activePayment = await this.prisma.payment.findFirst({
-      where: { bookingId: booking.id, status: { in: ['ORDER_CREATING', 'ORDER_CREATED', 'AUTHORIZED', 'CAPTURED'] } }
+      where: { bookingId: booking.id, status: { in: ['ORDER_CREATING', 'ORDER_CREATED', 'AUTHORIZED'] } }
     });
     if (activePayment) {
-      if (activePayment.status === 'CAPTURED') {
-        throw new ConflictException('This booking has already been paid. No additional payment order can be created.');
-      }
       if (activePayment.status === 'ORDER_CREATED' && activePayment.providerOrderId) {
         throw new ConflictException('A payment order already exists for this booking. Reuse the same idempotency key to retrieve it.');
       }
@@ -86,7 +92,7 @@ export class PaymentsService {
           bookingId: booking.id,
           payerUserId: userId,
           provider: 'RAZORPAY',
-          amountMinor: booking.agreedAmountMinor,
+          amountMinor: amountDueMinor,
           currency: booking.currency,
           status: 'ORDER_CREATING',
           idempotencyKey: input.idempotencyKey
@@ -101,7 +107,7 @@ export class PaymentsService {
 
     try {
       const order = await this.razorpay.createOrder({
-        amount: Number(booking.agreedAmountMinor),
+        amount: Number(amountDueMinor),
         currency: 'INR',
         receipt: payment.id,
         notes: { useme_payment_id: payment.id, useme_booking_id: booking.id }
