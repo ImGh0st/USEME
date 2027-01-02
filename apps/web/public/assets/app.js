@@ -387,7 +387,7 @@ async function renderBookings() {
         ? BigInt(booking.agreedAmountMinor)
         : Number.isSafeInteger(booking.agreedAmountMinor) ? BigInt(booking.agreedAmountMinor) : 0n;
       const dueMinor = approvedMinor > capturedMinor ? approvedMinor - capturedMinor : 0n;
-      const paymentPending = paymentRows.some((item) => ['ORDER_CREATING', 'ORDER_CREATED', 'AUTHORIZED'].includes(item.status));
+      const paymentPending = paymentRows.some((item) => ['ORDER_CREATING', 'AUTHORIZED'].includes(item.status));
       const paymentHistoryHtml = paymentData && paymentRows.length
         ? `<div class="payment-history">${paymentRows.map((item) => `<small>Online payment · ${escapeHtml(item.status.replaceAll('_', ' '))} · ${formatMoney(item.amountMinor, item.currency)}</small>`).join('')}</div>`
         : '';
