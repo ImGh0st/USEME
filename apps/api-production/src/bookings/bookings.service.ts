@@ -44,7 +44,7 @@ export class BookingsService {
 
     const preferences = await this.prisma.regionalPreference.findUnique({ where: { userId: customerUserId } });
     const currency = preferences?.currency?.trim() || 'INR';
-    return this.prisma.booking.create({
+    const created = await this.prisma.booking.create({
       data: {
         customerUserId,
         categoryId: category.id,
@@ -69,6 +69,10 @@ export class BookingsService {
         category: { select: { id: true, slug: true, name: true } }
       }
     });
+    await this.notifications.createInApp(customerUserId, 'BOOKING_CREATED', {
+      bookingId: created.id, title: created.title, categoryName: created.category.name, status: created.status
+    }, 'booking-created:' + created.id).catch(() => undefined);
+    return created;
   }
 
   async listForUser(userId: string) {
@@ -229,7 +233,7 @@ export class BookingsService {
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       await this.notifications.createInApp(booking.customerUserId, 'BOOKING_QUOTE_RECEIVED', {
         bookingId, offerId: created.id, amountMinor: created.amountMinor.toString(), currency: created.currency
-      }, 'booking-offer:' + created.id + ':customer');
+      }, 'booking-offer:' + created.id + ':customer').catch(() => undefined);
       return this.presentQuote(created);
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
@@ -305,7 +309,7 @@ export class BookingsService {
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       await this.notifications.createInApp(selection.workerUserId, 'BOOKING_QUOTE_ACCEPTED', {
         bookingId, agreedAmountMinor: selection.agreedAmountMinor, currency: selection.currency
-      }, 'booking-offer:' + offerId + ':accepted-worker');
+      }, 'booking-offer:' + offerId + ':accepted-worker').catch(() => undefined);
       return selection;
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && (error.code === 'P2034' || error.code === 'P2002')) {
@@ -380,7 +384,7 @@ export class BookingsService {
 
   async transition(userId: string, bookingId: string, input: BookingTransitionDto) {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
         select: { id: true, customerUserId: true, workerUserId: true, status: true }
@@ -404,7 +408,7 @@ export class BookingsService {
         data: { status: next }
       });
       if (changed.count !== 1) throw new ConflictException('Booking changed concurrently. Refresh and try again.');
-      await tx.bookingEvent.create({
+      const event = await tx.bookingEvent.create({
         data: {
           bookingId,
           actorUserId: userId,
@@ -412,10 +416,27 @@ export class BookingsService {
           fromStatus: booking.status,
           toStatus: next,
           note: (input.note ?? '').trim()
-        }
+        },
+        select: { id: true }
       });
-      return { bookingId, previousStatus: booking.status, status: next };
+      return {
+        bookingId, previousStatus: booking.status, status: next,
+        customerUserId: booking.customerUserId, workerUserId: booking.workerUserId,
+        actorUserId: userId, eventId: event.id
+      };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      const recipientId = result.status === 'CANCELLED'
+        ? (result.actorUserId === result.customerUserId ? result.workerUserId : result.customerUserId)
+        : result.customerUserId;
+      if (recipientId && recipientId !== result.actorUserId) {
+        await this.notifications.createInApp(
+          recipientId,
+          result.status === 'CANCELLED' ? 'BOOKING_CANCELLED' : 'BOOKING_STATUS_CHANGED',
+          { bookingId, previousStatus: result.previousStatus, status: result.status },
+          'booking-event:' + result.eventId + ':' + recipientId
+        ).catch(() => undefined);
+      }
+      return { bookingId, previousStatus: result.previousStatus, status: result.status };
     } catch (error: unknown) {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034') {
         throw new ConflictException('The booking changed concurrently. Refresh and try again.');

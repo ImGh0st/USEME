@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
 
 const TEMPLATES = new Set([
+  'BOOKING_CREATED',
   'BOOKING_QUOTE_RECEIVED',
   'BOOKING_QUOTE_ACCEPTED',
   'BOOKING_QUOTE_REJECTED',
