@@ -15,7 +15,7 @@ const STATUSES = new Set(['RECEIVED', 'UNDER_REVIEW', 'INFO_REQUESTED', 'ACTION_
 const ACTIONS = new Set(['NONE', 'TEMPORARY_RESTRICTION', 'CONTENT_REMOVED', 'CONTENT_RESTORED', 'REQUEST_MORE_INFORMATION', 'REFERRED_FOR_LEGAL_REVIEW']);
 
 export function createContentRightsService(db, { sensitiveDataKey = '' } = {}) {
-  if (!sensitiveDataKey || Buffer.byteLength(sensitiveDataKey) < 24) throw new Error('A 24-character SENSITIVE_DATA_KEY is required for content-rights records.');
+  if (!sensitiveDataKey || Buffer.byteLength(sensitiveDataKey, 'utf8') < 32) throw new Error('A SENSITIVE_DATA_KEY of at least 32 UTF-8 bytes is required for content-rights records.');
   const key = createHash('sha256').update(sensitiveDataKey, 'utf8').digest();
   function seal(value) {
     const iv = randomBytes(12);
