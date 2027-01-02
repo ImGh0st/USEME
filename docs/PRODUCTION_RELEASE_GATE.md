@@ -23,7 +23,7 @@ Last evidence review: 2 January 2027. This document is the release gate, not a c
 - [ ] Preserve all existing invariants: identity/roles, sessions, refresh-token replay protection, bookings, immutable quote/event records, currency consistency, ledgers, privacy, audit, worker protection, travel, pooling, attachments, copyright, support and safety workflows.
 - [ ] Run the complete existing API regression suite against PostgreSQL, including authorization failures, concurrency, transaction rollback, idempotency, replay, uniqueness and immutable-record tests.
 - [ ] Prove a versioned data migration from existing SQLite installations, with row counts, checksums, reconciliation, rehearsal on a sanitized copy and tested rollback.
-- [ ] Wire all existing web, mobile and admin clients to the unified API and prove role-specific end-to-end flows.
+- [ ] Wire all existing web, mobile and admin clients to the unified API and prove role-specific end-to-end flows. Draft PR #21 now adds booking chat/notification UI and a Razorpay payment API foundation; these changes still need final CI evidence, API/client integration tests, full parity and a reviewed cutover.
 - [ ] Keep the SQLite compatibility path until the migration and rollback plan is approved; never silently route a PostgreSQL URL to SQLite.
 - [ ] Promote PR #21 from draft only after full parity and migration evidence exist. Its current green CI is evidence for a partial service, not cutover readiness.
 
@@ -49,7 +49,7 @@ Last evidence review: 2 January 2027. This document is the release gate, not a c
 
 These must remain disabled until a real provider contract, credentials, regulatory basis and live sandbox/production evidence exist.
 
-- [ ] Payment PSP: merchant approval, payment/ refund/ payout webhooks, signature verification, idempotency, settlement reconciliation, chargeback handling, GST/TCS/tax review and finance operations.
+- [ ] Payment PSP: Razorpay INR order-creation and HMAC webhook code exists on draft PR #21 only; it is not enabled on main and no merchant account or credentials are asserted. Complete merchant activation, real sandbox test evidence, production key/webhook provisioning, browser/native checkout UX, payment-state regression tests, refund/chargeback workflows, idempotency/reconciliation, settlement files, payouts, GST/TCS/tax review and finance operations before any live collection.
 - [ ] Maps/routing/GPS: billing and API enablement, key restrictions, consent, precision/retention limits, on-duty tracking authorization, route/ETA accuracy and incident controls.
 - [ ] Identity/licence verification: authorized verifier contracts, consent, scope, audit, revocation, retention and human review. Never infer verification from document upload.
 - [ ] SMS/email/push/telephony: approved provider, sender registration, delivery callbacks, abuse limits, signed webhooks, privacy terms and failure handling. Private Connect must not claim number masking until a real carrier/adapter is configured and tested.
