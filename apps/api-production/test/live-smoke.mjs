@@ -395,7 +395,7 @@ assert.equal(customerBooking.booking.offers.length, 1);
 assert.equal(customerBooking.booking.categoryName, bookableCategory.name);
 assert.equal(customerBooking.booking.relation, 'CUSTOMER');
 assert.equal(customerBooking.booking.workerUserId, null);
-assert.equal(customerBooking.booking.offers[0].workerName, 'Smoke Test Worker');
+assert.equal(customerBooking.booking.offers[0].workerName, 'Production Smoke Test');
 
 const accept = await get(`bookings/${bookingId}/select-offer`, {
   method: 'POST',
