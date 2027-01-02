@@ -57,7 +57,8 @@ assert.equal(unread.status, 200);
 assert.ok((await unread.json()).notifications.some((entry) => entry.id === notificationId));
 const unreadCount = await request('notifications/unread-count', { headers: ownerHeaders });
 assert.equal(unreadCount.status, 200);
-assert.ok((await unreadCount.json()).unreadCount >= 1);
+const initialUnreadCount = (await unreadCount.json()).unreadCount;
+assert.ok(initialUnreadCount >= 1);
 
 const hidden = await request('notifications', { headers: otherHeaders });
 assert.equal(hidden.status, 200);
@@ -82,12 +83,17 @@ assert.equal((await repeated.json()).changed, false);
 const unreadAfter = await request('notifications/unread-count', { headers: ownerHeaders });
 assert.equal(unreadAfter.status, 200);
 const postReadCount = (await unreadAfter.json()).unreadCount;
-assert.ok(postReadCount < (await unreadCount.clone().json().catch(() => ({ unreadCount: postReadCount }))).unreadCount || postReadCount === 0);
+assert.ok(postReadCount <= initialUnreadCount - 1);
 
-const bulkRow = await pool.query(
-  "INSERT INTO notifications (user_id, channel, template_key, payload, status, sent_at, dedupe_key) VALUES ($1, 'IN_APP', 'BOOKING_CANCELLED', '{}'::jsonb, 'DELIVERED', now(), $2) RETURNING id",
-  [owner.user.id, dedupeKey + ':bulk']
-);
+const bulkPool = new Pool({ connectionString: process.env.DATABASE_URL });
+try {
+  await bulkPool.query(
+    "INSERT INTO notifications (user_id, channel, template_key, payload, status, sent_at, dedupe_key) VALUES ($1, 'IN_APP', 'BOOKING_CANCELLED', '{}'::jsonb, 'DELIVERED', now(), $2)",
+    [owner.user.id, dedupeKey + ':bulk']
+  );
+} finally {
+  await bulkPool.end();
+}
 const readAll = await request('notifications/read-all', { method: 'PATCH', headers: ownerHeaders, body: '{}' });
 assert.equal(readAll.status, 200);
 assert.equal((await readAll.json()).unreadCount, 0);
