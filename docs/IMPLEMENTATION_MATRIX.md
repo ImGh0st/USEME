@@ -1,15 +1,15 @@
 # USEME implementation matrix
 
-Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. “Complete (dev)” means implemented and exercised in this runnable local slice, not independently production-certified.
+Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. “Complete (dev)” means implemented and exercised in the local development runtime, not independently production-certified.
 
 | Capability | Status | Evidence / dependency |
 |---|---|---|
 | Repository and modular domain layout | Complete (dev) | `apps/api`, `apps/web`, `apps/mobile`, `db`, `docs`, `tests` |
-| Persistent development database | Complete (dev) | SQLite schema, WAL, foreign keys, local file persistence; legacy revenue-table expansion covered by migration regression test |
-| PostgreSQL/PostGIS schema | Complete (schema) | `db/postgres/migrations/001_core.sql`; not applied here |
-| Prisma ORM tooling | Complete (schema/client foundation) | Upgraded from unsupported Prisma 6 to maintained Prisma 7.10.1; `prisma.config.mjs`, modern `prisma-client` TypeScript generator, clean PostGIS schema validation and generated-client CI check. The API server still runs its synchronous SQLite adapter; PostgreSQL persistence parity is not implemented. |
+| Current local persistence | Implemented (development only) | The root API uses `node:sqlite` with WAL, foreign keys and local file persistence. SQLite is not the production target and remains scheduled for retirement after complete PostgreSQL domain parity, data migration/rollback and regression verification. |
+| PostgreSQL/PostGIS schema | CI-verified (schema and migrations) | GitHub Actions applies the versioned migrations to a clean PostGIS service and validates required tables/extensions; this is not the root API's runtime database. |
+| Prisma ORM tooling | CI-verified (schema/client foundation) | Prisma 7.10.1 config, generated client and schema validation run against the PostgreSQL schema in CI. The root API is not yet wired to that client; full PostgreSQL runtime parity remains in progress. |
 | Universal identity + additive roles | Complete (dev) | Single users table + user_roles; add worker/business capability |
-| Password authentication and sessions | Complete (dev; native session slice added) | scrypt password hashes, hashed opaque browser sessions, HttpOnly cookie; native short-lived access tokens, rotated hashed refresh tokens, replay-family revocation and logout integration tests. MFA, recovery and device-management flows pending |
+| Password authentication and sessions | Complete (development runtime; native session flow added) | scrypt password hashes, hashed opaque browser sessions, HttpOnly cookie; native short-lived access tokens, rotated hashed refresh tokens, replay-family revocation and logout integration tests. MFA, recovery and device-management flows pending |
 | Phone ownership verification | Complete (dev, adapter) | Time-limited OTP challenge, verified phone flag, attempt limits and configurable provider adapter; production SMS vendor/KYC not connected |
 | MFA / account recovery / device controls | Not started | Separate MFA, recovery and device-session flows remain required |
 | Customer + worker role switch | Complete (dev) | `POST /api/me/active-role` |
@@ -26,7 +26,7 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. �
 | Admin review moderation | Complete (dev) | Publish / hide / pending with audit record |
 | Admin dashboard foundation | Implemented (development) | Admin overview, people, booking, hierarchical service catalogue, activation gates and customer service-interest review |
 | Responsive web / installable PWA shell | Complete (dev) | Browser UI, manifest, basic shell service worker |
-| Account regional preferences | Complete (dev) | Per-account country, locale, ISO currency preference, IANA time zone and eight BCP 47 language-purpose preferences; SQLite persistence and PostgreSQL migration/Prisma model; owner-only read/update endpoints |
+| Account regional preferences | Complete (development runtime) | Per-account country, locale, ISO currency preference, IANA time zone and eight BCP 47 language-purpose preferences; root API persistence remains SQLite and the PostgreSQL model/migration is prepared. |
 | Runtime currency catalogue | Complete (runtime data) | Currency codes, localized names/symbols and minor-unit precision from Node ICU/ECMA-402; no exchange-rate conversion or payment settlement is implied |
 | Booking currency snapshot and minor-unit quotations | Implemented (SQLite runtime only) | Booking captures validated currency at creation; offers, line items, agreed total and approved additional work use currency-specific integer minor units. INR paise aliases are limited to INR. Other money/ledger/payment surfaces and PostgreSQL runtime parity remain open |
 | Global language preferences | In progress | Valid BCP 47 tags accepted for 8 language purposes; initial web UI starter packs for English, Telugu, Hindi, Tamil, Bengali, Kannada, Malayalam, Marathi, Gujarati, Punjabi and Urdu cover primary navigation/discovery/search/booking/preferences; other pages/dynamic content fall back to English; AI translation is optional and unconfigured by default |
@@ -65,4 +65,4 @@ Status key: **Complete (dev)**, **In progress**, **Blocked**, **Not started**. �
 | Native release API origin | Complete (gate only) | Production Expo profile requires a public HTTPS API origin and rejects missing, local, IP-literal or placeholder origins; CI exercises valid and invalid config. Native screen localization and store QA remain pending. |
 | CI test workflow | Complete (dev) | GitHub Actions runs syntax, API, security/config regression tests, clean PostGIS migration/Prisma validation and Expo typecheck/platform JS bundle exports. |
 | Security scanning baseline | In progress | CodeQL JS/TS analysis, weekly Dependabot updates and mobile npm audit gate configured. SAST/DAST, SBOM/policy evaluation and independent penetration testing remain pending. |
-| Production deployment / observability | Not started | Docker readiness healthcheck and templates included; PostgreSQL runtime, Redis, production infrastructure, external credentials, observability and recovery drills unavailable. |
+| Production deployment / observability | Blocked / not verified | Root API remains SQLite-backed; PostgreSQL has not replaced the complete domain runtime. Real production DB/Redis, secret management, TLS, monitoring, alerting, backups/restore drills, external providers and operational readiness remain required. |
