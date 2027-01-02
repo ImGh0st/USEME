@@ -58,6 +58,7 @@ model User {
   middlemanshipCases      MiddlemanshipCase[]   @relation("MiddlemanshipCaseCustomer")
   providerAssignments     ProviderAssignment[]  @relation("MiddlemanshipAssignmentProvider")
   universalAuditEvents    UniversalAuditEvent[] @relation("UniversalAuditActor")
+  notifications           Notification[]
 
   @@map("users")
 }
@@ -1069,4 +1070,28 @@ model UniversalAuditEvent {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   @@index([aggregateType, aggregateId, createdAt])
   @@map("universal_audit_events")
+}
+
+
+model Notification {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel          String    @db.VarChar(24)
+  templateKey      String    @map("template_key") @db.VarChar(80)
+  payload          Json      @default("{}")
+  status           String    @default("QUEUED") @db.VarChar(24)
+  scheduledAt      DateTime  @default(now()) @map("scheduled_at") @db.Timestamptz(6)
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(6)
+  readAt           DateTime? @map("read_at") @db.Timestamptz(6)
+  dedupeKey        String?   @unique @map("dedupe_key") @db.VarChar(160)
+  deliveryAttempts Int       @default(0) @map("delivery_attempts")
+  lastError        String    @default("") @map("last_error") @db.VarChar(500)
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId, scheduledAt(sort: Desc)])
+  @@index([userId, readAt, scheduledAt(sort: Desc)])
+  @@index([status, scheduledAt])
+  @@map("notifications")
 }
