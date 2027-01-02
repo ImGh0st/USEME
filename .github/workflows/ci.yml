@@ -33,7 +33,7 @@ jobs:
         run: npm test
 
   postgres-contract:
-    name: PostgreSQL migrations and Prisma schema
+    name: PostgreSQL, Prisma and production API integration
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -49,10 +49,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
 
     env:
       DATABASE_URL: postgresql://useme:useme_ci_password@localhost:5432/useme?schema=public
       PGPASSWORD: useme_ci_password
+      REDIS_URL: redis://127.0.0.1:6379
 
     steps:
       - name: Checkout source
@@ -85,6 +95,11 @@ jobs:
               --file="${migration}"
           done
 
+      - name: Seed the production service catalogue
+        run: |
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
+            --username=useme --dbname=useme --file=db/postgres/seeds/001_service_catalog.sql
+
       - name: Verify required database extensions and tables
         run: |
           psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
@@ -99,8 +114,20 @@ jobs:
                    OR to_regclass('public.ledger_journals') IS NULL
                    OR to_regclass('public.category_interest_requests') IS NULL
                    OR to_regclass('public.regional_preferences') IS NULL
-                   OR to_regclass('public.native_refresh_tokens') IS NULL THEN
+                   OR to_regclass('public.native_refresh_tokens') IS NULL
+                   OR to_regclass('public.auth_security_events') IS NULL THEN
                   RAISE EXCEPTION 'Required USEME tables are missing after migrations';
+                END IF;
+                IF NOT EXISTS (
+                  SELECT 1 FROM pg_constraint
+                  WHERE conname = 'fk_native_refresh_session'
+                    AND conrelid = 'public.native_refresh_tokens'::regclass
+                ) OR NOT EXISTS (
+                  SELECT 1 FROM pg_trigger
+                  WHERE tgname = 'trg_auth_security_events_append_only'
+                    AND NOT tgisinternal
+                ) THEN
+                  RAISE EXCEPTION 'Native session/audit integrity constraints are missing';
                 END IF;
                 IF NOT EXISTS (
                   SELECT 1 FROM pg_trigger
@@ -176,6 +203,88 @@ jobs:
 
       - name: Generate the typed Prisma 7 client
         run: npx prisma generate --config=prisma.config.mjs
+
+      - name: Install and compile the NestJS PostgreSQL API
+        working-directory: apps/api-production
+        run: npm install --no-audit --no-fund && npm run build
+
+      - name: Run production API unit and security tests
+        working-directory: apps/api-production
+        run: npm test
+
+      - name: Start PostgreSQL API and run live web/mobile workflows
+        working-directory: apps/api-production
+        env:
+          NODE_ENV: test
+          PORT: 4200
+          COOKIE_SECURE: false
+          REQUIRE_POLICY_ACCEPTANCE: true
+          SESSION_DAYS: 30
+        shell: bash
+        run: |
+          set -euo pipefail
+          node dist/main.js > /tmp/useme-production-api.log 2>&1 &
+          api_pid=$!
+          cleanup() {
+            kill "$api_pid" 2>/dev/null || true
+            wait "$api_pid" 2>/dev/null || true
+            cat /tmp/useme-production-api.log
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:4200/api/health/live >/dev/null; then
+              break
+            fi
+            if ! kill -0 "$api_pid" 2>/dev/null; then
+              cat /tmp/useme-production-api.log
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --silent --show-error --fail http://127.0.0.1:4200/api/health/ready
+          node test/live-smoke.mjs
+
+      - name: Verify native refresh audit is append-only in PostgreSQL
+        run: |
+          psql --no-psqlrc --set ON_ERROR_STOP=1 --host=127.0.0.1 \
+            --username=useme --dbname=useme --command="
+              DO \$\$
+              DECLARE
+                replay_event_id uuid;
+              BEGIN
+                SELECT id INTO replay_event_id
+                FROM auth_security_events
+                WHERE event_type = 'NATIVE_REFRESH_REUSE_DETECTED'
+                ORDER BY created_at DESC
+                LIMIT 1;
+
+                IF replay_event_id IS NULL THEN
+                  RAISE EXCEPTION 'Native refresh replay was not recorded';
+                END IF;
+
+                BEGIN
+                  UPDATE auth_security_events
+                  SET metadata = metadata
+                  WHERE id = replay_event_id;
+                  RAISE EXCEPTION 'Append-only trigger did not reject UPDATE';
+                EXCEPTION WHEN raise_exception THEN
+                  IF SQLERRM <> 'auth_security_events is append-only' THEN
+                    RAISE;
+                  END IF;
+                END;
+
+                BEGIN
+                  DELETE FROM auth_security_events
+                  WHERE id = replay_event_id;
+                  RAISE EXCEPTION 'Append-only trigger did not reject DELETE';
+                EXCEPTION WHEN raise_exception THEN
+                  IF SQLERRM <> 'auth_security_events is append-only' THEN
+                    RAISE;
+                  END IF;
+                END;
+              END
+              \$\$;
+            "
 
   mobile-client:
     name: Expo mobile typecheck and platform bundle export
