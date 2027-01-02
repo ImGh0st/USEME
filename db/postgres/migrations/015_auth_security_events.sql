@@ -18,6 +18,9 @@ BEGIN
 END;
 $$;
 
+CREATE INDEX IF NOT EXISTS idx_native_refresh_session_expiry
+  ON native_refresh_tokens(session_id, expires_at);
+
 CREATE INDEX IF NOT EXISTS idx_native_refresh_live_session
   ON native_refresh_tokens(session_id, expires_at)
   WHERE status = 'ACTIVE' AND revoked_at IS NULL;
