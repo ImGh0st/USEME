@@ -219,7 +219,8 @@ export class PaymentsService {
         provider: item.provider,
         createdAt: item.createdAt,
         updatedAt: item.updatedAt
-      }))
+      })),
+      onlineCheckoutAvailable: this.razorpay.isOrderCreationConfigured() && this.razorpay.isWebhookConfigured()
     };
   }
 
