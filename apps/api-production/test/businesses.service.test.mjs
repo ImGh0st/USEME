@@ -101,7 +101,7 @@ test('business owner can update company details after membership verification', 
   const updated = await service.update(USER_ID, BUSINESS_ID, { name: 'Renamed USEME Services' });
   assert.equal(updated.name, 'Renamed USEME Services');
   assert.equal(updated.membershipRole, 'OWNER');
-  assert.equal(queries.length, 2);
+  assert.equal(queries.length, 1);
 });
 
 test('business update requires at least one editable field', async () => {
