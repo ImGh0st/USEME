@@ -23,6 +23,7 @@ test('payment order uses the database-approved booking amount and exposes only t
   const prisma = {
     booking: { findUnique: async () => testBooking() },
     payment: {
+      aggregate: async () => ({ _sum: { amountMinor: 0n } }),
       findUnique: async () => null,
       findFirst: async () => null,
       create: async ({ data }) => {
@@ -226,4 +227,41 @@ test('checkout signature verification refuses a client-supplied different or inv
     /checkout signature is invalid/
   );
   assert.equal(transactionCalled, false);
+});
+
+
+test('subsequent payment orders charge only the unpaid balance after a captured payment', async () => {
+  let orderAmount;
+  let insertedAmount;
+  const prisma = {
+    booking: { findUnique: async () => testBooking() },
+    payment: {
+      aggregate: async () => ({ _sum: { amountMinor: 2500n } }),
+      findUnique: async () => null,
+      findFirst: async () => null,
+      create: async ({ data }) => {
+        insertedAmount = data.amountMinor;
+        return { id: 'payment-balance', ...data };
+      },
+      update: async ({ data }) => ({
+        id: 'payment-balance', amountMinor: insertedAmount, currency: 'INR', ...data
+      })
+    }
+  };
+  const gateway = new RazorpayGateway(
+    { keyId: 'rzp_test_public', keySecret: 'private-test-secret' },
+    async (_url, options) => {
+      orderAmount = JSON.parse(options.body).amount;
+      return new Response(JSON.stringify({
+        id: 'order_balance_1', amount: 6500, currency: 'INR', status: 'created'
+      }), { status: 200 });
+    }
+  );
+  const service = new PaymentsService(prisma, gateway);
+  const result = await service.createRazorpayOrder('customer-1', testBooking().id, {
+    idempotencyKey: 'customer:request:balance-001'
+  });
+  assert.equal(insertedAmount, 6500n);
+  assert.equal(orderAmount, 6500);
+  assert.equal(result.amountMinor, '6500');
 });
