@@ -11,7 +11,7 @@ const fail = (message, status = 400) => Object.assign(new Error(message), { stat
 const text = (v, label, max, required = false) => { const s = String(v ?? '').trim(); if (required && !s) throw fail(`${label} is required.`); if (s.length > max) throw fail(`${label} is too long.`); return s; };
 
 export function createWorkerProtectionService(db, { sensitiveDataKey = '' } = {}) {
-  if (!sensitiveDataKey || Buffer.byteLength(sensitiveDataKey, 'utf8') < 32) throw new Error('A SENSITIVE_DATA_KEY of at least 32 UTF-8 bytes is required for worker incident data encryption.');
+  if (!sensitiveDataKey || Buffer.byteLength(sensitiveDataKey, 'utf8') < 32 || /(?:development[_\\s-]?only|change[_\\s-]?before[_\\s-]?production|change[_\\s-]?me|replace[_\\s-]?me|placeholder|example|your[_\\s-]?secret)/i.test(sensitiveDataKey)) throw new Error('A real non-placeholder SENSITIVE_DATA_KEY of at least 32 UTF-8 bytes is required for worker incident data encryption.');
   const key = createHash('sha256').update(sensitiveDataKey, 'utf8').digest();
   function seal(value) {
     const iv = randomBytes(12);
