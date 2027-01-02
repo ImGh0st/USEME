@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
 import { Roles } from '../common/http/roles.decorator.js';
 import { RolesGuard } from '../common/http/roles.guard.js';
@@ -86,6 +86,7 @@ export class PoolController {
   }
 
   @Post('trips/:id/requests/:requestId/respond')
+  @HttpCode(200)
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('worker')
   async respond(
@@ -98,6 +99,7 @@ export class PoolController {
   }
 
   @Post('trips/:id/cancel')
+  @HttpCode(200)
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('worker')
   async cancel(
