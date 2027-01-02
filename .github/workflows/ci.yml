@@ -365,3 +365,4 @@ jobs:
           node test/ai-smoke.mjs
           node test/platform-operations-smoke.mjs
           node test/worker-protection-smoke.mjs
+          node test/revenue-rules-smoke.mjs
