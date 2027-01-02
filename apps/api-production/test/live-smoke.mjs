@@ -445,16 +445,27 @@ const opportunities = await opportunitiesResponse.json();
 assert.ok(opportunities.opportunities.some((item) => item.id === bookingId));
 assert.equal(JSON.stringify(opportunities).includes(bookingAddress), false, 'unassigned worker discovery must never reveal the exact address');
 
+const mismatchedCurrencyQuote = await get(`bookings/${bookingId}/offers`, {
+  method: 'POST',
+  headers: mobileHeaders,
+  body: JSON.stringify({
+    currency: 'USD',
+    lineItems: [{ itemType: 'LABOUR', description: 'Wrong currency', amountMinor: 1000, currency: 'USD' }]
+  })
+});
+assert.equal(mismatchedCurrencyQuote.status, 400, 'quote currency must match the booking currency');
+
 const quote = await get(`bookings/${bookingId}/offers`, {
   method: 'POST',
   headers: mobileHeaders,
   body: JSON.stringify({
+    currency: 'INR',
     message: 'Itemised test quotation',
     estimatedMinMinutes: 30,
     estimatedMaxMinutes: 60,
     lineItems: [
-      { itemType: 'LABOUR', description: 'Inspection and labour', amountMinor: 120000 },
-      { itemType: 'PARTS', description: 'Replacement part', amountMinor: 45000 }
+      { itemType: 'LABOUR', description: 'Inspection and labour', amountMinor: 120000, currency: 'INR' },
+      { itemType: 'PARTS', description: 'Replacement part', amountMinor: 45000, currency: 'INR' }
     ]
   })
 });
