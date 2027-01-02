@@ -242,7 +242,7 @@ export class AttachmentsService {
 
     try {
       const row = await this.prisma.$transaction(async (tx) => {
-        await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 1))', input.uploaderId);
+        await tx.$queryRawUnsafe('SELECT id::text AS id FROM users WHERE id = $1::uuid FOR UPDATE', input.uploaderId);
         const booking = await tx.booking.findUnique({
           where: { id: input.bookingId },
           select: { id: true, customerUserId: true, workerUserId: true, status: true }
