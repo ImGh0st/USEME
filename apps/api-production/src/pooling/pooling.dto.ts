@@ -17,7 +17,7 @@ export class CreatePoolVehicleDto {
 
 export class SubmitPoolVehicleDocumentDto {
   @IsIn(DOCUMENT_TYPES) documentType!: string;
-  @IsString() @Matches(/^vault:\/\/[A-Za-z0-9/_-]{10,140}$/)
+  @IsString() @MaxLength(72) @Matches(/^vault:\/\/[A-Za-z0-9/_-]{10,52}$/)
   privateVaultReference!: string;
   @IsOptional() @IsISO8601() expiresAt?: string;
 }
