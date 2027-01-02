@@ -60,14 +60,14 @@ export class PaymentsService {
         || existing.provider !== 'RAZORPAY') {
         throw new ConflictException('The idempotency key was already used for a different payment request.');
       }
-      if (existing.providerOrderId && ['ORDER_CREATED', 'CAPTURED'].includes(existing.status)) {
+      if (existing.providerOrderId && ['ORDER_CREATED', 'AUTHORIZED', 'CAPTURED'].includes(existing.status)) {
         return this.presentOrder(existing.id, existing.providerOrderId, existing.amountMinor, existing.currency, existing.status);
       }
       throw new ConflictException('This payment request is already being processed or failed. Use a new idempotency key after checking the booking payment status.');
     }
 
     const activePayment = await this.prisma.payment.findFirst({
-      where: { bookingId: booking.id, status: { in: ['ORDER_CREATING', 'ORDER_CREATED', 'CAPTURED'] } }
+      where: { bookingId: booking.id, status: { in: ['ORDER_CREATING', 'ORDER_CREATED', 'AUTHORIZED', 'CAPTURED'] } }
     });
     if (activePayment) {
       if (activePayment.status === 'CAPTURED') {
@@ -130,6 +130,57 @@ export class PaymentsService {
       currency,
       status,
       provider: 'RAZORPAY'
+    };
+  }
+
+  async verifyRazorpayCheckout(userId: string, bookingId: string, input: { paymentId: string; signature: string }) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { id: true, customerUserId: true }
+    });
+    if (!booking || booking.customerUserId !== userId) throw new NotFoundException('Booking not found.');
+
+    const payment = await this.prisma.payment.findFirst({
+      where: {
+        bookingId,
+        payerUserId: userId,
+        provider: 'RAZORPAY',
+        status: { in: ['ORDER_CREATED', 'AUTHORIZED', 'CAPTURED'] }
+      }
+    });
+    if (!payment || !payment.providerOrderId) throw new NotFoundException('A matching Razorpay order was not found.');
+    if (!this.razorpay.verifyCheckoutSignature(payment.providerOrderId, input.paymentId, input.signature)) {
+      throw new UnauthorizedException('Razorpay checkout signature is invalid.');
+    }
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.payment.findUnique({ where: { id: payment.id } });
+      if (!current || current.providerOrderId !== payment.providerOrderId
+        || !['ORDER_CREATED', 'AUTHORIZED', 'CAPTURED'].includes(current.status)) {
+        throw new ConflictException('The payment order is no longer available for checkout verification.');
+      }
+      if (current.providerPaymentId && current.providerPaymentId !== input.paymentId) {
+        throw new ConflictException('A different provider payment is already associated with this order.');
+      }
+      const nextStatus = current.status === 'ORDER_CREATED' ? 'AUTHORIZED' : current.status;
+      const updated = await tx.payment.update({
+        where: { id: current.id },
+        data: {
+          providerPaymentId: input.paymentId,
+          checkoutVerifiedAt: current.checkoutVerifiedAt ?? new Date(),
+          status: nextStatus
+        }
+      });
+      return { status: updated.status, verifiedAt: updated.checkoutVerifiedAt };
+    });
+
+    return {
+      verified: true,
+      paymentId: payment.id,
+      providerPaymentId: input.paymentId,
+      status: result.status,
+      captured: result.status === 'CAPTURED',
+      verifiedAt: result.verifiedAt
     };
   }
 
@@ -201,7 +252,7 @@ export class PaymentsService {
       if (!current) return { updated: false, status: 'MISSING' };
       if (current.status === 'CAPTURED') return { updated: false, status: 'CAPTURED' };
       if (current.status === 'FAILED' && nextStatus === 'FAILED') return { updated: false, status: 'FAILED' };
-      if (current.status !== 'ORDER_CREATED') return { updated: false, status: current.status };
+      if (!['ORDER_CREATED', 'AUTHORIZED'].includes(current.status)) return { updated: false, status: current.status };
 
       await tx.payment.update({
         where: { id: current.id },
