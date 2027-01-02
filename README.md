@@ -126,4 +126,4 @@ The shared operations layer includes partner and verification workflows, encrypt
 
 ## Publish the repository from Android
 
-For a history-preserving upload from an Android phone, follow [`docs/GITHUB_UPLOAD_FROM_ANDROID.md`](docs/TERMUX_GITHUB_UPLOAD.md) and run `bash scripts/publish-repository-from-android.sh` from the cloned repository. Keep the GitHub repository private until legal ownership and third-party licence reviews are complete. Never commit `.env`, API keys, private keys, production databases or customer uploads.
+For a history-preserving upload from an Android phone, follow [`docs/GITHUB_UPLOAD_FROM_ANDROID.md`](docs/GITHUB_UPLOAD_FROM_ANDROID.md) and run `bash scripts/publish-repository-from-android.sh` from the cloned repository. Keep the GitHub repository private until legal ownership and third-party licence reviews are complete. Never commit `.env`, API keys, private keys, production databases or customer uploads.
