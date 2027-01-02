@@ -392,6 +392,10 @@ assert.equal(customerDetail.status, 200);
 const customerBooking = await customerDetail.json();
 assert.equal(customerBooking.booking.serviceAddress, bookingAddress);
 assert.equal(customerBooking.booking.offers.length, 1);
+assert.equal(customerBooking.booking.categoryName, bookableCategory.name);
+assert.equal(customerBooking.booking.relation, 'CUSTOMER');
+assert.equal(customerBooking.booking.workerUserId, null);
+assert.equal(customerBooking.booking.offers[0].workerName, 'Smoke Test Worker');
 
 const accept = await get(`bookings/${bookingId}/select-offer`, {
   method: 'POST',
@@ -401,6 +405,16 @@ const accept = await get(`bookings/${bookingId}/select-offer`, {
 assert.equal(accept.status, 201);
 const assigned = await accept.json();
 assert.equal(assigned.selection.status, 'CONFIRMED');
+
+const assignedCustomerDetail = await get(`bookings/${bookingId}`, { headers: { cookie: customerCookie } });
+assert.equal(assignedCustomerDetail.status, 200);
+const assignedCustomerPayload = await assignedCustomerDetail.json();
+assert.equal(assignedCustomerPayload.booking.relation, 'CUSTOMER');
+assert.equal(assignedCustomerPayload.booking.workerUserId, assigned.selection.workerUserId);
+assert.ok(assignedCustomerPayload.booking.workerName);
+const customerPaymentsResponse = await get(`bookings/${bookingId}/payments`, { headers: { cookie: customerCookie } });
+assert.equal(customerPaymentsResponse.status, 200);
+assert.deepEqual((await customerPaymentsResponse.json()).payments, []);
 
 const assignedWorkerBookingListResponse = await get('bookings', { headers: mobileHeaders });
 assert.equal(assignedWorkerBookingListResponse.status, 200);
@@ -422,6 +436,8 @@ assert.equal(finalBooking.status, 200);
 const finalPayload = await finalBooking.json();
 assert.equal(finalPayload.booking.status, 'COMPLETED');
 assert.equal(finalPayload.booking.serviceAddress, bookingAddress);
+assert.equal(finalPayload.booking.relation, 'WORKER');
+assert.equal(finalPayload.booking.workerUserId, assigned.selection.workerUserId);
 
 const logout = await get('auth/logout', {
   method: 'POST',
