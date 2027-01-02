@@ -3,12 +3,14 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException
 } from '@nestjs/common';
-import { randomBytes, randomUUID, createHash, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
+import { randomBytes, randomUUID, createHash, createHmac, timingSafeEqual, scrypt as scryptCallback } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import { promisify } from 'node:util';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { sealSensitiveText } from '../security/sensitive-encryption.js';
 import { RegisterDto, LoginDto } from './auth.dto.js';
 
 const scrypt = promisify(scryptCallback);
@@ -42,6 +44,14 @@ function tokenHash(token: string) {
 
 function addressHash(address: string) {
   return Uint8Array.from(createHash('sha256').update(address).digest());
+}
+
+function phoneFingerprint(phoneE164: string): string {
+  const key = process.env.SENSITIVE_DATA_KEY?.trim() ?? '';
+  if (Buffer.byteLength(key, 'utf8') < 24) {
+    throw new ServiceUnavailableException('Secure phone-number handling is not configured.');
+  }
+  return createHmac('sha256', key).update(phoneE164, 'utf8').digest('hex');
 }
 
 async function hashPassword(password: string): Promise<string> {
@@ -167,7 +177,9 @@ export class AuthService {
       const result = await this.prisma.$transaction(async (tx) => {
         const created = await tx.user.create({
           data: {
-            email, phoneE164: input.phoneE164, displayName: input.displayName.trim(), passwordHash, activeRole: role,
+            email, phoneE164: null,
+            ...(input.phoneE164 ? { phoneEncrypted: Buffer.from(sealSensitiveText(input.phoneE164), 'utf8'), phoneFingerprint: phoneFingerprint(input.phoneE164) } : {}),
+            displayName: input.displayName.trim(), passwordHash, activeRole: role,
             roles: { create: roles.map((item) => ({ role: item })) },
             ...(role === 'worker' ? { workerProfile: { create: { headline: 'Independent service professional' } } } : {})
           }
@@ -175,7 +187,7 @@ export class AuthService {
         if (role === 'business') {
           await tx.business.create({
             data: {
-              name: input.businessName!.trim(), email, phoneE164: input.phoneE164,
+              name: input.businessName!.trim(), email, phoneE164: null,
               creator: { connect: { id: created.id } },
               memberships: { create: { role: 'OWNER', user: { connect: { id: created.id } } } }
             }
