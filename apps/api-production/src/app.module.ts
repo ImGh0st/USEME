@@ -7,6 +7,7 @@ import { AccountsModule } from './accounts/accounts.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { WorkersModule } from './workers/workers.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+import { NeedsModule } from './needs/needs.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -19,7 +20,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     AccountsModule,
     CatalogModule,
     WorkersModule,
-    BookingsModule
+    BookingsModule,
+    NeedsModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })
