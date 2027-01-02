@@ -15,7 +15,11 @@ const future = (v) => { const d = new Date(v ?? ''); if (!Number.isFinite(d.getT
 const norm = (v) => String(v ?? '').trim().toLocaleLowerCase('en-IN');
 
 export function createPoolingService(db, { sensitiveDataKey = 'DEVELOPMENT-ONLY-KEY-CHANGE-BEFORE-PRODUCTION' } = {}) {
-  const key = createHash('sha256').update(String(sensitiveDataKey)).digest();
+  const configuredKey = String(sensitiveDataKey ?? '');
+  if (Buffer.byteLength(configuredKey, 'utf8') < 32) {
+    throw new Error('A SENSITIVE_DATA_KEY of at least 32 UTF-8 bytes is required for pooling records.');
+  }
+  const key = createHash('sha256').update(configuredKey, 'utf8').digest();
   const seal = (plain) => { const iv = Buffer.from(randomUUID().replaceAll('-', '').slice(0, 24), 'hex'); const c = createCipheriv('aes-256-gcm', key, iv); const body = Buffer.concat([c.update(String(plain), 'utf8'), c.final()]); return `${iv.toString('base64url')}.${c.getAuthTag().toString('base64url')}.${body.toString('base64url')}`; };
   const fingerprint = (plain) => createHmac('sha256', key).update(String(plain)).digest('hex');
 
