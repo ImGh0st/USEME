@@ -39,7 +39,7 @@ assert.ok(cookie?.includes('useme_session='));
 const businessCapability = await request('me/roles', {
   method: 'POST',
   headers: { ...headers, cookie },
-  body: JSON.stringify({ role: 'business' })
+  body: JSON.stringify({ role: 'business', businessName: 'Platform Operations Smoke Business' })
 });
 assert.equal(businessCapability.status, 201);
 assert.ok((await businessCapability.json()).user.roles.includes('business'));
