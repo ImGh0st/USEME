@@ -1,4 +1,4 @@
-const state = { user: null, preferences: null, categories: [], view: 'home', authMode: 'login', pendingCategory: null, pendingIntent: null, filter: '', pendingUploadBookingId: null, pendingUploadRemainingFiles: null, pendingUploadOptions: null };
+const state = { user: null, preferences: null, categories: [], view: 'home', authMode: 'login', pendingCategory: null, pendingIntent: null, filter: '', pendingUploadBookingId: null, pendingUploadRemainingFiles: null, pendingUploadOptions: null, activeConversation: null, activeConversationStream: null };
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const currencyPrecision = (currency) => new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
@@ -364,7 +364,8 @@ function mountPage(title, subtitle, content) {
   panel.classList.remove('hidden');
 }
 async function renderBookings() {
-  mountPage('Your activity', 'Requests, quotations and jobs connected to your account.', '<div class="activity-list" id="activity-list"><div class="panel-empty">Loading your activity…</div></div>');
+  closeConversationStream();
+  mountPage('Your activity', 'Requests, quotations and jobs connected to your account.', '<div class="job-actions"><button data-action="load-notifications">Notifications</button></div><div id="notification-panel"></div><div class="activity-list" id="activity-list"><div class="panel-empty">Loading your activity…</div></div>');
   try {
     const { bookings } = await api('/api/bookings');
     const details = await Promise.all(bookings.map((booking) => api(`/api/bookings/${booking.id}`).then((result) => result.booking).catch(() => booking)));
@@ -382,12 +383,96 @@ async function renderBookings() {
       const reviews = (booking.reviews || []).map((review) => `<small>★ ${review.overallRating}/5 · ${escapeHtml(review.reviewerName)}: ${escapeHtml(review.comment || 'Rating submitted')}</small>`).join('');
       const attachments = renderEvidenceGallery(booking.attachments || []);
       const privateCall = booking.workerUserId && ['CONFIRMED','EN_ROUTE','ARRIVED','INSPECTION','AWAITING_APPROVAL','IN_PROGRESS'].includes(booking.status) ? `<div class="job-actions"><button data-action="private-call" data-booking="${booking.id}">Call through USEME · number hidden</button></div>` : '';
+      const chatAction = booking.workerName && booking.relation !== 'QUOTED' ? `<div class="job-actions"><button data-action="open-conversation" data-booking="${booking.id}" data-title="${escapeHtml(booking.title)}">Open private messages</button></div>` : '';
       const reviewedByMe = (booking.reviews || []).some((review) => review.reviewerUserId === state.user.id);
       const reviewForm = booking.status === 'COMPLETED' && !reviewedByMe ? `<form class="review-form opportunity-form" data-booking="${booking.id}"><select name="rating" required><option value="">Rate the experience</option><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Okay</option><option value="2">2 — Poor</option><option value="1">1 — Very poor</option></select><input name="comment" placeholder="Optional feedback" maxlength="2000"><button type="submit">Submit review</button></form>` : '';
-      return `<article class="activity-card"><div><strong>${escapeHtml(booking.title)}</strong><small>${escapeHtml(booking.categoryName)} · ${escapeHtml(booking.serviceAddress || 'Address private')} · ${new Date(booking.createdAt).toLocaleDateString('en-IN')}</small>${booking.workerName ? `<small>Assigned provider: ${escapeHtml(booking.workerName)}</small>` : ''}${offerHtml}${changeHtml}${attachments}${privateCall}${reviews}${workerActions}${cancelAction}${reviewForm}</div><span class="status-pill">${escapeHtml(booking.status.replaceAll('_', ' '))}</span></article>`;
+      return `<article class="activity-card"><div><strong>${escapeHtml(booking.title)}</strong><small>${escapeHtml(booking.categoryName)} · ${escapeHtml(booking.serviceAddress || 'Address private')} · ${new Date(booking.createdAt).toLocaleDateString('en-IN')}</small>${booking.workerName ? `<small>Assigned provider: ${escapeHtml(booking.workerName)}</small>` : ''}${offerHtml}${changeHtml}${attachments}${privateCall}${chatAction}${reviews}${workerActions}${cancelAction}${reviewForm}</div><span class="status-pill">${escapeHtml(booking.status.replaceAll('_', ' '))}</span></article>`;
     }).join('');
   } catch (error) { $('#activity-list').innerHTML = `<div class="panel-empty">${escapeHtml(error.message)}</div>`; }
 }
+function closeConversationStream() {
+  if (state.activeConversationStream) {
+    state.activeConversationStream.close();
+    state.activeConversationStream = null;
+  }
+  state.activeConversation = null;
+}
+
+async function refreshConversationMessages(bookingId = state.activeConversation) {
+  if (!bookingId || bookingId !== state.activeConversation) return;
+  const result = await api(\`/api/bookings/\${bookingId}/conversation/messages?limit=50\`);
+  if (bookingId !== state.activeConversation) return;
+  const list = $('#conversation-messages');
+  if (list) {
+    list.innerHTML = result.messages.length ? result.messages.map((message) => {
+      const own = message.senderUserId === state.user?.id;
+      return \`<article class="conversation-message \${own ? 'conversation-message-own' : ''}"><strong>\${own ? 'You' : escapeHtml(message.senderName)}</strong><p>\${escapeHtml(message.body)}</p><small>\${new Date(message.createdAt).toLocaleString()}</small></article>\`;
+    }).join('') : '<div class="panel-empty">No messages yet. Start the conversation with the assigned participant.</div>';
+  }
+  await api(\`/api/bookings/\${bookingId}/conversation/read\`, { method: 'PATCH' });
+}
+
+async function openBookingConversation(bookingId, title) {
+  closeConversationStream();
+  state.activeConversation = bookingId;
+  let panel = $('#booking-conversation');
+  if (!panel) {
+    panel = document.createElement('section');
+    panel.id = 'booking-conversation';
+    panel.className = 'booking-conversation';
+    $('#dynamic-page').append(panel);
+  }
+  panel.innerHTML = \`<div class="conversation-heading"><div><div class="eyebrow muted-eyebrow">PRIVATE BOOKING CHAT</div><h2>\${escapeHtml(title || 'Booking conversation')}</h2><p>Only the customer and assigned worker can read these messages.</p></div><button class="button button-outline" data-action="close-conversation">Close</button></div><div id="conversation-messages" class="conversation-messages"><div class="panel-empty">Opening private conversation…</div></div><div class="conversation-compose"><textarea id="conversation-draft" maxlength="4000" placeholder="Write a message to the assigned participant…" rows="3"></textarea><div class="job-actions"><button data-action="refresh-conversation">Refresh messages</button><button class="button button-primary" data-action="send-conversation" data-booking="\${bookingId}">Send message</button></div></div><small class="conversation-disclosure">Do not send passwords, payment credentials or identity documents.</small>\`;
+  try {
+    await api(\`/api/bookings/\${bookingId}/conversation\`);
+    await refreshConversationMessages(bookingId);
+    if (typeof EventSource === 'function') {
+      const stream = new EventSource(\`/api/bookings/\${bookingId}/conversation/stream\`);
+      stream.onmessage = () => { void refreshConversationMessages(bookingId).catch(() => undefined); };
+      stream.onerror = () => { stream.close(); if (state.activeConversationStream === stream) state.activeConversationStream = null; };
+      state.activeConversationStream = stream;
+    }
+  } catch (error) {
+    const list = $('#conversation-messages');
+    if (list) list.innerHTML = \`<div class="panel-empty">\${escapeHtml(error.message)}</div>\`;
+  }
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function sendConversationMessage(bookingId) {
+  if (!bookingId || bookingId !== state.activeConversation) return;
+  const input = $('#conversation-draft');
+  const body = input?.value.trim() || '';
+  if (!body) { toast('Write a message first.'); return; }
+  if (body.length > 4000) { toast('Messages must be 4,000 characters or fewer.'); return; }
+  const button = document.querySelector('[data-action="send-conversation"]');
+  if (button) { button.disabled = true; button.textContent = 'Sending…'; }
+  try {
+    const dedupeKey = 'web:' + Date.now() + ':' + Math.random().toString(36).slice(2, 12);
+    await api(\`/api/bookings/\${bookingId}/conversation/messages\`, { method: 'POST', body: JSON.stringify({ body, dedupeKey }) });
+    if (input) input.value = '';
+    await refreshConversationMessages(bookingId);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'Send message'; }
+  }
+}
+
+async function loadNotifications() {
+  const panel = $('#notification-panel');
+  if (!panel) return;
+  panel.innerHTML = '<div class="panel-empty">Loading notifications…</div>';
+  try {
+    const [inbox, count] = await Promise.all([
+      api('/api/notifications?limit=50'),
+      api('/api/notifications/unread-count')
+    ]);
+    const title = \`<div class="notification-heading"><h3>Notifications</h3><span>\${count.unreadCount} unread</span></div>\`;
+    panel.innerHTML = title + (inbox.notifications.length ? inbox.notifications.map((item) => \`<article class="notification-item"><div><strong>\${escapeHtml(item.templateKey.replaceAll('_', ' ').toLowerCase())}</strong><small>\${new Date(item.createdAt).toLocaleString()}</small></div>\${item.readAt ? '<span class="notification-read">Read</span>' : \`<button data-action="mark-notification-read" data-notification="\${item.id}">Mark read</button>\`}</article>\`).join('') : '<div class="panel-empty">No notifications yet.</div>');
+  } catch (error) {
+    panel.innerHTML = \`<div class="panel-empty">\${escapeHtml(error.message)}</div>\`;
+  }
+}
+
 async function renderWorker() {
   if (!(await ensureRole('worker'))) return;
   mountPage('Your skills. Your opportunities.', 'Choose the work you want, quote clearly, and build a real work history.', `<div class="admin-panel-card"><h3>Your service profile</h3><form id="worker-profile-form"><label class="form-label">Profile headline</label><input class="form-input" name="headline" maxlength="100" value="${escapeHtml(state.user.workerProfile?.headline || 'Independent service professional')}"><label class="form-label">About your experience</label><textarea class="form-input" name="bio" rows="2" maxlength="1000" placeholder="Tell customers about your practical experience.">${escapeHtml(state.user.workerProfile?.bio || '')}</textarea><label class="form-label">Years of experience</label><input class="form-input" name="experienceYears" type="number" min="0" max="80" value="${Number(state.user.workerProfile?.experienceYears) || 0}"><label class="form-label">Services you provide</label><div class="skill-picks">${serviceLeafCategories().filter((c) => c.availabilityStatus === 'AVAILABLE').map((c) => `<label class="skill-pick"><input type="checkbox" name="profileCategory" value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</label>`).join('')}</div><button class="button button-primary" type="submit">Save my profile</button></form></div><div class="section-heading" style="margin-top:35px"><div><div class="eyebrow muted-eyebrow">MATCHED REQUESTS</div><h2>Work opportunities</h2><p>Requests in categories you offer. Only real posted requests are shown.</p></div></div><div id="opportunity-list" class="activity-list"><div class="panel-empty">Finding suitable requests…</div></div>`);
@@ -459,6 +544,12 @@ document.addEventListener('click', async (event) => {
         if (button) { button.disabled = false; button.textContent = 'Improve request wording with AI'; }
       }
     }
+    if (action === 'open-conversation') await openBookingConversation(button.dataset.booking, button.dataset.title);
+    if (action === 'close-conversation') { closeConversationStream(); $('#booking-conversation')?.remove(); }
+    if (action === 'refresh-conversation') await refreshConversationMessages();
+    if (action === 'send-conversation') await sendConversationMessage(button.dataset.booking);
+    if (action === 'load-notifications') await loadNotifications();
+    if (action === 'mark-notification-read') { await api(`/api/notifications/${button.dataset.notification}/read`, { method: 'PATCH' }); await loadNotifications(); }
     if (action === 'private-call') {
       const result = await api(`/api/bookings/${button.dataset.booking}/calls`, { method: 'POST', body: JSON.stringify({}) });
       toast(`Private call requested. USEME call reference ${result.call.sessionId.slice(0, 8)}. Personal numbers stay hidden.`);
