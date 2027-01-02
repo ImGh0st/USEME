@@ -390,6 +390,7 @@ model Payment {
   status              String
   idempotencyKey      String   @unique @map("idempotency_key")
   webhookVerifiedAt   DateTime? @map("webhook_verified_at") @db.Timestamptz(6)
+  checkoutVerifiedAt  DateTime? @map("checkout_verified_at") @db.Timestamptz(6)
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   booking             Booking  @relation(fields: [bookingId], references: [id])
