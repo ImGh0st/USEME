@@ -29,6 +29,30 @@ const owner = await register('notifications-owner-' + suffix + '@example.test', 
 const other = await register('notifications-other-' + suffix + '@example.test', 'Notification Inbox Other');
 const ownerHeaders = { ...headers, cookie: owner.cookie };
 const otherHeaders = { ...headers, cookie: other.cookie };
+const categoryPool = new Pool({ connectionString: process.env.DATABASE_URL });
+let categoryId;
+try {
+  const category = await categoryPool.query(
+    "SELECT id FROM service_categories WHERE active = true AND launch_status = 'AVAILABLE' ORDER BY sort_order, name LIMIT 1"
+  );
+  assert.equal(category.rowCount, 1);
+  categoryId = category.rows[0].id;
+} finally {
+  await categoryPool.end();
+}
+const bookingCreated = await request('bookings', {
+  method: 'POST',
+  headers: ownerHeaders,
+  body: JSON.stringify({
+    categoryId,
+    title: 'Notification producer smoke booking',
+    description: 'Synthetic booking to verify the booking-created notification producer.',
+    serviceAddress: 'Synthetic service area, CI only',
+    urgency: 'NORMAL'
+  })
+});
+assert.equal(bookingCreated.status, 201);
+const booking = (await bookingCreated.json()).booking;
 const dedupeKey = 'ci-notification-smoke:' + suffix;
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 let notificationId;
@@ -46,6 +70,8 @@ const initialList = await request('notifications?limit=25', { headers: ownerHead
 assert.equal(initialList.status, 200);
 const items = (await initialList.json()).notifications;
 assert.ok(items.some((item) => item.id === notificationId));
+const createdBookingNotification = items.find((item) => item.templateKey === 'BOOKING_CREATED' && item.payload.bookingId === booking.id);
+assert.ok(createdBookingNotification, 'creating a booking must persist an in-app customer notification');
 const item = items.find((entry) => entry.id === notificationId);
 assert.equal(item.templateKey, 'BOOKING_STATUS_CHANGED');
 assert.equal(item.payload.status, 'CONFIRMED');
