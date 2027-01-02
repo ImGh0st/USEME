@@ -331,6 +331,11 @@ jobs:
           COOKIE_SECURE: false
           REQUIRE_POLICY_ACCEPTANCE: true
           SESSION_DAYS: 30
+          AI_PROVIDER_API_KEY: ""
+          AI_MODEL: ""
+          AI_ENDPOINT: https://api.openai.com/v1/responses
+          AI_ALLOWED_ENDPOINT_HOSTS: api.openai.com
+          AI_REQUEST_TIMEOUT_MS: 20000
         shell: bash
         run: |
           set -euo pipefail
@@ -356,3 +361,4 @@ jobs:
           node test/live-smoke.mjs
           node test/needs-middlemanship-smoke.mjs
           node test/admin-smoke.mjs
+          node test/ai-smoke.mjs
