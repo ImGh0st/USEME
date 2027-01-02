@@ -21,6 +21,7 @@ import { PrivateConnectModule } from './private-connect/private-connect.module.j
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { MapsModule } from './maps/maps.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -47,7 +48,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     PrivateConnectModule,
     NotificationsModule,
     ConversationsModule,
-    PaymentsModule
+    PaymentsModule,
+    MapsModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })
