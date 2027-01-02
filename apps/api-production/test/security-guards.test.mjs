@@ -74,9 +74,9 @@ test('rate limiter returns HTTP 429 after the authentication threshold', async (
   const redis = { incrementWindow: async (_key, ttl) => { assert.equal(ttl, 900); return ++count; } };
   const guard = new RateLimitGuard(redis);
   const request = {
-    originalUrl: '/api/auth/refresh?source=test',
-    path: '/api/auth/refresh',
-    route: { path: '/auth/refresh' },
+    originalUrl: '/api/auth/native/refresh?source=test',
+    path: '/api/auth/native/refresh',
+    route: { path: '/auth/native/refresh' },
     ip: '192.0.2.25',
     socket: { remoteAddress: '192.0.2.25' },
     headers: {}
