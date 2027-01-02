@@ -383,7 +383,7 @@ async function renderBookings() {
       const paymentRows = paymentData?.payments || [];
       const capturedMinor = paymentRows.filter((item) => item.status === 'CAPTURED')
         .reduce((total, item) => total + BigInt(item.amountMinor || '0'), 0n);
-      const approvedMinor = typeof booking.agreedAmountMinor === 'string' && /^\\d+$/.test(booking.agreedAmountMinor)
+      const approvedMinor = typeof booking.agreedAmountMinor === 'string' && /^\d+$/.test(booking.agreedAmountMinor)
         ? BigInt(booking.agreedAmountMinor)
         : Number.isSafeInteger(booking.agreedAmountMinor) ? BigInt(booking.agreedAmountMinor) : 0n;
       const dueMinor = approvedMinor > capturedMinor ? approvedMinor - capturedMinor : 0n;
