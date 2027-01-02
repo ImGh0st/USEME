@@ -15,6 +15,11 @@ services:
       TRUST_PROXY: "true"
       REQUIRE_POLICY_ACCEPTANCE: "true"
       PRIVATE_ATTACHMENT_DIR: /var/lib/useme/private-attachments
+      SENSITIVE_DATA_KEY: ${SENSITIVE_DATA_KEY:?Set SENSITIVE_DATA_KEY to a random secret of at least 24 bytes}
+      CALL_BRIDGE_PROVIDER: ${CALL_BRIDGE_PROVIDER:-}
+      CALL_BRIDGE_ADAPTER_URL: ${CALL_BRIDGE_ADAPTER_URL:-}
+      CALL_BRIDGE_SECRET: ${CALL_BRIDGE_SECRET:-}
+      CALL_SESSION_MINUTES: ${CALL_SESSION_MINUTES:-20}
     depends_on:
       postgres:
         condition: service_healthy

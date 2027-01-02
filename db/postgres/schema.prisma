@@ -15,6 +15,8 @@ model User {
   email               String               @unique @db.Citext
   phoneE164           String?              @unique @map("phone_e164")
   phoneVerifiedAt     DateTime?            @map("phone_verified_at") @db.Timestamptz(6)
+  phoneEncrypted      Bytes?               @map("phone_e164_encrypted")
+  phoneFingerprint    String?              @unique @map("phone_fingerprint") @db.Char(64)
   displayName         String               @map("display_name") @db.VarChar(80)
   passwordHash        String               @map("password_hash")
   status              String               @default("ACTIVE")
@@ -505,7 +507,9 @@ model BookingCallEvent {
 model PhoneVerificationChallenge {
   id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId            String   @map("user_id") @db.Uuid
-  phoneE164         String   @map("phone_e164") @db.VarChar(16)
+  phoneE164         String?  @map("phone_e164") @db.VarChar(16)
+  phoneEncrypted    Bytes?   @map("phone_e164_encrypted")
+  phoneFingerprint  String?  @map("phone_fingerprint") @db.Char(64)
   provider          String   @db.VarChar(40)
   providerReference String   @map("provider_reference") @db.VarChar(200)
   status            String
@@ -515,7 +519,7 @@ model PhoneVerificationChallenge {
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt(sort: Desc)])
-  @@index([phoneE164, createdAt(sort: Desc)])
+  @@index([phoneFingerprint, createdAt(sort: Desc)])
   @@index([status, expiresAt])
   @@map("phone_verification_challenges")
 }

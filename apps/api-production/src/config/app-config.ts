@@ -19,6 +19,10 @@ export interface AppConfig {
   aiTimeoutMs: number;
   sensitiveDataKey: string;
   privateAttachmentDir: string;
+  callBridgeProvider: string;
+  callBridgeAdapterUrl: string;
+  callBridgeSecret: string;
+  callSessionMinutes: number;
 }
 
 function required(name: string): string {
@@ -152,6 +156,33 @@ export function loadAppConfig(): AppConfig {
     throw new InternalServerErrorException('AI_REQUEST_TIMEOUT_MS must be an integer from 1000 through 60000.');
   }
 
+  const callBridgeProvider = (process.env.CALL_BRIDGE_PROVIDER?.trim() ?? '').toLowerCase();
+  const callBridgeAdapterUrlRaw = process.env.CALL_BRIDGE_ADAPTER_URL?.trim() ?? '';
+  const callBridgeSecret = process.env.CALL_BRIDGE_SECRET?.trim() ?? '';
+  const callSessionMinutes = Number(process.env.CALL_SESSION_MINUTES ?? 20);
+  if (!Number.isInteger(callSessionMinutes) || callSessionMinutes < 5 || callSessionMinutes > 30) {
+    throw new InternalServerErrorException('CALL_SESSION_MINUTES must be an integer from 5 through 30.');
+  }
+  if (Boolean(callBridgeAdapterUrlRaw) !== Boolean(callBridgeSecret)) {
+    throw new InternalServerErrorException('CALL_BRIDGE_ADAPTER_URL and CALL_BRIDGE_SECRET must be configured together.');
+  }
+  if (callBridgeAdapterUrlRaw) {
+    if (!/^[a-z0-9_-]{2,40}$/.test(callBridgeProvider)) {
+      throw new InternalServerErrorException('CALL_BRIDGE_PROVIDER must be a simple provider identifier when a call bridge is configured.');
+    }
+    let callBridgeUrl: URL;
+    try { callBridgeUrl = new URL(callBridgeAdapterUrlRaw); }
+    catch { throw new InternalServerErrorException('CALL_BRIDGE_ADAPTER_URL must be a valid public HTTPS URL.'); }
+    const host = callBridgeUrl.hostname.toLowerCase();
+    if (callBridgeUrl.protocol !== 'https:' || callBridgeUrl.username || callBridgeUrl.password || callBridgeUrl.search || callBridgeUrl.hash
+      || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')
+      || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+      throw new InternalServerErrorException('CALL_BRIDGE_ADAPTER_URL must be HTTPS on a public hostname without credentials, query parameters or a fragment.');
+    }
+    if (Buffer.byteLength(callBridgeSecret, 'utf8') < 32) {
+      throw new InternalServerErrorException('CALL_BRIDGE_SECRET must be at least 32 bytes.');
+    }
+  }
   const sensitiveDataKey = process.env.SENSITIVE_DATA_KEY?.trim() ?? '';
   const configuredAttachmentDir = process.env.PRIVATE_ATTACHMENT_DIR?.trim() ?? '';
   const privateAttachmentDir = configuredAttachmentDir || (nodeEnv === 'production' ? '' : join(tmpdir(), 'useme-private-attachments'));
@@ -178,7 +209,11 @@ export function loadAppConfig(): AppConfig {
     aiAllowedEndpointHosts,
     aiTimeoutMs,
     sensitiveDataKey,
-    privateAttachmentDir: resolve(privateAttachmentDir)
+    privateAttachmentDir: resolve(privateAttachmentDir),
+    callBridgeProvider: callBridgeAdapterUrlRaw ? callBridgeProvider : 'UNCONFIGURED',
+    callBridgeAdapterUrl: callBridgeAdapterUrlRaw.replace(/\/$/, ''),
+    callBridgeSecret,
+    callSessionMinutes
   };
 }
 
