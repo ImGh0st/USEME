@@ -61,3 +61,19 @@ test('Razorpay webhook HMAC verification accepts exact raw bytes and rejects tam
   assert.equal(gateway.verifyWebhookSignature(rawBody, 'invalid'), false);
   assert.equal(new RazorpayGateway({ webhookSecret: '' }).verifyWebhookSignature(rawBody, signature), false);
 });
+
+
+test('checkout signature is verified from the exact stored order ID and payment ID', () => {
+  const secret = 'checkout_secret';
+  const orderId = 'order_test_456';
+  const paymentId = 'pay_test_456';
+  const signature = createHmac('sha256', secret).update(orderId + '|' + paymentId).digest('hex');
+  const gateway = new RazorpayGateway({ keyId: 'rzp_test', keySecret: secret });
+
+  assert.equal(gateway.verifyCheckoutSignature(orderId, paymentId, signature), true);
+  assert.equal(gateway.verifyCheckoutSignature('order_other', paymentId, signature), false);
+  assert.equal(gateway.verifyCheckoutSignature(orderId, 'pay_other', signature), false);
+  assert.equal(gateway.verifyCheckoutSignature(orderId, paymentId, 'invalid'), false);
+  assert.equal(new RazorpayGateway({ keyId: 'rzp_test', keySecret: '' })
+    .verifyCheckoutSignature(orderId, paymentId, signature), false);
+});
