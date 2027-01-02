@@ -40,6 +40,17 @@ Base path: `/api`. JSON request and response bodies. Browser mutations require `
 | PATCH | `/admin/categories/{id}/launch-status` | Admin | Change a service activation gate with mandatory review note |
 | PATCH | `/admin/category-interests/{id}` | Admin | Update a customer interest status with audit note |
 
+## PostgreSQL draft API additions — Google Routes (PR #21 only)
+
+| Method | Endpoint | Access | Behaviour |
+|---|---|---|---|
+| GET | `/maps/capabilities` | Session | Reports whether server-side Google Routes requests are configured; it never exposes the API key. |
+| POST | `/maps/routes/compute` | Session | Computes a route from validated origin/destination coordinates using the selected travel mode and optional avoid-toll/highway/ferry modifiers. Requires `consentToShareLocationWithGoogle: true` on each request. |
+
+Required server-only variable: `GOOGLE_MAPS_API_KEY`. Restrict the key to the Routes API and the backend's allowed egress/IP. The adapter requests only distance, duration, static duration and encoded polyline fields, uses a 15-second timeout, does not persist coordinates and returns the required Google attribution string. The feature is unavailable until the key, Routes API and billing are enabled. Two-wheeler coverage and other travel modes depend on Google regional availability.
+
+This does **not** implement map rendering, web/native Maps SDKs, geocoding, live/on-duty worker GPS, background tracking, turn-by-turn navigation, vehicle-specific restrictions or a production location-consent control centre. It is a backend route-calculation adapter, not a live maps launch.
+
 ## Registration request
 
 ```json
