@@ -344,7 +344,7 @@ Messages are booking-scoped, stored encrypted at rest by the API, and only the c
 
 | Method | Endpoint | Access | Behaviour |
 |---|---|---|---|
-| GET | `/bookings/{id}/payments` | Booking customer or assigned worker | Returns payment status history without provider secrets. |
+| GET | `/bookings/{id}/payments` | Booking customer or assigned worker | Returns payment status history without provider secrets, plus `onlineCheckoutAvailable`; the web client must not show a payment action unless this is `true`. |
 | POST | `/bookings/{id}/payments/razorpay-order` | Booking customer | Creates an INR provider order for the unpaid balance of the persisted, customer-approved amount; requires an assigned worker, safe amount, server-side key ID/secret and idempotency key. |
 | POST | `/bookings/{id}/payments/razorpay/verify` | Booking customer | Verifies checkout HMAC using the order ID retrieved from the database and server-held key secret; records `AUTHORIZED`, not capture. |
 | POST | `/webhooks/razorpay` | Razorpay signed callback | Verifies HMAC-SHA256 over the exact raw body using `RAZORPAY_WEBHOOK_SECRET`, validates provider order/amount/currency and idempotently records capture; failed attempts do not close the order and can retry the same order. |
