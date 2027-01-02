@@ -95,7 +95,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 
 ## Important implementation boundaries
 
-- Local SQLite is a development adapter. The PostgreSQL/PostGIS schema and migrations under `db/postgres/` define the intended production database foundation, including `009_platform_operations.sql` and `011_service_catalog_and_interest.sql`; seed it with `db/postgres/seeds/001_service_catalog.sql`; the runtime does not automatically connect to PostgreSQL yet.
+- The legacy root application remains on its SQLite development adapter and deliberately refuses production startup / PostgreSQL URLs; it does not automatically connect to PostgreSQL. The separate `apps/api-production` service is a CI-tested PostgreSQL/PostGIS + Redis API slice for the modules listed above, not full persistence parity for the root application's domains.
 - Password/session authentication is functional for this slice. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
 - Quotations, travel requests and pool join requests are coordination records; no money is collected. Payment gateway integration, regulated settlement flows, refunds and commissions are not active.
 - The map view is a location-data entry point only. It does not fabricate live GPS, traffic, route ETAs, Street View or 3D imagery. Google Maps credentials and provider licensing are required before those features can be enabled.
@@ -107,8 +107,9 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 ```text
 apps/
   api/                 Node HTTP API, modular domain services and SQLite adapter
+  api-production/      NestJS + Prisma/PostgreSQL API slice (partial domain coverage)
   web/public/          Responsive web/PWA client and admin shell
-  mobile/              Expo-ready native app scaffold (not yet built or tested)
+  mobile/              Expo React Native app (CI typecheck and Android/iOS JS exports; unsigned)
 db/postgres/           PostgreSQL production schema and migrations
 docs/                  Architecture, API, security and implementation matrix
 tests/                 Integration tests for auth, booking, media, private calls, worker protection, travel and pooling
