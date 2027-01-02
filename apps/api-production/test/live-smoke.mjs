@@ -168,6 +168,57 @@ const switchCustomerRole = await get('me/active-role', {
 assert.equal(switchCustomerRole.status, 201);
 assert.equal((await switchCustomerRole.json()).user.activeRole, 'customer');
 
+// Business workspace: one account can own multiple businesses, while all
+// read/write operations remain scoped to an explicit membership.
+const addBusinessCapability = await get('me/roles', {
+  method: 'POST',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({ role: 'business', businessName: 'USEME Primary Smoke Business' })
+});
+assert.equal(addBusinessCapability.status, 201);
+assert.ok((await addBusinessCapability.json()).user.roles.includes('business'));
+
+const businessList = await get('businesses', { headers: nativeAuthHeaders });
+assert.equal(businessList.status, 200);
+const listedBusinesses = await businessList.json();
+assert.ok(listedBusinesses.businesses.some((item) => item.membershipRole === 'OWNER'));
+
+const createSecondBusiness = await get('businesses', {
+  method: 'POST',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({
+    name: 'USEME Secondary Smoke Business',
+    legalName: 'USEME Secondary Smoke Business Private Limited',
+    registrationCountry: 'IN',
+    email: 'business-smoke@example.test',
+    phoneE164: '+919876543210'
+  })
+});
+assert.equal(createSecondBusiness.status, 201);
+const secondBusiness = await createSecondBusiness.json();
+assert.equal(secondBusiness.membershipRole, 'OWNER');
+assert.equal(secondBusiness.business.name, 'USEME Secondary Smoke Business');
+
+const businessDetail = await get(`businesses/${secondBusiness.business.id}`, { headers: nativeAuthHeaders });
+assert.equal(businessDetail.status, 200);
+assert.equal((await businessDetail.json()).business.membershipRole, 'OWNER');
+
+const updateBusiness = await get(`businesses/${secondBusiness.business.id}`, {
+  method: 'PATCH',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({ name: 'USEME Updated Smoke Business', legalName: 'USEME Updated Legal Name' })
+});
+assert.equal(updateBusiness.status, 200);
+assert.equal((await updateBusiness.json()).business.name, 'USEME Updated Smoke Business');
+
+const switchBackToCustomer = await get('me/active-role', {
+  method: 'POST',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({ role: 'customer' })
+});
+assert.equal(switchBackToCustomer.status, 201);
+assert.equal((await switchBackToCustomer.json()).user.activeRole, 'customer');
+
 const concurrentRefreshResponses = await Promise.all([
   get('auth/native/refresh', {
     method: 'POST',
