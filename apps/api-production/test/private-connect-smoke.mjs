@@ -95,7 +95,8 @@ try {
     [customer.user.id]
   );
   assert.equal(phone.rows[0].phone_e164, null, 'account registration must not store the raw phone number');
-  assert.match(phone.rows[0].phone_e164_encrypted, /^enc:v1:/, 'unverified phone details must be encrypted at rest');
+  assert.ok(Buffer.isBuffer(phone.rows[0].phone_e164_encrypted), 'encrypted phone value must be stored as PostgreSQL bytea');
+  assert.match(phone.rows[0].phone_e164_encrypted.toString('utf8'), /^enc:v1:/, 'unverified phone details must be encrypted at rest');
   assert.match(phone.rows[0].phone_fingerprint, /^[a-f0-9]{64}$/, 'phone uniqueness must use a keyed fingerprint');
   assert.equal(phone.rows[0].phone_verified_at, null, 'registration must not mark a phone verified');
 } finally {
