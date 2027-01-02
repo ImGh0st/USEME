@@ -33,7 +33,7 @@ function normalizeAiAllowedHosts(value: string | undefined): string[] {
       && host !== 'localhost'
       && !host.endsWith('.localhost')
       && !host.endsWith('.local')
-      && !/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)
+      && !/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)
       && labels.every((label) => label.length >= 1 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
   };
   if (hosts.length === 0 || hosts.some((host) => !validHost(host))) {
