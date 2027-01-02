@@ -72,6 +72,66 @@ const nativeLogin = await get('auth/native/login', {
 assert.equal(nativeLogin.status, 200, 'native login should issue access and refresh credentials');
 const nativeLoginTokens = (await nativeLogin.json()).tokens;
 assert.ok(nativeLoginTokens.accessToken && nativeLoginTokens.refreshToken);
+
+const businessBearer = {
+  ...nativeHeaders,
+  authorization: `Bearer ${nativeLoginTokens.accessToken}`
+};
+const addBusinessCapability = await get('me/roles', {
+  method: 'POST',
+  headers: businessBearer,
+  body: JSON.stringify({ role: 'business', businessName: 'Smoke Test Workspace' })
+});
+assert.equal(addBusinessCapability.status, 201);
+assert.ok((await addBusinessCapability.json()).user.roles.includes('business'));
+
+const businessCreate = await get('businesses', {
+  method: 'POST',
+  headers: businessBearer,
+  body: JSON.stringify({
+    name: 'USEME Business Route Smoke',
+    legalName: 'USEME Business Route Smoke Private Limited',
+    registrationCountry: 'IN'
+  })
+});
+assert.equal(businessCreate.status, 201);
+const createdBusiness = (await businessCreate.json()).business;
+assert.ok(createdBusiness.id);
+
+const businessList = await get('businesses', { headers: businessBearer });
+assert.equal(businessList.status, 200);
+assert.ok((await businessList.json()).businesses.some((item) => item.id === createdBusiness.id && item.membershipRole === 'OWNER'));
+
+const businessDetail = await get(`businesses/${createdBusiness.id}`, { headers: businessBearer });
+assert.equal(businessDetail.status, 200);
+assert.equal((await businessDetail.json()).business.id, createdBusiness.id);
+
+const businessUpdate = await get(`businesses/${createdBusiness.id}`, {
+  method: 'PATCH',
+  headers: businessBearer,
+  body: JSON.stringify({ name: 'USEME Business Route Smoke Updated' })
+});
+assert.equal(businessUpdate.status, 200);
+assert.equal((await businessUpdate.json()).business.name, 'USEME Business Route Smoke Updated');
+
+const nonBusinessEmail = `non-business-${Date.now()}@example.test`;
+const nonBusinessRegister = await get('auth/register', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    email: nonBusinessEmail,
+    displayName: 'Non Business Smoke User',
+    password,
+    termsAccepted: true,
+    privacyAccepted: true,
+    communityGuidelinesAccepted: true
+  })
+});
+assert.equal(nonBusinessRegister.status, 201);
+const nonBusinessCookie = nonBusinessRegister.headers.get('set-cookie');
+const forbiddenBusinessList = await get('businesses', { headers: { cookie: nonBusinessCookie } });
+assert.equal(forbiddenBusinessList.status, 403, 'accounts without business capability must not access the business workspace');
+
 const nativeLogout = await get('auth/native/logout', {
   method: 'POST',
   headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginTokens.accessToken}` }
