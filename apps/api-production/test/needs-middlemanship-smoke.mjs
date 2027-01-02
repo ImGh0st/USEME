@@ -87,9 +87,7 @@ const repeatedCase = await request('needs/' + need.id + '/cases', { method: 'POS
 assert.equal(repeatedCase.status, 201);
 assert.equal((await repeatedCase.json()).case.id, middlemanshipCase.id);
 
-const repeatedCase = await request('needs/' + need.id + '/cases', { method: 'POST', headers: { ...webHeaders, cookie: ownerCookie } });
-assert.equal(repeatedCase.status, 201);
-assert.equal((await repeatedCase.json()).case.id, middlemanshipCase.id);
+
 
 const ownCase = await request(casePath, { headers: { cookie: ownerCookie } });
 assert.equal(ownCase.status, 200);
@@ -120,9 +118,7 @@ assert.equal(unassignedCase.status, 404, 'unassigned workers must not discover c
 const workerQueueBefore = await request('middlemanship/cases', { headers: workerHeaders });
 assert.equal(workerQueueBefore.status, 200);
 assert.equal((await workerQueueBefore.json()).cases.some((item) => item.id === middlemanshipCase.id), false);
-const workerQueueBefore = await request('middlemanship/cases', { headers: workerHeaders });
-assert.equal(workerQueueBefore.status, 200);
-assert.equal((await workerQueueBefore.json()).cases.some((item) => item.id === middlemanshipCase.id), false);
+
 
 const workerMe = await request('auth/me', { headers: workerHeaders });
 assert.equal(workerMe.status, 200);
@@ -193,9 +189,7 @@ assert.equal(repeatedGrant.granted, false, 'repeated admin provisioning must be 
 const adminQueue = await request('middlemanship/cases', { headers: { cookie: ownerCookie } });
 assert.equal(adminQueue.status, 200);
 assert.ok((await adminQueue.json()).cases.some((item) => item.id === middlemanshipCase.id));
-const adminQueue = await request('middlemanship/cases', { headers: { cookie: ownerCookie } });
-assert.equal(adminQueue.status, 200);
-assert.ok((await adminQueue.json()).cases.some((item) => item.id === middlemanshipCase.id));
+
 
 const adminAssignment = await request(casePath + '/assignments', {
   method: 'POST',
@@ -214,9 +208,7 @@ assert.equal(assignment.status, 'PROPOSED');
 const workerQueueAfter = await request('middlemanship/cases', { headers: workerHeaders });
 assert.equal(workerQueueAfter.status, 200);
 assert.ok((await workerQueueAfter.json()).cases.some((item) => item.id === middlemanshipCase.id));
-const workerQueueAfter = await request('middlemanship/cases', { headers: workerHeaders });
-assert.equal(workerQueueAfter.status, 200);
-assert.ok((await workerQueueAfter.json()).cases.some((item) => item.id === middlemanshipCase.id));
+
 
 const pendingLocation = await request(casePath, { headers: workerHeaders });
 assert.equal(pendingLocation.status, 200);
