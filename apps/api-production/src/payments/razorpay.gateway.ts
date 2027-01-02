@@ -87,6 +87,15 @@ export class RazorpayGateway {
     };
   }
 
+  verifyCheckoutSignature(orderId: string, paymentId: string, signature: string | undefined): boolean {
+    if (!this.keySecret || !/^order_[A-Za-z0-9]+$/.test(orderId)
+      || !/^pay_[A-Za-z0-9]+$/.test(paymentId)
+      || typeof signature !== 'string' || !/^[a-f0-9]{64}$/i.test(signature)) return false;
+    const expected = createHmac('sha256', this.keySecret).update(orderId + '|' + paymentId).digest();
+    const supplied = Buffer.from(signature, 'hex');
+    return supplied.length === expected.length && timingSafeEqual(expected, supplied);
+  }
+
   verifyWebhookSignature(rawBody: Buffer, signature: string | undefined): boolean {
     if (!this.isWebhookConfigured() || !rawBody || typeof signature !== 'string'
       || !/^[a-f0-9]{64}$/i.test(signature)) return false;
