@@ -24,6 +24,29 @@ async function register(email, displayName, role) {
   return { user: (await response.json()).user, cookie: response.headers.get('set-cookie') };
 }
 
+async function readSseFrame(
+  reader,
+  matches,
+  timeoutMessage,
+  timeoutMs = 5000
+) {
+  const decoder = new TextDecoder();
+  let pending = '';
+  while (true) {
+    const result = await Promise.race([
+      reader.read(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs))
+    ]);
+    if (result.done) throw new Error('SSE stream closed before the expected event arrived.');
+    pending += decoder.decode(result.value, { stream: true });
+    const frames = pending.split(/\\r?\\n\\r?\\n/);
+    pending = frames.pop() ?? '';
+    for (const frame of frames) {
+      if (matches(frame)) return frame;
+    }
+  }
+}
+
 const customer = await register('conversation-customer-' + suffix + '@example.test', 'Conversation Smoke Customer', 'customer');
 const worker = await register('conversation-worker-' + suffix + '@example.test', 'Conversation Smoke Worker', 'worker');
 const intruder = await register('conversation-intruder-' + suffix + '@example.test', 'Conversation Smoke Intruder', 'customer');
@@ -70,7 +93,12 @@ try {
   assert.equal(stream.status, 200);
   assert.match(stream.headers.get('content-type') ?? '', /text\/event-stream/);
   sseReader = stream.body.getReader();
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  const readyFrame = await readSseFrame(
+    sseReader,
+    (frame) => frame.includes('event: ready') && frame.includes('"ready":true'),
+    'Timed out waiting for booking conversation subscription readiness.'
+  );
+  assert.ok(readyFrame.includes('event: ready'));
 
   const sent = await request(conversationPath + '/messages', {
     method: 'POST',
@@ -84,12 +112,12 @@ try {
   sentMessage = (await sent.json()).message;
   assert.equal(sentMessage.senderUserId, worker.user.id);
 
-  const event = await Promise.race([
-    sseReader.read(),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for booking chat SSE event.')), 5000))
-  ]);
-  assert.equal(event.done, false);
-  assert.ok(new TextDecoder().decode(event.value).includes(sentMessage.id));
+  const eventFrame = await readSseFrame(
+    sseReader,
+    (frame) => frame.includes(sentMessage.id),
+    'Timed out waiting for booking chat SSE event.'
+  );
+  assert.ok(eventFrame.includes(sentMessage.id));
 } finally {
   sseAbort.abort();
   await sseReader?.cancel().catch(() => undefined);
