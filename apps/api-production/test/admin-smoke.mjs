@@ -102,6 +102,62 @@ const activation = await request(`admin/categories/${child.id}/launch-status`, {
 assert.equal(activation.status, 200);
 assert.equal((await activation.json()).category.launchStatus, 'VERIFICATION_REQUIRED');
 
+const customerEmail = `interest-customer-${suffix}@example.test`;
+const customerRegister = await request('auth/register', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({
+    email: customerEmail,
+    displayName: 'Service Interest Smoke Customer',
+    password,
+    termsAccepted: true,
+    privacyAccepted: true,
+    communityGuidelinesAccepted: true
+  })
+});
+assert.equal(customerRegister.status, 201);
+const customerCookie = customerRegister.headers.get('set-cookie');
+assert.ok(customerCookie?.includes('useme_session='));
+
+const customerInterest = await request('marketplace/category-interest', {
+  method: 'POST',
+  headers: { ...headers, cookie: customerCookie },
+  body: JSON.stringify({
+    categoryId: child.id,
+    note: 'Please notify me when the provider licence checks are complete.'
+  })
+});
+assert.equal(customerInterest.status, 201);
+const createdInterest = (await customerInterest.json()).interest;
+assert.equal(createdInterest.categoryId, child.id);
+assert.equal(createdInterest.status, 'OPEN');
+
+const refreshedInterestQueue = await request('admin/category-interests', { headers: adminHeaders });
+assert.equal(refreshedInterestQueue.status, 200);
+assert.ok((await refreshedInterestQueue.json()).interests.some((item) => item.id === createdInterest.id));
+
+const reviewedInterest = await request(`admin/category-interests/${createdInterest.id}`, {
+  method: 'PATCH',
+  headers: adminHeaders,
+  body: JSON.stringify({
+    status: 'CONTACTED',
+    note: 'We contacted the customer with the current verification requirements.'
+  })
+});
+assert.equal(reviewedInterest.status, 200);
+assert.equal((await reviewedInterest.json()).interest.status, 'CONTACTED');
+
+const repeatedInterest = await request('marketplace/category-interest', {
+  method: 'POST',
+  headers: { ...headers, cookie: customerCookie },
+  body: JSON.stringify({
+    categoryId: child.id,
+    note: 'Please keep me updated on this service category.'
+  })
+});
+assert.equal(repeatedInterest.status, 201);
+assert.equal((await repeatedInterest.json()).interest.id, createdInterest.id, 'repeat submissions must upsert one interest per customer and category');
+
 const disable = await request(`admin/categories/${child.id}`, {
   method: 'PATCH',
   headers: adminHeaders,
