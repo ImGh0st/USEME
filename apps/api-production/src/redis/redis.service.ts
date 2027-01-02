@@ -69,6 +69,31 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       await subscriber.quit().catch(() => undefined);
     };
   }
+  async publishConversationMessage(bookingId: string, event: Record<string, unknown>): Promise<boolean> {
+    if (!this.isReady()) return false;
+    await this.client.publish('useme:booking-conversation:' + bookingId, JSON.stringify(event));
+    return true;
+  }
+
+  async subscribeConversationMessages(bookingId: string, onMessage: (message: string) => void): Promise<() => Promise<void>> {
+    if (!this.isReady()) throw new Error('Redis is not ready; realtime conversation streaming cannot be enabled.');
+    const channel = 'useme:booking-conversation:' + bookingId;
+    const subscriber = this.client.duplicate();
+    subscriber.on('error', (error) => this.logger.error('Redis conversation subscriber error: ' + error.message));
+    await subscriber.connect();
+    try {
+      await subscriber.subscribe(channel, onMessage);
+    } catch (error) {
+      if (subscriber.isOpen) await subscriber.quit().catch(() => undefined);
+      throw error;
+    }
+    return async () => {
+      if (!subscriber.isOpen) return;
+      await subscriber.unsubscribe(channel).catch(() => undefined);
+      await subscriber.quit().catch(() => undefined);
+    };
+  }
+
   async ping(): Promise<boolean> {
     if (!this.isReady()) return false;
     return (await this.client.ping()) === 'PONG';

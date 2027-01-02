@@ -19,6 +19,7 @@ import { PoolingModule } from './pooling/pooling.module.js';
 import { AttachmentsModule } from './attachments/attachments.module.js';
 import { PrivateConnectModule } from './private-connect/private-connect.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
+import { ConversationsModule } from './conversations/conversations.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -43,7 +44,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     PoolingModule,
     AttachmentsModule,
     PrivateConnectModule,
-    NotificationsModule
+    NotificationsModule,
+    ConversationsModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })
