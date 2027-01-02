@@ -1,4 +1,4 @@
-# Upload USEME to GitHub from Android Termux
+# Publish the USEME repository from Android
 
 This guide publishes the existing Git history, not just a folder snapshot. No GitHub password or access token is stored in the repository.
 
@@ -12,7 +12,7 @@ Keep the repository **Private** until the legal owner, contributor assignments, 
 
 Download `USEME-termux-github-kit.zip` from the project handoff, extract it, and copy `USEME-service-catalog.git.bundle` into the phone's `Download` folder. The bundle preserves the Git commit history.
 
-## 3. Install Git in Termux
+## 3. Install Git in the Android terminal environment
 
 ```bash
 pkg update -y && pkg upgrade -y
@@ -47,7 +47,7 @@ cd ~/projects
 cp ~/storage/downloads/USEME-service-catalog.git.bundle .
 git clone USEME-service-catalog.git.bundle USEME
 cd USEME
-bash scripts/termux-publish.sh
+bash scripts/publish-repository-from-android.sh
 ```
 
 When prompted, enter the SSH URL of the empty repository, for example:

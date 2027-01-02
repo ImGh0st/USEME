@@ -2,7 +2,7 @@
 
 **Your Need. Their Skills. Our Responsibility.**
 
-USEME is a universal service, employment and middlemanship marketplace. This repository contains a runnable first vertical slice with a persistent development database, same-origin web/PWA client, universal account roles, service discovery, quotations, booking lifecycle, and a protected admin foundation.
+USEME is a universal service, employment and middlemanship marketplace. This repository contains working local application functionality for identity, service discovery, quotations, booking workflows, and administrative operations. The application is still under development: PostgreSQL runtime parity across every domain, complete web/mobile parity, real external-provider connections, and production deployment verification remain outstanding.
 
 > **Delivery status:** Core service-booking and shared control-plane foundations are implemented for local development. The public-launch branch adds legal-policy pages, production identity/contact gates and a rights-report intake, but this is still not a production launch. Payment processing, Google Maps, identity verification, public-source intelligence and provider-based FX/translation are not production-connected. The Expo native client now has real customer/worker API journeys and a rotating native session foundation; signed store binaries and device QA are still pending.
 
@@ -15,7 +15,7 @@ The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a cl
 ## Requirements
 
 - Node.js 22.13.0+ (the development adapter uses the built-in `node:sqlite` module)
-- The web/API local development slice has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
+- The existing web/API local development runtime has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
 - PostgreSQL 16+ with PostGIS and Redis are specified for the production architecture; neither service is required for local SQLite development.
 
 ## Run locally
@@ -37,7 +37,7 @@ npm run db:seed
 
 This creates clearly-labelled demo customer, worker and business accounts only in the local database. The script prints the demo passwords after seeding. Do not use demo credentials or demo data in a deployed environment.
 
-See `docs/SERVICE_CATALOG.md` for the complete service tree, activation controls, safety rules and PostgreSQL seed. See `docs/PUBLIC_PILOT_RELEASE_PLAN.md` for the bounded rollout gates, `docs/IP_OWNERSHIP_AND_COPYRIGHT.md` for brand/code/content provenance and IP reporting, and `docs/COPYRIGHT_REGISTRATION_PREPARATION.md` for the Indian software-copyright filing checklist. See `docs/IMPLEMENTATION_MATRIX.md` for feature status, `docs/BUILD_REPORT.md` for execution/test evidence, and `docs/REAL_WORLD_GAP_ANALYSIS.md` for research-backed customer/worker protections and launch priorities. See `docs/POOLING_REVENUE_AND_INSURANCE.md` for Worker Protection, ticket-booking intermediation, passenger/freight pooling and monetization scope.
+See [`ENGINEERING_GUIDELINES.md`](ENGINEERING_GUIDELINES.md) for repository-wide implementation, security, testing and release requirements. See `docs/SERVICE_CATALOG.md` for the complete service tree, activation controls, safety rules and PostgreSQL seed. See `docs/PUBLIC_PILOT_RELEASE_PLAN.md` for the bounded rollout gates, `docs/IP_OWNERSHIP_AND_COPYRIGHT.md` for brand/code/content provenance and IP reporting, and `docs/COPYRIGHT_REGISTRATION_PREPARATION.md` for the Indian software-copyright filing checklist. See `docs/IMPLEMENTATION_MATRIX.md` for feature status, `docs/BUILD_REPORT.md` for execution/test evidence, and `docs/REAL_WORLD_GAP_ANALYSIS.md` for research-backed customer/worker protections and launch priorities. See `docs/POOLING_REVENUE_AND_INSURANCE.md` for Worker Protection, ticket-booking intermediation, passenger/freight pooling and monetization scope.
 
 ## AI assistance foundation
 
@@ -68,7 +68,7 @@ npm run check
 
 Tests use Node's built-in test runner and temporary SQLite databases. The current suite includes the platform-operations integration coverage for partner authorization, verification evidence, encrypted human support and safety cases, consent history, deletion holds, warranties, immutable balanced ledger journals and analytics. Run `npm test` for the current result. No external service is contacted; adapter tests use a deterministic fake provider.
 
-## First vertical slice
+## Implemented core application functionality
 
 - One person/account identity with additive `customer`, `worker`, and `business` roles.
 - Signup and login with scrypt password hashing, opaque server-side sessions and HttpOnly cookies.
@@ -96,7 +96,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 ## Important implementation boundaries
 
 - Local SQLite is a development adapter. The PostgreSQL/PostGIS schema and migrations under `db/postgres/` define the intended production database foundation, including `009_platform_operations.sql` and `011_service_catalog_and_interest.sql`; seed it with `db/postgres/seeds/001_service_catalog.sql`; the runtime does not automatically connect to PostgreSQL yet.
-- Password/session authentication is functional for this slice. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
+- Password/session authentication is functional in the current development runtime. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
 - Quotations, travel requests and pool join requests are coordination records; no money is collected. Payment gateway integration, regulated settlement flows, refunds and commissions are not active.
 - The map view is a location-data entry point only. It does not fabricate live GPS, traffic, route ETAs, Street View or 3D imagery. Google Maps credentials and provider licensing are required before those features can be enabled.
 - AI/OSINT output is not fabricated. Provider contracts, provenance and human-review flows are documented as future modules.
@@ -108,7 +108,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 apps/
   api/                 Node HTTP API, modular domain services and SQLite adapter
   web/public/          Responsive web/PWA client and admin shell
-  mobile/              Expo-ready native app scaffold (not yet built or tested)
+  mobile/              Expo React Native application (CI type-check and Android/iOS JavaScript bundle exports pass; signed binaries and physical-device QA remain pending)
 db/postgres/           PostgreSQL production schema and migrations
 docs/                  Architecture, API, security and implementation matrix
 tests/                 Integration tests for auth, booking, media, private calls, worker protection, travel and pooling
@@ -117,12 +117,12 @@ scripts/               Local demo data seeder
 
 ## Production deployment direction
 
-The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current API intentionally remains dependency-free so the vertical slice can be executed in restricted/offline development environments.
+The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current development API intentionally remains dependency-light so existing local workflows can run in restricted/offline development environments; this is not the final PostgreSQL deployment architecture.
 
 Before production: complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; replace the SQLite adapter with the PostgreSQL repository implementation, apply the SQL migration, deploy Redis, configure secrets and a real email/SMS provider, connect payment and map providers, conduct independent security/privacy reviews, complete accessibility/load testing, and obtain required legal/operational approvals.
 
 The shared operations layer includes partner and verification workflows, encrypted grievance/safety cases, consent and privacy requests, workmanship warranties, operational metrics, an append-only double-entry accounting journal, and encrypted copyright/IP report intake with administrator review. The journal rejects a reused idempotency key with a different payload and prevents one external event from being posted twice; it does not process payments or prove settlement.
 
-## Upload to GitHub from Android Termux
+## Publish the repository from Android
 
-For a history-preserving upload from an Android phone, follow [`docs/TERMUX_GITHUB_UPLOAD.md`](docs/TERMUX_GITHUB_UPLOAD.md) and run `bash scripts/termux-publish.sh` from the cloned repository. Keep the GitHub repository private until legal ownership and third-party licence reviews are complete. Never commit `.env`, API keys, private keys, production databases or customer uploads.
+For a history-preserving upload from an Android phone, follow [`docs/GITHUB_UPLOAD_FROM_ANDROID.md`](docs/GITHUB_UPLOAD_FROM_ANDROID.md) and run `bash scripts/publish-repository-from-android.sh` from the cloned repository. Keep the GitHub repository private until legal ownership and third-party licence reviews are complete. Never commit `.env`, API keys, private keys, production databases or customer uploads.

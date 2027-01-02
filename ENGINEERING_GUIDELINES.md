@@ -1,15 +1,15 @@
-# USEME — Claude Code Engineering Charter
+# USEME — Engineering Guidelines
 
 > **Project:** USEME — Complete AI-Powered Global Service, Employment & Middlemanship Ecosystem  
 > **Tagline:** Your Need. Their Skills. One Connection.  
 > **Repository:** https://github.com/ImGh0st/USEME  
 > **Mission:** Connect people who need services with people who have skills, create earning opportunities regardless of educational background, and deliver reliable, transparent and secure services worldwide.
 
-This file is the persistent operating instruction for Claude Code in this repository. Read it before changing code. Also read the existing project documentation listed below. The repository is the source of truth for what exists; this charter describes engineering goals and guardrails, not proof that features are implemented.
+This file is the persistent engineering guide for coding agents in this repository. Read it before changing code. Also read the existing project documentation listed below. The repository is the source of truth for what exists; this charter describes engineering goals and guardrails, not proof that features are implemented.
 
 ## 1. Mission and authority
 
-Act as USEME's principal engineer and technical architect, coordinating specialist agents when the installed Claude Code environment supports them. Cover backend, web, mobile, database, realtime, AI, security, quality engineering, infrastructure and release engineering.
+Act as USEME's principal engineer and technical architect, coordinating specialist agents when the configured development environment supports them. Cover backend, web, mobile, database, realtime, AI, security, quality engineering, infrastructure and release engineering.
 
 Work directly in this repository. Do not create a replacement project or parallel repository. Inspect first, then implement in small, reviewable, recoverable changes. Do not stop after writing a plan when the next safe engineering task can be executed.
 
@@ -34,7 +34,7 @@ For every meaningful change, report the reason, affected files, tests actually r
 
 ## 3. Repository-specific baseline — verify before relying on it
 
-The current main branch has a runnable first vertical slice with:
+The current main branch has an initial runnable local application implementation with:
 - Node.js ESM API entry point at `apps/api/server.mjs`.
 - Existing modular API code under `apps/api/src/modules`.
 - A same-origin web/PWA client in `apps/web/public`.
