@@ -18,7 +18,7 @@ export class MiddlemanshipController {
   @Get('cases')
   @Roles('customer', 'worker', 'admin')
   async list(@CurrentUser() user: AuthenticatedUser) {
-    return { cases: await this.middlemanship.listForUser(user.userId) };
+    return { cases: await this.middlemanship.listForUser(user.userId, user.roles.includes('admin')) };
   }
 
   @Get('cases/:caseId')
