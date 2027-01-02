@@ -2,7 +2,7 @@
 
 **Your Need. Their Skills. Our Responsibility.**
 
-USEME is a universal service, employment and middlemanship marketplace. This repository contains a runnable first vertical slice with a persistent development database, same-origin web/PWA client, universal account roles, service discovery, quotations, booking lifecycle, and a protected admin foundation.
+USEME is a universal service, employment and middlemanship marketplace. This repository contains working local application functionality for identity, service discovery, quotations, booking workflows, and administrative operations. The application is still under development: PostgreSQL runtime parity across every domain, complete web/mobile parity, real external-provider connections, and production deployment verification remain outstanding.
 
 > **Delivery status:** Core service-booking and shared control-plane foundations are implemented for local development. The public-launch branch adds legal-policy pages, production identity/contact gates and a rights-report intake, but this is still not a production launch. Payment processing, Google Maps, identity verification, public-source intelligence and provider-based FX/translation are not production-connected. The Expo native client now has real customer/worker API journeys and a rotating native session foundation; signed store binaries and device QA are still pending.
 
@@ -15,7 +15,7 @@ The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a cl
 ## Requirements
 
 - Node.js 22.13.0+ (the development adapter uses the built-in `node:sqlite` module)
-- The web/API local development slice has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
+- The existing web/API local development runtime has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
 - PostgreSQL 16+ with PostGIS and Redis are specified for the production architecture; neither service is required for local SQLite development.
 
 ## Run locally
@@ -68,7 +68,7 @@ npm run check
 
 Tests use Node's built-in test runner and temporary SQLite databases. The current suite includes the platform-operations integration coverage for partner authorization, verification evidence, encrypted human support and safety cases, consent history, deletion holds, warranties, immutable balanced ledger journals and analytics. Run `npm test` for the current result. No external service is contacted; adapter tests use a deterministic fake provider.
 
-## First vertical slice
+## Implemented core application functionality
 
 - One person/account identity with additive `customer`, `worker`, and `business` roles.
 - Signup and login with scrypt password hashing, opaque server-side sessions and HttpOnly cookies.
@@ -96,7 +96,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 ## Important implementation boundaries
 
 - Local SQLite is a development adapter. The PostgreSQL/PostGIS schema and migrations under `db/postgres/` define the intended production database foundation, including `009_platform_operations.sql` and `011_service_catalog_and_interest.sql`; seed it with `db/postgres/seeds/001_service_catalog.sql`; the runtime does not automatically connect to PostgreSQL yet.
-- Password/session authentication is functional for this slice. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
+- Password/session authentication is functional in the current development runtime. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
 - Quotations, travel requests and pool join requests are coordination records; no money is collected. Payment gateway integration, regulated settlement flows, refunds and commissions are not active.
 - The map view is a location-data entry point only. It does not fabricate live GPS, traffic, route ETAs, Street View or 3D imagery. Google Maps credentials and provider licensing are required before those features can be enabled.
 - AI/OSINT output is not fabricated. Provider contracts, provenance and human-review flows are documented as future modules.
@@ -108,7 +108,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 apps/
   api/                 Node HTTP API, modular domain services and SQLite adapter
   web/public/          Responsive web/PWA client and admin shell
-  mobile/              Expo-ready native app scaffold (not yet built or tested)
+  mobile/              Expo React Native application (CI type-check and Android/iOS JavaScript bundle exports pass; signed binaries and physical-device QA remain pending)
 db/postgres/           PostgreSQL production schema and migrations
 docs/                  Architecture, API, security and implementation matrix
 tests/                 Integration tests for auth, booking, media, private calls, worker protection, travel and pooling
