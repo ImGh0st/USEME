@@ -97,6 +97,8 @@ export class BookingsService {
       const participant = booking.customerUserId === userId || booking.workerUserId === userId;
       return {
         id: booking.id,
+        workerUserId: booking.workerUserId,
+        customerUserId: participant ? booking.customerUserId : null,
         title: booking.title,
         description: booking.description,
         status: booking.status,
@@ -333,7 +335,12 @@ export class BookingsService {
           },
           orderBy: { createdAt: 'asc' }
         },
-        events: { orderBy: { createdAt: 'asc' } }
+        events: { orderBy: { createdAt: 'asc' } },
+        changeRequests: { orderBy: { createdAt: 'asc' } },
+        reviews: {
+          include: { reviewer: { select: { id: true, displayName: true } } },
+          orderBy: { createdAt: 'asc' }
+        }
       }
     });
     if (!item) throw new NotFoundException('Booking not found.');
@@ -344,6 +351,9 @@ export class BookingsService {
 
     return {
       id: item.id,
+      workerUserId: item.workerUserId,
+      customerUserId: isCustomer || isWorker ? item.customerUserId : null,
+      relation: isCustomer ? 'CUSTOMER' : isWorker ? 'WORKER' : 'QUOTED',
       title: item.title,
       description: item.description,
       status: item.status,
@@ -353,6 +363,9 @@ export class BookingsService {
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
       category: item.category,
+      categoryName: item.category.name,
+      customerName: isCustomer || isWorker ? item.customer.displayName : 'Customer',
+      workerName: item.worker?.displayName ?? null,
       customer: isCustomer || isWorker ? item.customer : { id: null, displayName: 'Customer' },
       worker: item.worker,
       serviceAddress: isCustomer || isWorker ? item.serviceAddress : 'Exact location shared after provider assignment.',
@@ -360,6 +373,7 @@ export class BookingsService {
         .map((offer) => ({
           id: offer.id,
           worker: isCustomer || isWorker ? offer.worker : { id: null, displayName: 'Service provider' },
+          workerName: isCustomer || isWorker ? offer.worker.displayName : 'Service provider',
           amountMinor: offer.amountMinor.toString(),
           currency: offer.currency,
           message: offer.message,
@@ -378,7 +392,25 @@ export class BookingsService {
         toStatus: event.toStatus,
         note: isCustomer || isWorker ? event.note : '',
         createdAt: event.createdAt
-      }))
+      })),
+      changeRequests: (isCustomer || isWorker ? item.changeRequests : []).map((request) => ({
+        id: request.id,
+        description: request.description,
+        additionalAmountMinor: request.additionalAmountMinor.toString(),
+        currency: item.currency,
+        status: request.status,
+        createdAt: request.createdAt
+      })),
+      reviews: (isCustomer || isWorker ? item.reviews : [])
+        .filter((review) => review.moderationStatus === 'PUBLISHED')
+        .map((review) => ({
+          id: review.id,
+          reviewerUserId: review.reviewerUserId,
+          reviewerName: review.reviewer.displayName,
+          overallRating: review.overallRating,
+          comment: review.comment,
+          createdAt: review.createdAt
+        }))
     };
   }
 
