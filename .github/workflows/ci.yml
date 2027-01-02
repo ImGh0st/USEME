@@ -313,6 +313,13 @@ jobs:
           DATABASE_URL: ""
         run: npm test
 
+      - name: Validate production Docker Compose configuration
+        env:
+          POSTGRES_PASSWORD: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          REDIS_PASSWORD: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
+          CORS_ORIGINS: https://app.useme.example
+        run: docker compose --profile production config --quiet
+
       - name: Build the production API Docker image
         run: docker build --file apps/api-production/Dockerfile --tag useme-api-production:ci .
 
