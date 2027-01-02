@@ -1,0 +1,38 @@
+import {
+  Body, Controller, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe,
+  Post, RawBodyRequest, Req, UseGuards
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
+import { SessionGuard } from '../common/http/session.guard.js';
+import { CreateRazorpayOrderDto } from './payments.dto.js';
+import { PaymentsService } from './payments.service.js';
+
+@Controller('bookings/:bookingId/payments')
+@UseGuards(SessionGuard)
+export class BookingPaymentsController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Post('razorpay-order')
+  async createRazorpayOrder(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
+    @Body() body: CreateRazorpayOrderDto
+  ) {
+    return { order: await this.payments.createRazorpayOrder(user.userId, bookingId, body) };
+  }
+}
+
+@Controller('webhooks')
+export class PaymentWebhooksController {
+  constructor(private readonly payments: PaymentsService) {}
+
+  @Post('razorpay')
+  @HttpCode(HttpStatus.OK)
+  async razorpay(@Req() request: RawBodyRequest<Request>, @Headers('x-razorpay-signature') signature?: string) {
+    if (!request.rawBody?.length) {
+      return { received: false, error: 'Raw webhook body is unavailable for signature verification.' };
+    }
+    return this.payments.handleRazorpayWebhook(request.rawBody, signature);
+  }
+}
