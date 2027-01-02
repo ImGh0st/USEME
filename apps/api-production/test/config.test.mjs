@@ -4,7 +4,7 @@ import { loadAppConfig, normalizeEmail } from '../dist/config/app-config.js';
 
 const original = { ...process.env };
 function withEnv(values, callback) {
-  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE','AI_PROVIDER_API_KEY','AI_MODEL','AI_ENDPOINT','AI_ALLOWED_ENDPOINT_HOSTS','AI_REQUEST_TIMEOUT_MS','SENSITIVE_DATA_KEY','PRIVATE_ATTACHMENT_DIR']) {
+  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE','AI_PROVIDER_API_KEY','AI_MODEL','AI_ENDPOINT','AI_ALLOWED_ENDPOINT_HOSTS','AI_REQUEST_TIMEOUT_MS','SENSITIVE_DATA_KEY','PRIVATE_ATTACHMENT_DIR','CALL_BRIDGE_PROVIDER','CALL_BRIDGE_ADAPTER_URL','CALL_BRIDGE_SECRET','CALL_SESSION_MINUTES']) {
     delete process.env[key];
   }
   Object.assign(process.env, { PRIVATE_ATTACHMENT_DIR: '/tmp/useme-test-private-attachments' }, values);
@@ -186,5 +186,35 @@ test('production requires an absolute private attachment storage directory', () 
     PRIVATE_ATTACHMENT_DIR: 'relative/storage/path'
   }, () => {
     assert.throws(() => loadAppConfig(), /PRIVATE_ATTACHMENT_DIR must be an absolute persistent storage path/);
+  });
+});
+
+
+test('telephony provider settings fail closed unless endpoint and secret are configured together', () => {
+  const base = {
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
+    REDIS_URL: 'rediss://redis.example:6380',
+    COOKIE_SECURE: 'true',
+    CORS_ORIGINS: 'https://app.useme.example',
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes',
+    PRIVATE_ATTACHMENT_DIR: '/var/lib/useme/private-attachments'
+  };
+  withEnv({ ...base, CALL_BRIDGE_ADAPTER_URL: 'https://telephony.example.test/adapter' }, () => {
+    assert.throws(() => loadAppConfig(), /must be configured together/);
+  });
+  withEnv({ ...base, CALL_BRIDGE_ADAPTER_URL: 'http://telephony.example.test/adapter', CALL_BRIDGE_SECRET: 'a-provider-secret-that-is-at-least-32-bytes-long', CALL_BRIDGE_PROVIDER: 'example' }, () => {
+    assert.throws(() => loadAppConfig(), /must be HTTPS on a public hostname/);
+  });
+  withEnv({ ...base, CALL_BRIDGE_ADAPTER_URL: 'https://telephony.example.test/adapter', CALL_BRIDGE_SECRET: 'short', CALL_BRIDGE_PROVIDER: 'example' }, () => {
+    assert.throws(() => loadAppConfig(), /CALL_BRIDGE_SECRET must be at least 32 bytes/);
+  });
+  withEnv({ ...base, CALL_BRIDGE_ADAPTER_URL: 'https://telephony.example.test/adapter', CALL_BRIDGE_SECRET: 'a-provider-secret-that-is-at-least-32-bytes-long', CALL_BRIDGE_PROVIDER: 'example', CALL_SESSION_MINUTES: '3' }, () => {
+    assert.throws(() => loadAppConfig(), /CALL_SESSION_MINUTES must be an integer from 5 through 30/);
+  });
+  withEnv({ ...base, CALL_BRIDGE_ADAPTER_URL: 'https://telephony.example.test/adapter', CALL_BRIDGE_SECRET: 'a-provider-secret-that-is-at-least-32-bytes-long', CALL_BRIDGE_PROVIDER: 'example', CALL_SESSION_MINUTES: '25' }, () => {
+    const config = loadAppConfig();
+    assert.equal(config.callBridgeProvider, 'example');
+    assert.equal(config.callSessionMinutes, 25);
   });
 });

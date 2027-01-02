@@ -318,6 +318,7 @@ jobs:
           POSTGRES_PASSWORD: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
           REDIS_PASSWORD: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
           CORS_ORIGINS: https://app.useme.example
+          SENSITIVE_DATA_KEY: ci-only-strong-test-encryption-key-2027
         run: docker compose --profile production config --quiet
 
       - name: Build the production API Docker image
@@ -370,3 +371,4 @@ jobs:
           node test/content-rights-smoke.mjs
           node test/pooling-marketplace-smoke.mjs
           node test/attachments-smoke.mjs
+          node test/private-connect-smoke.mjs
