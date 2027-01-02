@@ -4,7 +4,7 @@ import { loadAppConfig, normalizeEmail } from '../dist/config/app-config.js';
 
 const original = { ...process.env };
 function withEnv(values, callback) {
-  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE']) {
+  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE','AI_PROVIDER_API_KEY','AI_MODEL','AI_ENDPOINT','AI_ALLOWED_ENDPOINT_HOSTS','AI_REQUEST_TIMEOUT_MS']) {
     delete process.env[key];
   }
   Object.assign(process.env, values);
@@ -88,6 +88,43 @@ test('CORS settings accept only normalized origins, never credentials or URL pat
       assert.throws(() => loadAppConfig(), /CORS_ORIGINS|HTTPS/);
     });
   }
+});
+
+
+test('AI provider credentials require a supported model and exact HTTPS host allowlist', () => {
+  const base = {
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
+    REDIS_URL: 'redis://localhost:6379',
+    AI_PROVIDER_API_KEY: 'server-only-test-key',
+    AI_MODEL: 'provider-supported-model',
+    AI_ENDPOINT: 'https://api.openai.com/v1/responses',
+    AI_ALLOWED_ENDPOINT_HOSTS: 'api.openai.com',
+    AI_REQUEST_TIMEOUT_MS: '12000'
+  };
+  withEnv(base, () => {
+    const config = loadAppConfig();
+    assert.equal(config.aiProviderApiKey, 'server-only-test-key');
+    assert.equal(config.aiModel, 'provider-supported-model');
+    assert.equal(config.aiEndpoint, 'https://api.openai.com/v1/responses');
+    assert.deepEqual(config.aiAllowedEndpointHosts, ['api.openai.com']);
+    assert.equal(config.aiTimeoutMs, 12000);
+  });
+  withEnv({ ...base, AI_MODEL: '' }, () => {
+    assert.throws(() => loadAppConfig(), /AI_MODEL must be explicitly configured/);
+  });
+  withEnv({ ...base, AI_ENDPOINT: 'https://attacker.example/v1/responses' }, () => {
+    assert.throws(() => loadAppConfig(), /host is not in AI_ALLOWED_ENDPOINT_HOSTS/);
+  });
+  withEnv({ ...base, AI_ALLOWED_ENDPOINT_HOSTS: '*.openai.com' }, () => {
+    assert.throws(() => loadAppConfig(), /exact public hostnames/);
+  });
+  withEnv({ ...base, AI_ENDPOINT: 'http://api.openai.com/v1/responses' }, () => {
+    assert.throws(() => loadAppConfig(), /must use HTTPS/);
+  });
+  withEnv({ ...base, AI_REQUEST_TIMEOUT_MS: '999999' }, () => {
+    assert.throws(() => loadAppConfig(), /AI_REQUEST_TIMEOUT_MS/);
+  });
 });
 
 test('invalid configuration is rejected and email addresses are canonicalized', () => {
