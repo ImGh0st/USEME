@@ -260,12 +260,11 @@ export class PaymentsService {
       throw new ConflictException('Razorpay webhook amount or currency does not match the stored payment order.');
     }
 
-    const nextStatus = event.event === 'payment.captured' ? 'CAPTURED' : 'FAILED';
+    const nextStatus = 'CAPTURED' as const;
     const result = await this.prisma.$transaction(async (tx) => {
       const current = await tx.payment.findUnique({ where: { id: payment.id } });
       if (!current) return { updated: false, status: 'MISSING' };
       if (current.status === 'CAPTURED') return { updated: false, status: 'CAPTURED' };
-      if (current.status === 'FAILED' && nextStatus === 'FAILED') return { updated: false, status: 'FAILED' };
       if (current.providerPaymentId && current.providerPaymentId !== providerPaymentId) {
         throw new ConflictException('Razorpay captured payment does not match the checkout-verified payment.');
       }
@@ -283,8 +282,8 @@ export class PaymentsService {
         data: {
           bookingId: current.bookingId,
           actorUserId: null,
-          eventType: nextStatus === 'CAPTURED' ? 'PAYMENT_CAPTURED' : 'PAYMENT_FAILED',
-          note: nextStatus === 'CAPTURED' ? 'Payment provider confirmed capture.' : 'Payment provider reported a failed attempt.',
+          eventType: 'PAYMENT_CAPTURED',
+          note: 'Payment provider confirmed capture.',
           metadata: {
             provider: 'RAZORPAY',
             paymentId: current.id,
