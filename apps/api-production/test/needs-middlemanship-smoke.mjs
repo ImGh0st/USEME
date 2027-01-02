@@ -113,6 +113,9 @@ const workerHeaders = { ...mobileHeaders, authorization: 'Bearer ' + workerToken
 
 const unassignedCase = await request(casePath, { headers: workerHeaders });
 assert.equal(unassignedCase.status, 404, 'unassigned workers must not discover customer cases');
+const workerQueueBefore = await request('middlemanship/cases', { headers: workerHeaders });
+assert.equal(workerQueueBefore.status, 200);
+assert.equal((await workerQueueBefore.json()).cases.some((item) => item.id === middlemanshipCase.id), false);
 
 const workerMe = await request('auth/me', { headers: workerHeaders });
 assert.equal(workerMe.status, 200);
@@ -180,6 +183,9 @@ try {
 }
 assert.equal(firstGrant.granted, true);
 assert.equal(repeatedGrant.granted, false, 'repeated admin provisioning must be idempotent');
+const adminQueue = await request('middlemanship/cases', { headers: { cookie: ownerCookie } });
+assert.equal(adminQueue.status, 200);
+assert.ok((await adminQueue.json()).cases.some((item) => item.id === middlemanshipCase.id));
 
 const adminAssignment = await request(casePath + '/assignments', {
   method: 'POST',
@@ -195,6 +201,9 @@ const adminAssignment = await request(casePath + '/assignments', {
 assert.equal(adminAssignment.status, 201);
 const assignment = (await adminAssignment.json()).assignment;
 assert.equal(assignment.status, 'PROPOSED');
+const workerQueueAfter = await request('middlemanship/cases', { headers: workerHeaders });
+assert.equal(workerQueueAfter.status, 200);
+assert.ok((await workerQueueAfter.json()).cases.some((item) => item.id === middlemanshipCase.id));
 
 const pendingLocation = await request(casePath, { headers: workerHeaders });
 assert.equal(pendingLocation.status, 200);
