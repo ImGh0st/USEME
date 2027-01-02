@@ -69,7 +69,10 @@ export class PaymentsService {
         || existing.provider !== 'RAZORPAY') {
         throw new ConflictException('The idempotency key was already used for a different payment request.');
       }
-      if (existing.providerOrderId && ['ORDER_CREATED', 'AUTHORIZED', 'CAPTURED'].includes(existing.status)) {
+      if (existing.status === 'AUTHORIZED') {
+        throw new ConflictException('Checkout signature is verified. Wait for the provider capture webhook before retrying.');
+      }
+      if (existing.providerOrderId && ['ORDER_CREATED', 'CAPTURED'].includes(existing.status)) {
         return this.presentOrder(existing.id, existing.providerOrderId, existing.amountMinor, existing.currency, existing.status);
       }
       throw new ConflictException('This payment request is already being processed or failed. Use a new idempotency key after checking the booking payment status.');
@@ -155,7 +158,8 @@ export class PaymentsService {
         payerUserId: userId,
         provider: 'RAZORPAY',
         status: { in: ['ORDER_CREATED', 'AUTHORIZED', 'CAPTURED'] }
-      }
+      },
+      orderBy: { createdAt: 'desc' }
     });
     if (!payment || !payment.providerOrderId) throw new NotFoundException('A matching Razorpay order was not found.');
     if (!this.razorpay.verifyCheckoutSignature(payment.providerOrderId, input.paymentId, input.signature)) {
@@ -262,6 +266,9 @@ export class PaymentsService {
       if (!current) return { updated: false, status: 'MISSING' };
       if (current.status === 'CAPTURED') return { updated: false, status: 'CAPTURED' };
       if (current.status === 'FAILED' && nextStatus === 'FAILED') return { updated: false, status: 'FAILED' };
+      if (current.providerPaymentId && current.providerPaymentId !== providerPaymentId) {
+        throw new ConflictException('Razorpay captured payment does not match the checkout-verified payment.');
+      }
       if (!['ORDER_CREATED', 'AUTHORIZED'].includes(current.status)) return { updated: false, status: current.status };
 
       await tx.payment.update({
