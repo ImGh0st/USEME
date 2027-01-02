@@ -332,3 +332,60 @@ test('logout revokes both the native access session and active refresh tokens', 
   assert.equal(refresh.args.where.sessionId, 'native-session-3');
   assert.equal(refresh.args.data.status, 'REVOKED');
 });
+
+
+test('a concurrent refresh compare-and-set loss revokes the family and records a replay event', async () => {
+  const user = userFixture();
+  const current = {
+    id: 'refresh-concurrent',
+    userId: user.id,
+    sessionId: 'native-session-concurrent',
+    familyId: '2f2e3fa3-1ef0-4b5b-962a-7ec6bfcd7055',
+    status: 'ACTIVE',
+    revokedAt: null,
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60_000),
+    session: {
+      id: 'native-session-concurrent',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 15 * 60_000)
+    },
+    user
+  };
+  const refreshUpdates = [];
+  const sessionUpdates = [];
+  const auditEvents = [];
+  const prisma = {
+    $transaction: async (callback) => callback({
+      nativeRefreshToken: {
+        findUnique: async () => current,
+        updateMany: async (args) => {
+          refreshUpdates.push(args);
+          // Simulate another request winning ACTIVE -> ROTATED first.
+          return args.where.id === current.id ? { count: 0 } : { count: 1 };
+        }
+      },
+      userSession: {
+        updateMany: async (args) => { sessionUpdates.push(args); return { count: 1 }; }
+      },
+      authSecurityEvent: {
+        create: async (args) => { auditEvents.push(args); return { id: 'audit-concurrent' }; }
+      }
+    })
+  };
+  const service = new AuthService(prisma);
+
+  await assert.rejects(
+    service.refreshNative('c'.repeat(64)),
+    (error) => error.getStatus?.() === 401
+  );
+  assert.equal(refreshUpdates[0].where.id, current.id);
+  assert.equal(refreshUpdates[0].data.status, 'ROTATED');
+  assert.equal(refreshUpdates[1].where.familyId, current.familyId);
+  assert.equal(refreshUpdates[1].data.status, 'REVOKED');
+  assert.equal(sessionUpdates.length, 1);
+  assert.equal(sessionUpdates[0].where.id, current.sessionId);
+  assert.ok(sessionUpdates[0].data.revokedAt instanceof Date);
+  assert.equal(auditEvents.length, 1);
+  assert.equal(auditEvents[0].data.eventType, 'NATIVE_REFRESH_REUSE_DETECTED');
+  assert.equal(auditEvents[0].data.metadata.reason, 'CONCURRENT_REFRESH_REUSE');
+});
