@@ -101,6 +101,54 @@ test('top-level divisions cannot be directly bookable', async () => {
   );
 });
 
+test('service-interest queue prioritizes open requests before contacted and resolved requests', async () => {
+  const createdAt = (day) => new Date(`2027-01-${String(day).padStart(2, '0')}T00:00:00.000Z`);
+  const service = new AdminService({
+    categoryInterestRequest: {
+      findMany: async () => [
+        {
+          id: 'resolved-new',
+          status: 'RESOLVED',
+          note: '',
+          createdAt: createdAt(3),
+          updatedAt: createdAt(3),
+          user: { displayName: 'User 3', email: 'user3@example.test' },
+          category: { name: 'Service 3', slug: 'service-3', launchStatus: 'DISABLED', parent: null }
+        },
+        {
+          id: 'contacted-new',
+          status: 'CONTACTED',
+          note: '',
+          createdAt: createdAt(5),
+          updatedAt: createdAt(5),
+          user: { displayName: 'User 2', email: 'user2@example.test' },
+          category: { name: 'Service 2', slug: 'service-2', launchStatus: 'LICENSE_REQUIRED', parent: null }
+        },
+        {
+          id: 'open-old',
+          status: 'OPEN',
+          note: '',
+          createdAt: createdAt(1),
+          updatedAt: createdAt(1),
+          user: { displayName: 'User 1', email: 'user1@example.test' },
+          category: { name: 'Service 1', slug: 'service-1', launchStatus: 'PARTNER_REQUIRED', parent: null }
+        },
+        {
+          id: 'open-new',
+          status: 'OPEN',
+          note: '',
+          createdAt: createdAt(6),
+          updatedAt: createdAt(6),
+          user: { displayName: 'User 0', email: 'user0@example.test' },
+          category: { name: 'Service 0', slug: 'service-0', launchStatus: 'REGION_REVIEW_REQUIRED', parent: null }
+        }
+      ]
+    }
+  });
+  const rows = await service.listCategoryInterests();
+  assert.deepEqual(rows.map((row) => row.id), ['open-new', 'open-old', 'contacted-new', 'resolved-new']);
+});
+
 test('review moderation uses moderationStatus and writes an audit event', async () => {
   const prisma = txClient({
     review: {
