@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -260,7 +260,7 @@ export class PoolingService {
     const origin=clean(filters.origin??'','Origin search',140),destination=clean(filters.destination??'','Destination search',140);
     if(origin)where.originArea={contains:origin,mode:'insensitive'};
     if(destination)where.destinationArea={contains:destination,mode:'insensitive'};
-    if(filters.date){const d=filters.date;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))throw new BadRequestException('Search date must use YYYY-MM-DD.');const start=new Date(d+'T00:00:00.000Z');if(!Number.isFinite(start.getTime())||start.toISOString().slice(0,10)!==d)throw new BadRequestException('Search date is invalid.');where.departureAt={gte:start,lt:new Date(start.getTime()+86400000)};}
+    if(filters.date){const d=filters.date;if(!/^\d{4}-\d{2}-\d{2}$/.test(d))throw new BadRequestException('Search date must use YYYY-MM-DD.');const start=new Date(d+'T00:00:00.000Z');if(!Number.isFinite(start.getTime())||start.toISOString().slice(0,10)!==d)throw new BadRequestException('Search date is invalid.');const existingDeparture=where.departureAt as Prisma.DateTimeFilter;where.departureAt={gt:existingDeparture.gt,gte:start,lt:new Date(start.getTime()+86400000)};}
     if(filters.kind){const k=filters.kind.toUpperCase();if(!KINDS.includes(k))throw new BadRequestException('Invalid pooling kind.');where.poolKind=k;}
     const rows=await this.prisma.poolTrip.findMany({where,take:100,orderBy:{departureAt:'asc'},include:{host:{select:{displayName:true}}}});
     return rows.map((r)=>this.tripView(r));
