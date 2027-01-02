@@ -373,3 +373,4 @@ jobs:
           node test/attachments-smoke.mjs
           node test/private-connect-smoke.mjs
           node test/notifications-smoke.mjs
+          node test/conversations-smoke.mjs

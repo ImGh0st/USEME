@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createClient } from 'redis';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -62,7 +61,6 @@ assert.equal(intruderConversation.status, 404, 'unrelated accounts must not acce
 
 const sseAbort = new AbortController();
 let sseReader;
-const redis = createClient({ url: process.env.REDIS_URL });
 let sentMessage;
 try {
   const stream = await request(conversationPath + '/stream', {
@@ -151,5 +149,4 @@ const blocked = await request(conversationPath + '/messages', {
 });
 assert.equal(blocked.status, 409);
 
-await redis.quit().catch(() => undefined);
 console.log('Booking conversation PostgreSQL/Redis smoke passed: booking participant isolation, encrypted history, deduplicated sends, per-user notifications, read receipts and SSE delivery.');
