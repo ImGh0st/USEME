@@ -30,3 +30,12 @@ The adapter is disabled until a server-side key is configured. The project does 
 ## Current API
 
 `POST /api/ai/assist` requires a signed-in session, `X-USEME-Client: web`, and body field `aiProcessingConsent: true`. Supported fields are `task`, `text` and for `TRANSLATE`, `targetLanguage`. Text is limited to 6,000 characters. Responses always include `requiresHumanReview: true`.
+
+
+## PostgreSQL migration backend
+
+The intermediate PostgreSQL API also exposes authenticated `GET /api/ai/capabilities` and `POST /api/ai/assist`. The latter requires `aiProcessingConsent: true` on every request. It applies a Redis-backed quota of 10 requests per account per 10 minutes, appends an `AI_ASSISTANCE` consent event, uses the validated server-side `AI_PROVIDER_API_KEY` / `AI_MODEL` configuration, enforces the exact HTTPS host allowlist, rejects redirects and applies the bounded request timeout.
+
+The PostgreSQL API writes only task/model/language/response identifier/output-length metadata to its audit log. It does not write the submitted text or generated completion to USEME storage. Provider requests set `store: false`; provider-side abuse monitoring and contractual retention policies must still be reviewed. When the key or model is absent, capabilities report `UNCONFIGURED` and the endpoint returns 503 without a network request or substitute response. CI verifies this credential-free fail-closed behavior; it does not verify an actual external provider account or model.
+
+The current root SQLite development runtime remains a separate compatibility entry point and uses its in-process rate limiter. Do not infer that the PostgreSQL implementation has replaced that root runtime until all existing API domains and clients have been migrated and regression-tested.
