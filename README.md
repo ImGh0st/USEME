@@ -8,9 +8,11 @@ USEME is a universal service, employment and middlemanship marketplace. This rep
 
 ## PostgreSQL / Prisma status
 
-The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a clean database. Schema validation and client generation use the maintained Prisma ORM 7.10.1 toolchain, with `prisma.config.mjs` and the `prisma-client` TypeScript generator. To validate locally, set a PostgreSQL `DATABASE_URL` and run `npx prisma@7.10.1 validate --config=prisma.config.mjs` followed by `npx prisma@7.10.1 generate --config=prisma.config.mjs`.
+The repository has a separate NestJS runtime at `apps/api-production`, wired to Prisma ORM 7.10.1, PostgreSQL/PostGIS and Redis. Its current implemented scope is authentication/accounts/preferences, service catalogue, worker skills/availability and the customer-to-worker booking/quotation lifecycle. It is **not** a complete migration of every existing USEME domain, and it is not yet a drop-in replacement for the legacy API.
 
-**Important:** the current API entry point still uses the synchronous SQLite development adapter. Passing a PostgreSQL URL fails closed. The generated Prisma client is not yet wired into the existing services; the API needs an async PostgreSQL repository/runtime migration and parity tests before PostgreSQL can be described as the production application database.
+The root/local API entry point (`npm run dev`, port 4100) continues to use the SQLite development adapter and rejects PostgreSQL URLs rather than silently switching databases. The production API has its own Dockerfile and a Compose `production` profile; see [deployment notes](docs/DEPLOYMENT.md). SQL migrations and Prisma schema are validated in CI against a clean PostgreSQL/PostGIS instance, and the live NestJS checks run against PostgreSQL and Redis.
+
+The NestJS auth runtime has 15-minute native access tokens and a 90-day absolute refresh-token family with one-time rotation, replay-triggered family/session revocation, logout/password/session revocation, and append-only, secret-free replay security events. Authentication responses are marked non-cacheable. The backend flow is CI-tested; the Expo shell does not yet implement secure refresh-token storage or refresh coordination.
 
 ## Requirements
 
@@ -64,6 +66,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 
 - One person/account identity with additive `customer`, `worker`, and `business` roles.
 - Signup and login with scrypt password hashing, opaque server-side sessions and HttpOnly cookies.
+- PostgreSQL NestJS API native-session foundation: short-lived access tokens, rotating hashed refresh-token families, replay revocation and append-only security-event records (backend only; native secure storage/client refresh integration remains outstanding).
 - Customer/worker mode switching without duplicate identities.
 - Hierarchical service discovery with 23 divisions and 105 individual service entries, searchable aliases and server-enforced activation gates. See `docs/SERVICE_CATALOG.md`.
 - Booking creation, provider quotations, customer offer selection and authorized booking status transitions.
@@ -109,9 +112,9 @@ scripts/               Local demo data seeder
 
 ## Production deployment direction
 
-The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current API intentionally remains dependency-free so the vertical slice can be executed in restricted/offline development environments.
+The production direction remains a complete modular platform: NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + private object storage + web and native clients. The separately deployable NestJS runtime is an initial vertical slice, not the completed global platform. The root SQLite API remains the local development entry point. Persistent production PostgreSQL upgrades need a controlled migration job; the PostGIS container's init scripts run only for a newly initialized volume.
 
-Before production: complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; replace the SQLite adapter with the PostgreSQL repository implementation, apply the SQL migration, deploy Redis, configure secrets and a real email/SMS provider, connect payment and map providers, conduct independent security/privacy reviews, complete accessibility/load testing, and obtain required legal/operational approvals.
+Before production: complete PostgreSQL domain parity and mobile/web client integration; implement secure native key storage and refresh coordination; add a controlled production migration and restore process; complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; configure secrets and real email/SMS providers; connect approved payment, map, identity and messaging vendors; conduct independent security/privacy reviews; complete accessibility/load testing; and obtain required legal/operational approvals.
 
 The shared operations layer includes partner and verification workflows, encrypted grievance/safety cases, consent and privacy requests, workmanship warranties, operational metrics, an append-only double-entry accounting journal, and encrypted copyright/IP report intake with administrator review. The journal rejects a reused idempotency key with a different payload and prevents one external event from being posted twice; it does not process payments or prove settlement.
 
