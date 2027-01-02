@@ -27,7 +27,7 @@ npm run dev
 
 Open `http://localhost:4100`. The liveness probe is `http://localhost:4100/healthz`; database readiness is `http://localhost:4100/readyz` (the `/api/health` endpoint remains as a redacted compatibility alias). `npm start` respects the `NODE_ENV` supplied by the host; it no longer forces development mode.
 
-The first run creates `data/useme.sqlite` and seeds the service categories. To enable the first administrator, set both `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before starting the server. A demo dataset can be created with `npm run db:seed` (see below). The sample `SENSITIVE_DATA_KEY` is for local development only; replace it with a high-entropy secret from a managed secrets/KMS service before production and design key rotation before storing real worker incident information.
+The local development runtime creates `data/useme.sqlite` and seeds the service categories. To enable the first administrator, set both `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` in `.env` before starting the server. A demo dataset can be created with `npm run db:seed` (see below). The sample `SENSITIVE_DATA_KEY` is for local development only; replace it with a high-entropy secret from a managed secrets/KMS service before production and design key rotation before storing real worker incident information.
 
 ### Optional demo dataset
 
@@ -51,13 +51,13 @@ Account-level country, locale, currency preference, time zone and eight language
 
 This is a foundation, not a claim of completed worldwide localization: the web/PWA currently has initial UI starter packs for 11 languages across its primary journeys; visitors may choose a display language before registration and sync device-stored guest preferences after signing in. Other pages and dynamic content may fall back to English; native-speaker review and terminology QA are still required before public launch. Machine translation and voice providers are not connected by default; live FX conversion is not configured. Existing transaction values must remain in their original transaction currency until a trusted rate and conversion/rounding policy is integrated.
 
-New bookings now snapshot the selected currency; worker quotes, line items, booking totals and customer-approved additional work use currency-specific integer minor units, and the API rejects quotes that do not match the booking currency. This remains a booking-flow increment on the SQLite runtime: foreign-exchange conversion and currency-aware payment settlement/refund/payout are not activated, and other financial modules still need end-to-end currency review.
+New bookings now snapshot the selected currency; worker quotes, line items, booking totals and customer-approved additional work use currency-specific integer minor units, and the API rejects quotes that do not match the booking currency. This remains a booking-flow increment on the current SQLite runtime: foreign-exchange conversion and currency-aware payment settlement/refund/payout are not activated, and other financial modules still need end-to-end currency review.
 
 See [Globalization and regional preferences](docs/GLOBALIZATION.md) for data rules and integration boundaries.
 
 ## Native mobile client
 
-The Expo application under `apps/mobile` connects to the existing API for registration/sign-in, service discovery, booking requests, activity and worker quotations. It stores a rotating refresh token with platform secure storage and keeps access tokens in memory. See [native app setup and known limits](apps/mobile/README.md). CI checks the Expo dependency set, TypeScript and Android/iOS bundle export; it does not create signed binaries or certify the app on physical devices.
+The Expo application under `apps/mobile` connects to the current API for registration/sign-in, service discovery, booking requests, activity and worker quotations. It stores a rotating refresh token with platform secure storage and keeps access tokens in memory. See [native app setup and known limits](apps/mobile/README.md). CI checks the Expo dependency set, TypeScript and Android/iOS bundle export; it does not create signed binaries or certify the app on physical devices.
 
 ## Test and validate
 
@@ -95,7 +95,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 
 ## Important implementation boundaries
 
-- Local SQLite is a development adapter. The PostgreSQL/PostGIS schema and migrations under `db/postgres/` define the intended production database foundation, including `009_platform_operations.sql` and `011_service_catalog_and_interest.sql`; seed it with `db/postgres/seeds/001_service_catalog.sql`; the runtime does not automatically connect to PostgreSQL yet.
+- The current root application uses a local SQLite development adapter. PostgreSQL/PostGIS migrations and Prisma schema are checked in and validated in CI, but the root API does not yet use PostgreSQL at runtime. SQLite must be retired only after every domain, web/mobile/admin workflow and data migration has PostgreSQL parity and rollback/regression evidence.
 - Password/session authentication is functional in the current development runtime. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
 - Quotations, travel requests and pool join requests are coordination records; no money is collected. Payment gateway integration, regulated settlement flows, refunds and commissions are not active.
 - The map view is a location-data entry point only. It does not fabricate live GPS, traffic, route ETAs, Street View or 3D imagery. Google Maps credentials and provider licensing are required before those features can be enabled.
@@ -106,7 +106,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 
 ```text
 apps/
-  api/                 Node HTTP API, modular domain services and SQLite adapter
+  api/                 Current Node HTTP API and modular domain services (SQLite development persistence)
   web/public/          Responsive web/PWA client and admin shell
   mobile/              Expo React Native application (CI type-check and Android/iOS JavaScript bundle exports pass; signed binaries and physical-device QA remain pending)
 db/postgres/           PostgreSQL production schema and migrations
@@ -117,7 +117,7 @@ scripts/               Local demo data seeder
 
 ## Production deployment direction
 
-The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current development API intentionally remains dependency-light so existing local workflows can run in restricted/offline development environments; this is not the final PostgreSQL deployment architecture.
+The intended unified production application is a modular backend with PostgreSQL/PostGIS as the system of record, Redis-backed jobs/rate-limiting, authenticated realtime events, private object storage, a responsive web/admin client and the Expo React Native clients. The target must preserve the existing modules and public contracts while replacing SQLite. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current development API intentionally remains dependency-light so existing local workflows can run in restricted/offline development environments; this is not the final PostgreSQL deployment architecture.
 
 Before production: complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; replace the SQLite adapter with the PostgreSQL repository implementation, apply the SQL migration, deploy Redis, configure secrets and a real email/SMS provider, connect payment and map providers, conduct independent security/privacy reviews, complete accessibility/load testing, and obtain required legal/operational approvals.
 
