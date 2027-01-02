@@ -239,8 +239,21 @@ export class AuthService {
         });
       };
 
+      const recordReplay = async (reason: string) => {
+        await tx.authSecurityEvent.create({
+          data: {
+            userId: current.userId,
+            sessionId: current.sessionId,
+            familyId: current.familyId,
+            eventType: 'NATIVE_REFRESH_REUSE_DETECTED',
+            metadata: { reason }
+          }
+        });
+      };
+
       if (current.status === 'ROTATED') {
         await revokeFamily();
+        await recordReplay('ROTATED_TOKEN_REUSED');
         return { status: 'REPLAY' as const };
       }
 
@@ -274,6 +287,7 @@ export class AuthService {
 
       if (rotated.count !== 1) {
         await revokeFamily();
+        await recordReplay('CONCURRENT_REFRESH_REUSE');
         return { status: 'REPLAY' as const };
       }
 
