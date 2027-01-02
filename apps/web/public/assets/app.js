@@ -58,7 +58,10 @@ async function api(url, options = {}) {
   const headers = { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.method && options.method !== 'GET' ? { 'X-USEME-Client': 'web' } : {}), ...options.headers };
   const response = await fetch(url, { credentials: 'same-origin', ...options, headers });
   const data = response.status === 204 ? {} : await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+  if (!response.ok) {
+    const message = Array.isArray(data.message) ? data.message.join(' ') : data.message;
+    throw new Error(data.error || message || `Request failed (${response.status}).`);
+  }
   return data;
 }
 async function reencodeEvidenceImage(file) {
@@ -369,10 +372,31 @@ async function renderBookings() {
   try {
     const { bookings } = await api('/api/bookings');
     const details = await Promise.all(bookings.map((booking) => api(`/api/bookings/${booking.id}`).then((result) => result.booking).catch(() => booking)));
+    const paymentHistories = await Promise.all(details.map((booking) => booking.workerUserId
+      ? api(`/api/bookings/${booking.id}/payments`).catch(() => null)
+      : Promise.resolve(null)));
     const list = $('#activity-list');
     if (!details.length) { list.innerHTML = '<div class="panel-empty">No activity yet. Start by posting a service request or adding your skills.<br><br><button class="button button-primary" data-action="new-booking">Find a service ↗</button></div>'; return; }
-    list.innerHTML = details.map((booking) => {
+    list.innerHTML = details.map((booking, bookingIndex) => {
       const isCustomer = booking.relation === 'CUSTOMER' || booking.customerName === state.user.displayName;
+      const paymentData = paymentHistories[bookingIndex];
+      const paymentRows = paymentData?.payments || [];
+      const capturedMinor = paymentRows.filter((item) => item.status === 'CAPTURED')
+        .reduce((total, item) => total + BigInt(item.amountMinor || '0'), 0n);
+      const approvedMinor = typeof booking.agreedAmountMinor === 'string' && /^\\d+$/.test(booking.agreedAmountMinor)
+        ? BigInt(booking.agreedAmountMinor)
+        : Number.isSafeInteger(booking.agreedAmountMinor) ? BigInt(booking.agreedAmountMinor) : 0n;
+      const dueMinor = approvedMinor > capturedMinor ? approvedMinor - capturedMinor : 0n;
+      const paymentHistoryHtml = paymentData && paymentRows.length
+        ? `<div class="payment-history">${paymentRows.map((item) => `<small>Online payment · ${escapeHtml(item.status.replaceAll('_', ' '))} · ${formatMoney(item.amountMinor, item.currency)}</small>`).join('')}</div>`
+        : '';
+      const paymentAction = isCustomer && paymentData && booking.workerUserId && booking.status !== 'CANCELLED' && approvedMinor > 0n
+        ? (booking.currency === 'INR' && dueMinor > 0n
+          ? `<div class="job-actions payment-actions"><span class="payment-due">Remaining approved amount: <strong>${formatMoney(dueMinor, 'INR')}</strong></span><button class="button button-primary" data-action="pay-booking" data-booking="${booking.id}" data-title="${escapeHtml(booking.title)}">Pay securely with Razorpay</button></div>`
+          : booking.currency !== 'INR' && dueMinor > 0n
+            ? '<small class="payment-note">Online payment is not enabled for this currency. No conversion is performed.</small>'
+            : dueMinor === 0n ? '<small class="payment-note">Approved booking amount fully captured.</small>' : '')
+        : '';
       const offers = (booking.offers || []).filter((offer) => offer.status === 'PENDING');
       const offerHtml = isCustomer && offers.length ? `<div class="offer-list">${offers.map((offer) => `<div class="offer-chip"><div><strong>${escapeHtml(offer.workerName)} · ${formatMoney(offer.amountMinor ?? offer.amountPaise, offer.currency || booking.currency || 'INR')}</strong>${(offer.lineItems || []).map((line) => `<small class="quote-line">${escapeHtml(line.description)} · ${formatMoney(line.amountMinor ?? line.amountPaise, offer.currency || booking.currency || 'INR')}</small>`).join('')}<small>${formatEstimate(offer) ? `${escapeHtml(formatEstimate(offer))} · ` : ''}${escapeHtml(offer.message || 'No additional note.')}</small></div><button data-action="select-offer" data-booking="${booking.id}" data-offer="${offer.id}">Choose quote</button></div>`).join('')}</div>` : '';
       const nextStatus = ({ CONFIRMED: 'EN_ROUTE', EN_ROUTE: 'ARRIVED', ARRIVED: 'INSPECTION', INSPECTION: 'IN_PROGRESS', IN_PROGRESS: 'COMPLETED' })[booking.status];
@@ -386,10 +410,91 @@ async function renderBookings() {
       const chatAction = booking.workerName && booking.relation !== 'QUOTED' ? `<div class="job-actions"><button data-action="open-conversation" data-booking="${booking.id}" data-title="${escapeHtml(booking.title)}">Open private messages</button></div>` : '';
       const reviewedByMe = (booking.reviews || []).some((review) => review.reviewerUserId === state.user.id);
       const reviewForm = booking.status === 'COMPLETED' && !reviewedByMe ? `<form class="review-form opportunity-form" data-booking="${booking.id}"><select name="rating" required><option value="">Rate the experience</option><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Okay</option><option value="2">2 — Poor</option><option value="1">1 — Very poor</option></select><input name="comment" placeholder="Optional feedback" maxlength="2000"><button type="submit">Submit review</button></form>` : '';
-      return `<article class="activity-card"><div><strong>${escapeHtml(booking.title)}</strong><small>${escapeHtml(booking.categoryName)} · ${escapeHtml(booking.serviceAddress || 'Address private')} · ${new Date(booking.createdAt).toLocaleDateString('en-IN')}</small>${booking.workerName ? `<small>Assigned provider: ${escapeHtml(booking.workerName)}</small>` : ''}${offerHtml}${changeHtml}${attachments}${privateCall}${chatAction}${reviews}${workerActions}${cancelAction}${reviewForm}</div><span class="status-pill">${escapeHtml(booking.status.replaceAll('_', ' '))}</span></article>`;
+      return `<article class="activity-card"><div><strong>${escapeHtml(booking.title)}</strong><small>${escapeHtml(booking.categoryName)} · ${escapeHtml(booking.serviceAddress || 'Address private')} · ${new Date(booking.createdAt).toLocaleDateString('en-IN')}</small>${booking.workerName ? `<small>Assigned provider: ${escapeHtml(booking.workerName)}</small>` : ''}${offerHtml}${changeHtml}${attachments}${privateCall}${chatAction}${paymentHistoryHtml}${paymentAction}${reviews}${workerActions}${cancelAction}${reviewForm}</div><span class="status-pill">${escapeHtml(booking.status.replaceAll('_', ' '))}</span></article>`;
     }).join('');
   } catch (error) { $('#activity-list').innerHTML = `<div class="panel-empty">${escapeHtml(error.message)}</div>`; }
 }
+let razorpayCheckoutLoadPromise = null;
+
+async function ensureRazorpayCheckout() {
+  if (typeof window.Razorpay === 'function') return;
+  if (!razorpayCheckoutLoadPromise) {
+    razorpayCheckoutLoadPromise = new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-useme-razorpay="true"]');
+      const script = existing || document.createElement('script');
+      const timer = setTimeout(() => reject(new Error('Razorpay Checkout could not be loaded. Please retry.')), 15000);
+      script.onload = () => {
+        clearTimeout(timer);
+        if (typeof window.Razorpay === 'function') resolve();
+        else reject(new Error('Razorpay Checkout loaded without its payment interface.'));
+      };
+      script.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error('Razorpay Checkout could not be loaded.'));
+      };
+      if (!existing) {
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.async = true;
+        script.crossOrigin = 'anonymous';
+        script.referrerPolicy = 'strict-origin-when-cross-origin';
+        script.dataset.usemeRazorpay = 'true';
+        document.head.appendChild(script);
+      }
+    }).catch((error) => {
+      document.querySelector('script[data-useme-razorpay="true"]')?.remove();
+      razorpayCheckoutLoadPromise = null;
+      throw error;
+    });
+  }
+  await razorpayCheckoutLoadPromise;
+}
+
+async function startBookingPayment(bookingId, title, button) {
+  if (button) { button.disabled = true; button.textContent = 'Preparing secure checkout…'; }
+  try {
+    await ensureRazorpayCheckout();
+    const randomId = globalThis.crypto?.randomUUID?.()
+      || (Date.now().toString(36) + Math.random().toString(36).slice(2, 14));
+    const { order } = await api(`/api/bookings/${bookingId}/payments/razorpay-order`, {
+      method: 'POST',
+      body: JSON.stringify({ idempotencyKey: 'web:' + bookingId + ':' + randomId })
+    });
+    const checkout = new window.Razorpay({
+      key: order.keyId,
+      amount: String(order.amount),
+      currency: order.currency,
+      name: 'USEME',
+      description: String(title || 'Approved service booking').slice(0, 120),
+      order_id: order.orderId,
+      handler: async (response) => {
+        try {
+          const verification = await api(`/api/bookings/${bookingId}/payments/razorpay/verify`, {
+            method: 'POST',
+            body: JSON.stringify({
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature
+            })
+          });
+          toast(verification.captured
+            ? 'Payment capture verified.'
+            : 'Checkout signature verified. Final payment status awaits the provider capture webhook.');
+          await renderBookings();
+        } catch (error) {
+          toast('Checkout returned a response, but USEME could not verify it yet. Do not retry until payment history is refreshed. ' + error.message);
+        }
+      },
+      modal: { ondismiss: () => toast('Checkout closed. Payment is not confirmed unless the provider verifies capture.') },
+      theme: { color: '#735cf4' }
+    });
+    checkout.on('payment.failed', () => toast('The payment attempt failed or was not completed. Refresh payment history before trying again.'));
+    checkout.open();
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = 'Pay securely with Razorpay'; }
+  }
+}
+
 function closeConversationStream() {
   if (state.activeConversationStream) {
     state.activeConversationStream.close();
@@ -544,6 +649,7 @@ document.addEventListener('click', async (event) => {
         if (button) { button.disabled = false; button.textContent = 'Improve request wording with AI'; }
       }
     }
+    if (action === 'pay-booking') await startBookingPayment(button.dataset.booking, button.dataset.title, button);
     if (action === 'open-conversation') await openBookingConversation(button.dataset.booking, button.dataset.title);
     if (action === 'close-conversation') { closeConversationStream(); $('#booking-conversation')?.remove(); }
     if (action === 'refresh-conversation') await refreshConversationMessages();
