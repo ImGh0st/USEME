@@ -1023,7 +1023,7 @@ model UniversalNeed {
 model MiddlemanshipCase {
   id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   caseNumber     String               @unique @map("case_number") @db.VarChar(32)
-  needId         String               @map("need_id") @db.Uuid
+  needId         String               @unique @map("need_id") @db.Uuid
   customerUserId String               @map("customer_id") @db.Uuid
   customer       User                 @relation("MiddlemanshipCaseCustomer", fields: [customerUserId], references: [id], onDelete: Cascade)
   status         String               @default("REQUESTED") @db.VarChar(32)
