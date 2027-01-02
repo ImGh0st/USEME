@@ -5,7 +5,7 @@ import {
 import type { Request } from 'express';
 import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
 import { SessionGuard } from '../common/http/session.guard.js';
-import { CreateRazorpayOrderDto } from './payments.dto.js';
+import { CreateRazorpayOrderDto, VerifyRazorpayCheckoutDto } from './payments.dto.js';
 import { PaymentsService } from './payments.service.js';
 
 @Controller('bookings/:bookingId/payments')
@@ -19,6 +19,15 @@ export class BookingPaymentsController {
     @Param('bookingId', new ParseUUIDPipe()) bookingId: string
   ) {
     return this.payments.listBookingPayments(user.userId, bookingId);
+  }
+
+  @Post('razorpay/verify')
+  async verifyRazorpayCheckout(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('bookingId', new ParseUUIDPipe()) bookingId: string,
+    @Body() body: VerifyRazorpayCheckoutDto
+  ) {
+    return this.payments.verifyRazorpayCheckout(user.userId, bookingId, body);
   }
 
   @Post('razorpay-order')
