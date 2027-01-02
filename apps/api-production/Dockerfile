@@ -26,4 +26,5 @@ RUN npm install --omit=dev
 COPY --from=build /workspace/apps/api-production/dist ./dist
 USER node
 EXPOSE 4200
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD node -e "fetch('http://127.0.0.1:4200/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "dist/main.js"]
