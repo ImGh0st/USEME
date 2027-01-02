@@ -64,7 +64,7 @@ async function performNativeRefresh(): Promise<boolean> {
   if (!stored) { accessToken = null; return false; }
   try {
     const response = await fetch(API_BASE_URL + '/api/auth/native/refresh', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-USEME-Client': 'mobile' },
       body: JSON.stringify({ refreshToken: stored })
     });
     const data = await response.json().catch(() => ({}));
@@ -94,7 +94,7 @@ async function apiRequest<T>(
   options: { method?: string; body?: unknown; anonymous?: boolean } = {},
   retryAuth = true
 ): Promise<T> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { 'X-USEME-Client': 'mobile' };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (!options.anonymous && accessToken) headers.Authorization = 'Bearer ' + accessToken;
   const response = await fetch(API_BASE_URL + path, {
