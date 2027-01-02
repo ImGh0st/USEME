@@ -54,6 +54,10 @@ The image sets `NODE_ENV=production` and serves the web client and API on port 4
 
 The public website now includes draft Terms, Privacy, Copyright/IP, Community and Safety pages. Fill the real entity/contact environment variables and set `LEGAL_REVIEW_APPROVED=true` only after Indian counsel has reviewed the exact release scope and policies. Production startup intentionally fails closed while any are missing. Registration requires acceptance of the current Terms, Privacy Notice and Community Guidelines versions, and those acceptances are stored in the append-only consent history. The copyright intake encrypts contact/evidence fields at rest and supports admin review; it does not automatically remove content, verify legal title, deliver statutory notices or run a formal uploader counter-notice process. See `docs/IP_OWNERSHIP_AND_COPYRIGHT.md` and `docs/COPYRIGHT_REGISTRATION_PREPARATION.md` for the software copyright and separate trademark clearance steps.
 
+## Current CI evidence (2 January 2027)
+
+Main CI [#832](https://github.com/ImGh0st/USEME/actions/runs/53316528371) and main CodeQL [#554](https://github.com/ImGh0st/USEME/actions/runs/53316528393) passed. The separate runtime in this draft PR passed PostgreSQL integration [#825](https://github.com/ImGh0st/USEME/actions/runs/53315903093), push integration [#824](https://github.com/ImGh0st/USEME/actions/runs/53315901324), and CodeQL PR/push #547/#546. These are CI results, not a live cloud production deployment.
+
 ## Prisma Compute deployment status
 
 The repository root is not a safe production service entry point yet: it starts the legacy SQLite API, while production refuses SQLite and the API does not yet use PostgreSQL. A separately tested NestJS/Prisma API slice is under apps/api-production/, but it does not have parity with the complete existing web/admin and operations surface. Do not change the root service's start command to that partial API. The detailed Prisma Compute build/runtime diagnosis, required environment variables, local checks and log-triage commands are in docs/PRISMA_COMPUTE_DEPLOYMENT.md.
