@@ -40,7 +40,7 @@ async function readSseFrame(
     ]);
     if (result.done) throw new Error('SSE stream closed before the expected event arrived.');
     pending += decoder.decode(result.value, { stream: true });
-    const frames = pending.split(/\\r?\\n\\r?\\n/);
+    const frames = pending.split(/\r?\n\r?\n/);
     pending = frames.pop() ?? '';
     for (const frame of frames) {
       if (matches(frame)) return frame;
