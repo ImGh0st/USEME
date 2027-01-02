@@ -57,6 +57,15 @@ assert.ok(nativeRegistered.tokens.refreshToken);
 assert.equal(nativeRegistered.tokens.tokenType, 'Bearer');
 assert.ok(nativeRegistered.tokens.accessExpiresAt);
 assert.ok(nativeRegistered.tokens.refreshExpiresAt);
+const nativeRefreshLifetimeMs = Date.parse(nativeRegistered.tokens.refreshExpiresAt) - Date.now();
+assert.ok(nativeRefreshLifetimeMs > 29 * 24 * 60 * 60_000 && nativeRefreshLifetimeMs <= 30 * 24 * 60 * 60_000);
+
+const webNativeRefresh = await get('auth/native/refresh', {
+  method: 'POST',
+  headers,
+  body: JSON.stringify({ refreshToken: nativeRegistered.tokens.refreshToken })
+});
+assert.equal(webNativeRefresh.status, 403);
 
 const nativeProfile = await get('me', {
   headers: { ...nativeHeaders, authorization: `Bearer ${nativeRegistered.tokens.accessToken}` }
@@ -93,7 +102,8 @@ const nativeRelogin = await get('auth/native/login', {
   body: JSON.stringify({ email: nativeEmail, password })
 });
 assert.equal(nativeRelogin.status, 200);
-assert.ok(nativeRelogin.headers.get('cache-control'), 'login response must not be cached');
+assert.equal(nativeRelogin.headers.get('cache-control'), 'no-store');
+assert.equal(nativeRelogin.headers.get('pragma'), 'no-cache');
 const nativeLoginPayload = await nativeRelogin.json();
 assert.ok(nativeLoginPayload.tokens.accessToken);
 assert.ok(nativeLoginPayload.tokens.refreshToken);
@@ -102,6 +112,10 @@ const nativeLogout = await get('auth/native/logout', {
   headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginPayload.tokens.accessToken}` }
 });
 assert.equal(nativeLogout.status, 200);
+const nativeAccessAfterLogout = await get('me', {
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginPayload.tokens.accessToken}` }
+});
+assert.equal(nativeAccessAfterLogout.status, 401);
 const nativeRefreshAfterLogout = await get('auth/native/refresh', {
   method: 'POST',
   headers: nativeHeaders,
