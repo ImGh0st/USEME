@@ -239,10 +239,12 @@ export class PoolingService {
     let seats:number|null=null,cargo:number|null=null;
     if(kind==='PASSENGER'){seats=whole(input.seatsOffered,'Seats offered',80);if(seats>=Number(vehicle.seatCapacity??0))throw new BadRequestException('Seats offered cannot include the driver or exceed vehicle capacity.');if(mode==='COST_SHARE'&&amount*seats>cost)throw new BadRequestException('Passenger contributions cannot exceed the declared estimated trip cost.');}
     else{cargo=whole(input.cargoCapacityKg,'Cargo capacity offered',Number(vehicle.payloadCapacityKg??0)||100000);if(cargo>Number(vehicle.payloadCapacityKg??0))throw new BadRequestException('Cargo offered exceeds registered payload capacity.');if(mode==='COST_SHARE'&&amount*Math.ceil(cargo/100)>cost)throw new BadRequestException('Shared goods contributions cannot exceed the disclosed trip cost.');}
-    const rule=await this.prisma.poolMarketRule.findUnique({where:{regionCode_poolKind_vehicleClass:{regionCode:code,poolKind:kind,vehicleClass:vehicle.vehicleClass}}});
-    const readiness=await this.readiness(this.prisma,vehicle.id,kind),publishable=rule?.status==='ACTIVE'&&readiness.ready;
-    const status=publishable?'PUBLISHED':'DRAFT',reason=!rule||rule.status!=='ACTIVE'?'This region and vehicle pooling mode is not legally enabled yet.':!readiness.ready?readiness.reason:'';
     const row=await this.prisma.$transaction(async(tx)=>{
+      const rule=await tx.poolMarketRule.findUnique({where:{regionCode_poolKind_vehicleClass:{regionCode:code,poolKind:kind,vehicleClass:vehicle.vehicleClass}}});
+      const readiness=await this.readiness(tx,vehicle.id,kind);
+      const publishable=rule?.status==='ACTIVE'&&readiness.ready;
+      const status=publishable?'PUBLISHED':'DRAFT';
+      const reason=!rule||rule.status!=='ACTIVE'?'This region and vehicle pooling mode is not legally enabled yet.':!readiness.ready?readiness.reason:'';
       const created=await tx.poolTrip.create({data:{
         hostUserId:userId,vehicleId:vehicle.id,regionCode:code,poolKind:kind,vehicleClass:vehicle.vehicleClass,
         originArea:origin,destinationArea:destination,departureAt:departure,notes,contributionMode:mode,
@@ -251,7 +253,7 @@ export class PoolingService {
       },include:{host:{select:{displayName:true}}}});
       await this.event(tx,created.id,userId,'TRIP_CREATED',{status,poolKind:kind,vehicleClass:vehicle.vehicleClass,regionCode:code});
       return created;
-    });
+    },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
     return this.tripView(row);
   }
 
