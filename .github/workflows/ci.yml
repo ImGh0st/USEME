@@ -368,3 +368,4 @@ jobs:
           node test/revenue-rules-smoke.mjs
           node test/travel-marketplace-smoke.mjs
           node test/content-rights-smoke.mjs
+          node test/pooling-marketplace-smoke.mjs
