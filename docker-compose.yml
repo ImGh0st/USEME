@@ -34,23 +34,32 @@ services:
       POSTGRES_DB: useme
       POSTGRES_USER: useme
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your environment}
-    ports: ["5432:5432"]
-    volumes: ["useme-postgres:/var/lib/postgresql/data", "./db/postgres/migrations:/docker-entrypoint-initdb.d:ro"]
+    # Keep database administration local to the host; application traffic uses
+    # the private Compose network and the internal postgres service name.
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - "useme-postgres:/var/lib/postgresql/data"
+      - "./db/postgres/migrations:/docker-entrypoint-initdb.d:ro"
+      - "./db/postgres/seeds/001_service_catalog.sql:/docker-entrypoint-initdb.d/999_service_catalog.sql:ro"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U useme -d useme"]
       interval: 10s
       timeout: 5s
       retries: 10
+
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in your environment}"]
-    ports: ["6379:6379"]
+    # Redis is private to the Compose network; expose a loopback-only port for
+    # optional host-side diagnostics and local development clients.
+    ports: ["127.0.0.1:6379:6379"]
     volumes: ["useme-redis:/data"]
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in your environment}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
+
 volumes:
   useme-postgres:
   useme-redis:
