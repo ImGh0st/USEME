@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS booking_conversations (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS conversation_members (
+CREATE TABLE IF NOT EXISTS booking_conversation_members (
   conversation_id uuid NOT NULL REFERENCES booking_conversations(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   last_read_at timestamptz,
@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS conversation_messages (
 
 CREATE INDEX IF NOT EXISTS idx_conversation_messages_timeline
   ON conversation_messages(conversation_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS idx_conversation_members_unread
-  ON conversation_members(conversation_id, user_id, last_read_at);
+CREATE INDEX IF NOT EXISTS idx_booking_conversation_members_unread
+  ON booking_conversation_members(conversation_id, user_id, last_read_at);
 
 COMMIT;
