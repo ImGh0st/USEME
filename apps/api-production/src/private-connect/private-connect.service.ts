@@ -160,7 +160,7 @@ export class PrivateConnectService {
     const { config, client } = this.bridge();
     const now = new Date();
     const [user, currentOwner, recentUser, recentPhone] = await Promise.all([
-      this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, phoneE164: true, phoneFingerprint: true } }),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { id: true, phoneE164: true, phoneFingerprint: true, phoneVerifiedAt: true } }),
       this.prisma.user.findFirst({
         where: { phoneFingerprint: fingerprint, id: { not: userId } }, select: { id: true }
       }),
@@ -234,7 +234,7 @@ export class PrivateConnectService {
     if (!challenge.phoneEncrypted || !challenge.phoneFingerprint) {
       throw new ServiceUnavailableException('Phone verification record is missing its encrypted phone reference.');
     }
-    const rawPhone = openSensitiveText(challenge.phoneEncrypted.toString('utf8'));
+    const rawPhone = openSensitiveText(Buffer.from(challenge.phoneEncrypted).toString('utf8'));
     const { client } = this.bridge();
     const bumped = await this.prisma.phoneVerificationChallenge.updateMany({
       where: { id: challengeId, userId, status: 'PENDING', attempts: { lt: 5 }, expiresAt: { gt: new Date() } },
@@ -309,8 +309,8 @@ export class PrivateConnectService {
     const actorById = new Map(actors.map((actor) => [actor.id, actor]));
     const from = actorById.get(userId)!;
     const to = actorById.get(recipientUserId)!;
-    const fromPhone = openSensitiveText(from.phoneEncrypted!.toString('utf8'));
-    const toPhone = openSensitiveText(to.phoneEncrypted!.toString('utf8'));
+    const fromPhone = openSensitiveText(Buffer.from(from.phoneEncrypted!).toString('utf8'));
+    const toPhone = openSensitiveText(Buffer.from(to.phoneEncrypted!).toString('utf8'));
     const now = new Date();
     const recentCalls = await this.prisma.bookingCallSession.count({
       where: { initiatorUserId: userId, createdAt: { gte: new Date(now.getTime() - 60 * 60_000) } }
