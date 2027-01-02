@@ -400,16 +400,16 @@ function closeConversationStream() {
 
 async function refreshConversationMessages(bookingId = state.activeConversation) {
   if (!bookingId || bookingId !== state.activeConversation) return;
-  const result = await api(\`/api/bookings/\${bookingId}/conversation/messages?limit=50\`);
+  const result = await api(`/api/bookings/${bookingId}/conversation/messages?limit=50`);
   if (bookingId !== state.activeConversation) return;
   const list = $('#conversation-messages');
   if (list) {
     list.innerHTML = result.messages.length ? result.messages.map((message) => {
       const own = message.senderUserId === state.user?.id;
-      return \`<article class="conversation-message \${own ? 'conversation-message-own' : ''}"><strong>\${own ? 'You' : escapeHtml(message.senderName)}</strong><p>\${escapeHtml(message.body)}</p><small>\${new Date(message.createdAt).toLocaleString()}</small></article>\`;
+      return `<article class="conversation-message ${own ? 'conversation-message-own' : ''}"><strong>${own ? 'You' : escapeHtml(message.senderName)}</strong><p>${escapeHtml(message.body)}</p><small>${new Date(message.createdAt).toLocaleString()}</small></article>`;
     }).join('') : '<div class="panel-empty">No messages yet. Start the conversation with the assigned participant.</div>';
   }
-  await api(\`/api/bookings/\${bookingId}/conversation/read\`, { method: 'PATCH' });
+  await api(`/api/bookings/${bookingId}/conversation/read`, { method: 'PATCH' });
 }
 
 async function openBookingConversation(bookingId, title) {
@@ -422,19 +422,19 @@ async function openBookingConversation(bookingId, title) {
     panel.className = 'booking-conversation';
     $('#dynamic-page').append(panel);
   }
-  panel.innerHTML = \`<div class="conversation-heading"><div><div class="eyebrow muted-eyebrow">PRIVATE BOOKING CHAT</div><h2>\${escapeHtml(title || 'Booking conversation')}</h2><p>Only the customer and assigned worker can read these messages.</p></div><button class="button button-outline" data-action="close-conversation">Close</button></div><div id="conversation-messages" class="conversation-messages"><div class="panel-empty">Opening private conversation…</div></div><div class="conversation-compose"><textarea id="conversation-draft" maxlength="4000" placeholder="Write a message to the assigned participant…" rows="3"></textarea><div class="job-actions"><button data-action="refresh-conversation">Refresh messages</button><button class="button button-primary" data-action="send-conversation" data-booking="\${bookingId}">Send message</button></div></div><small class="conversation-disclosure">Do not send passwords, payment credentials or identity documents.</small>\`;
+  panel.innerHTML = `<div class="conversation-heading"><div><div class="eyebrow muted-eyebrow">PRIVATE BOOKING CHAT</div><h2>${escapeHtml(title || 'Booking conversation')}</h2><p>Only the customer and assigned worker can read these messages.</p></div><button class="button button-outline" data-action="close-conversation">Close</button></div><div id="conversation-messages" class="conversation-messages"><div class="panel-empty">Opening private conversation…</div></div><div class="conversation-compose"><textarea id="conversation-draft" maxlength="4000" placeholder="Write a message to the assigned participant…" rows="3"></textarea><div class="job-actions"><button data-action="refresh-conversation">Refresh messages</button><button class="button button-primary" data-action="send-conversation" data-booking="${bookingId}">Send message</button></div></div><small class="conversation-disclosure">Do not send passwords, payment credentials or identity documents.</small>`;
   try {
-    await api(\`/api/bookings/\${bookingId}/conversation\`);
+    await api(`/api/bookings/${bookingId}/conversation`);
     await refreshConversationMessages(bookingId);
     if (typeof EventSource === 'function') {
-      const stream = new EventSource(\`/api/bookings/\${bookingId}/conversation/stream\`);
+      const stream = new EventSource(`/api/bookings/${bookingId}/conversation/stream`);
       stream.onmessage = () => { void refreshConversationMessages(bookingId).catch(() => undefined); };
       stream.onerror = () => { stream.close(); if (state.activeConversationStream === stream) state.activeConversationStream = null; };
       state.activeConversationStream = stream;
     }
   } catch (error) {
     const list = $('#conversation-messages');
-    if (list) list.innerHTML = \`<div class="panel-empty">\${escapeHtml(error.message)}</div>\`;
+    if (list) list.innerHTML = `<div class="panel-empty">${escapeHtml(error.message)}</div>`;
   }
   panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -449,7 +449,7 @@ async function sendConversationMessage(bookingId) {
   if (button) { button.disabled = true; button.textContent = 'Sending…'; }
   try {
     const dedupeKey = 'web:' + Date.now() + ':' + Math.random().toString(36).slice(2, 12);
-    await api(\`/api/bookings/\${bookingId}/conversation/messages\`, { method: 'POST', body: JSON.stringify({ body, dedupeKey }) });
+    await api(`/api/bookings/${bookingId}/conversation/messages`, { method: 'POST', body: JSON.stringify({ body, dedupeKey }) });
     if (input) input.value = '';
     await refreshConversationMessages(bookingId);
   } finally {
@@ -466,10 +466,10 @@ async function loadNotifications() {
       api('/api/notifications?limit=50'),
       api('/api/notifications/unread-count')
     ]);
-    const title = \`<div class="notification-heading"><h3>Notifications</h3><span>\${count.unreadCount} unread</span></div>\`;
-    panel.innerHTML = title + (inbox.notifications.length ? inbox.notifications.map((item) => \`<article class="notification-item"><div><strong>\${escapeHtml(item.templateKey.replaceAll('_', ' ').toLowerCase())}</strong><small>\${new Date(item.createdAt).toLocaleString()}</small></div>\${item.readAt ? '<span class="notification-read">Read</span>' : \`<button data-action="mark-notification-read" data-notification="\${item.id}">Mark read</button>\`}</article>\`).join('') : '<div class="panel-empty">No notifications yet.</div>');
+    const title = `<div class="notification-heading"><h3>Notifications</h3><span>${count.unreadCount} unread</span></div>`;
+    panel.innerHTML = title + (inbox.notifications.length ? inbox.notifications.map((item) => `<article class="notification-item"><div><strong>${escapeHtml(item.templateKey.replaceAll('_', ' ').toLowerCase())}</strong><small>${new Date(item.createdAt).toLocaleString()}</small></div>${item.readAt ? '<span class="notification-read">Read</span>' : `<button data-action="mark-notification-read" data-notification="${item.id}">Mark read</button>`}</article>`).join('') : '<div class="panel-empty">No notifications yet.</div>');
   } catch (error) {
-    panel.innerHTML = \`<div class="panel-empty">\${escapeHtml(error.message)}</div>\`;
+    panel.innerHTML = `<div class="panel-empty">${escapeHtml(error.message)}</div>`;
   }
 }
 
