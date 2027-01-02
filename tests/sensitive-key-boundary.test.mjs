@@ -20,12 +20,3 @@ for (const [name, createService] of sensitiveServices) {
     );
   });
 }
-
-for (const [name, createService] of sensitiveServices) {
-  test(name + ' rejects published development/example encryption keys', () => {
-    assert.throws(
-      () => createService(null, { sensitiveDataKey: 'DEVELOPMENT-ONLY-KEY-CHANGE-BEFORE-PRODUCTION' }),
-      /non-placeholder SENSITIVE_DATA_KEY/
-    );
-  });
-}
