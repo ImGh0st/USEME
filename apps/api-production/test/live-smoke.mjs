@@ -108,6 +108,66 @@ const nativeLoginPayload = await nativeRelogin.json();
 assert.ok(nativeLoginPayload.tokens.accessToken);
 assert.ok(nativeLoginPayload.tokens.refreshToken);
 
+const nativeAuthHeaders = {
+  ...nativeHeaders,
+  authorization: `Bearer ${nativeLoginPayload.tokens.accessToken}`
+};
+const addWorkerCapability = await get('me/roles', {
+  method: 'POST',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({ role: 'worker' })
+});
+assert.equal(addWorkerCapability.status, 201);
+assert.ok((await addWorkerCapability.json()).user.roles.includes('worker'));
+
+const switchWorkerRole = await get('me/active-role', {
+  method: 'POST',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({ role: 'worker' })
+});
+assert.equal(switchWorkerRole.status, 201);
+assert.equal((await switchWorkerRole.json()).user.activeRole, 'worker');
+
+const mobileCategories = await get('marketplace/categories');
+assert.equal(mobileCategories.status, 200);
+const mobileCategoryList = await mobileCategories.json();
+assert.ok(Array.isArray(mobileCategoryList.categories));
+assert.ok(mobileCategoryList.categories.every((item) => typeof item.availabilityStatus === 'string'));
+const workerCategory = mobileCategoryList.categories.find((item) => item.parentId && item.availabilityStatus === 'AVAILABLE');
+assert.ok(workerCategory, 'mobile marketplace alias should expose a flat bookable child category');
+
+const saveMobileWorkerProfile = await get('worker/profile', {
+  method: 'PUT',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({
+    headline: 'Independent home-services professional',
+    bio: 'Verified by the worker profile contract smoke test.',
+    experienceYears: 3,
+    categoryIds: [workerCategory.id]
+  })
+});
+assert.equal(saveMobileWorkerProfile.status, 200);
+const mobileWorkerProfile = await saveMobileWorkerProfile.json();
+assert.equal(mobileWorkerProfile.profile.headline, 'Independent home-services professional');
+assert.deepEqual(mobileWorkerProfile.profile.categoryIds, [workerCategory.id]);
+
+const mobileWorkerOpportunities = await get('worker/opportunities', { headers: nativeAuthHeaders });
+assert.equal(mobileWorkerOpportunities.status, 200);
+const mobileOpportunityPayload = await mobileWorkerOpportunities.json();
+assert.ok(Array.isArray(mobileOpportunityPayload.opportunities));
+if (mobileOpportunityPayload.opportunities.length) {
+  assert.equal(typeof mobileOpportunityPayload.opportunities[0].categoryName, 'string');
+  assert.equal(typeof mobileOpportunityPayload.opportunities[0].offerCount, 'number');
+}
+
+const switchCustomerRole = await get('me/active-role', {
+  method: 'POST',
+  headers: nativeAuthHeaders,
+  body: JSON.stringify({ role: 'customer' })
+});
+assert.equal(switchCustomerRole.status, 201);
+assert.equal((await switchCustomerRole.json()).user.activeRole, 'customer');
+
 const concurrentRefreshResponses = await Promise.all([
   get('auth/native/refresh', {
     method: 'POST',
