@@ -80,9 +80,12 @@ export class PaymentsService {
     });
     if (activePayment) {
       if (activePayment.status === 'ORDER_CREATED' && activePayment.providerOrderId) {
-        throw new ConflictException('A payment order already exists for this booking. Reuse the same idempotency key to retrieve it.');
+        return this.presentOrder(activePayment.id, activePayment.providerOrderId, activePayment.amountMinor, activePayment.currency, activePayment.status);
       }
-      throw new ConflictException('A payment is already in progress for this booking.');
+      if (activePayment.status === 'AUTHORIZED') {
+        throw new ConflictException('Checkout signature is verified. Wait for the provider capture webhook before retrying.');
+      }
+      throw new ConflictException('A payment order is already being created. Refresh payment status before retrying.');
     }
 
     let payment;
@@ -231,9 +234,10 @@ export class PaymentsService {
       throw new BadRequestException('Razorpay webhook body is not valid JSON.');
     }
 
-    if (event.event !== 'payment.captured' && event.event !== 'payment.failed') {
-      return { received: true, ignored: true };
-    }
+    // A failed attempt does not close a Razorpay order. Checkout can retry the same order;
+    // only a verified capture is terminal. Do not create a second payable order on payment.failed.
+    if (event.event === 'payment.failed') return { received: true, ignored: true, retrySameOrder: true };
+    if (event.event !== 'payment.captured') return { received: true, ignored: true };
 
     const entity = event.payload?.payment?.entity;
     const orderId = typeof entity?.order_id === 'string' ? entity.order_id : '';
