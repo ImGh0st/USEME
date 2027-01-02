@@ -2,7 +2,7 @@
 
 **Your Need. Their Skills. Our Responsibility.**
 
-USEME is a universal service, employment and middlemanship marketplace. This repository contains a runnable first vertical slice with a persistent development database, same-origin web/PWA client, universal account roles, service discovery, quotations, booking lifecycle, and a protected admin foundation.
+USEME is a universal service, employment and middlemanship marketplace. This repository contains a working local application baseline with a persistent development database, same-origin web/PWA client, universal account roles, service discovery, quotations, booking lifecycle, and a protected admin foundation. It is not yet the complete production application.
 
 > **Delivery status:** Core service-booking and shared control-plane foundations are implemented for local development. The public-launch branch adds legal-policy pages, production identity/contact gates and a rights-report intake, but this is still not a production launch. Payment processing, Google Maps, identity verification, public-source intelligence and provider-based FX/translation are not production-connected. The Expo native client now has real customer/worker API journeys and a rotating native session foundation; signed store binaries and device QA are still pending.
 
@@ -10,12 +10,12 @@ USEME is a universal service, employment and middlemanship marketplace. This rep
 
 The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a clean database. Schema validation and client generation use the maintained Prisma ORM 7.10.1 toolchain, with `prisma.config.mjs` and the `prisma-client` TypeScript generator. To validate locally, set a PostgreSQL `DATABASE_URL` and run `npx prisma@7.10.1 validate --config=prisma.config.mjs` followed by `npx prisma@7.10.1 generate --config=prisma.config.mjs`.
 
-**Runtime split:** the legacy root API still uses the synchronous SQLite development adapter and deliberately rejects PostgreSQL URLs. A separate NestJS/Prisma API slice now exists under apps/api-production/; its CI applies migrations to PostGIS, builds/tests it, and exercises live HTTP flows with PostgreSQL and Redis. Its wired HTTP modules cover accounts/sessions, regional preferences, the catalogue, worker profiles, booking/quotation flows, customer-owned universal needs, and middlemanship cases. Provider assignment/response, accepted-provider location release, staff-only case transitions and append-only audit inspection are exposed behind role checks. Admin capability is provisioned only by the audited operator CLI, never public signup. It does **not** yet replace all existing admin, operations, media, calling, travel, pooling, worker-protection, financial, content-rights, or web functionality. Do not switch the public root service to this partial API or claim production parity. See docs/PRISMA_COMPUTE_DEPLOYMENT.md.
+**PostgreSQL migration status:** the legacy root API still uses the synchronous SQLite development adapter and deliberately rejects PostgreSQL URLs. An intermediate NestJS/Prisma backend implementation is being integrated under `apps/api-production/`; CI applies migrations to PostGIS, builds/tests it, and exercises HTTP workflows with PostgreSQL and Redis. Its current modules cover accounts/sessions, regional preferences, the catalogue, worker profiles, booking/quotation flows, customer-owned universal needs, middlemanship cases, and business workspace. It does **not** yet replace all existing administration, operations, media, calling, travel, pooling, worker-protection, financial, content-rights, or web functionality. The target is one unified application runtime after these domains have PostgreSQL parity and regression coverage. Do not switch the public service to the intermediate backend or claim production parity. See `docs/PRISMA_COMPUTE_DEPLOYMENT.md`.
 
 ## Requirements
 
 - Node.js 22.13.0+ (the development adapter uses the built-in `node:sqlite` module)
-- The web/API local development slice has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
+- The existing web/API local development runtime has no npm runtime dependencies. The Expo client has its own SDK 58 dependency set under `apps/mobile`.
 - PostgreSQL 16+ with PostGIS and Redis are specified for the production architecture; neither service is required for local SQLite development.
 
 ## Run locally
@@ -68,7 +68,7 @@ npm run check
 
 Tests use Node's built-in test runner and temporary SQLite databases. The current suite includes the platform-operations integration coverage for partner authorization, verification evidence, encrypted human support and safety cases, consent history, deletion holds, warranties, immutable balanced ledger journals and analytics. Run `npm test` for the current result. No external service is contacted; adapter tests use a deterministic fake provider.
 
-## First vertical slice
+## Implemented core application functionality
 
 - One person/account identity with additive `customer`, `worker`, and `business` roles.
 - Signup and login with scrypt password hashing, opaque server-side sessions and HttpOnly cookies.
@@ -95,8 +95,8 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 
 ## Important implementation boundaries
 
-- The legacy root application remains on its SQLite development adapter and deliberately refuses production startup / PostgreSQL URLs; it does not automatically connect to PostgreSQL. The separate `apps/api-production` service is a CI-tested PostgreSQL/PostGIS + Redis API slice for the modules listed above, not full persistence parity for the root application's domains.
-- Password/session authentication is functional for this slice. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
+- The legacy root application remains on its SQLite development adapter and deliberately refuses production startup / PostgreSQL URLs; it does not automatically connect to PostgreSQL. The `apps/api-production` service is an intermediate PostgreSQL/PostGIS + Redis backend under integration; it is not yet the unified runtime or full persistence parity for the root application's domains.
+- Password/session authentication is functional in the current development runtime. Phone ownership verification is implemented against a provider adapter contract and tested with a fake provider; production SMS delivery, MFA, recovery, social login and external identity proofing are not connected.
 - Quotations, travel requests and pool join requests are coordination records; no money is collected. Payment gateway integration, regulated settlement flows, refunds and commissions are not active.
 - The map view is a location-data entry point only. It does not fabricate live GPS, traffic, route ETAs, Street View or 3D imagery. Google Maps credentials and provider licensing are required before those features can be enabled.
 - AI/OSINT output is not fabricated. Provider contracts, provenance and human-review flows are documented as future modules.
@@ -118,7 +118,7 @@ scripts/               Local demo data seeder
 
 ## Production deployment direction
 
-The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The current API intentionally remains dependency-free so the vertical slice can be executed in restricted/offline development environments.
+The production target is a modular NestJS API + PostgreSQL/PostGIS + Redis/BullMQ + Socket.IO + object storage + Next.js web + Expo React Native clients. `docker-compose.yml` provisions PostgreSQL/PostGIS and Redis for environments with Docker installed. The existing local API remains dependency-light so core local workflows can run in restricted/offline development environments.
 
 Before production: complete India counsel review and insert the real legal entity/contact information; clear the USEME trademark and establish IP chain-of-title; replace the SQLite adapter with the PostgreSQL repository implementation, apply the SQL migration, deploy Redis, configure secrets and a real email/SMS provider, connect payment and map providers, conduct independent security/privacy reviews, complete accessibility/load testing, and obtain required legal/operational approvals.
 
