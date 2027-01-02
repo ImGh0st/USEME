@@ -67,12 +67,20 @@ export class AuthController {
     });
   }
 
+  private assertNativeClient(client: string): void {
+    if (client !== 'mobile') {
+      throw new ForbiddenException('Native authentication endpoints are only available to mobile clients.');
+    }
+  }
+
   @Post('native/register')
   async registerNative(
     @Body() body: RegisterDto,
     @Req() request: Request,
-    @Res() response: Response
+    @Res() response: Response,
+    @Headers('x-useme-client') client = 'web'
   ) {
+    this.assertNativeClient(client);
     const result = await this.auth.register(body, authMeta(request, 'mobile'));
     return this.deliverNativeSession(response, result, 201);
   }
@@ -82,15 +90,22 @@ export class AuthController {
   async loginNative(
     @Body() body: LoginDto,
     @Req() request: Request,
-    @Res() response: Response
+    @Res() response: Response,
+    @Headers('x-useme-client') client = 'web'
   ) {
+    this.assertNativeClient(client);
     const result = await this.auth.login(body, authMeta(request, 'mobile'));
     return this.deliverNativeSession(response, result, 200);
   }
 
   @Post('native/refresh')
   @HttpCode(200)
-  async refreshNative(@Body() body: RefreshDto, @Res() response: Response) {
+  async refreshNative(
+    @Body() body: RefreshDto,
+    @Res() response: Response,
+    @Headers('x-useme-client') client = 'web'
+  ) {
+    this.assertNativeClient(client);
     const result = await this.auth.refreshNative(body.refreshToken);
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Pragma', 'no-cache');
@@ -109,7 +124,11 @@ export class AuthController {
   @Post('native/logout')
   @HttpCode(200)
   @UseGuards(SessionGuard)
-  async logoutNative(@CurrentUser() user: AuthenticatedUser) {
+  async logoutNative(
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('x-useme-client') client = 'web'
+  ) {
+    this.assertNativeClient(client);
     await this.auth.logout(user.sessionId);
     return { success: true };
   }
