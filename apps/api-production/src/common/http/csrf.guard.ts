@@ -7,7 +7,8 @@ export class CsrfGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) return true;
     // Telephony callbacks are authenticated by the provider HMAC signature in the callback controller.
-    if (request.path === '/api/webhooks/telephony' || request.originalUrl.split('?')[0] === '/api/webhooks/telephony') return true;
+    const webhookPath = request.originalUrl.split('?')[0];
+    if (webhookPath === '/api/webhooks/telephony' || webhookPath === '/api/webhooks/razorpay') return true;
 
     const client = request.headers['x-useme-client'];
     if (client !== 'web' && client !== 'mobile') {
