@@ -20,7 +20,7 @@ Prisma Compute supplies service variables at runtime, not while the app is built
 
 At runtime, the production API fails closed unless the following are set:
 
-- DATABASE_URL: a real PostgreSQL connection URL for the database with all db/postgres/migrations/*.sql migrations applied in order and db/postgres/seeds/001_service_catalog.sql seeded.
+- DATABASE_URL: a real PostgreSQL connection URL for the database with all db/postgres/migrations/*.sql migrations applied in order (including 016_one_middlemanship_case_per_need.sql) and db/postgres/seeds/001_service_catalog.sql seeded.
 - REDIS_URL: a real redis:// or rediss:// endpoint. Redis is required by the distributed rate-limit guard; missing or disconnected Redis causes readiness/startup to fail closed.
 - NODE_ENV=production, COOKIE_SECURE=true, CORS_ORIGINS with exact HTTPS origin(s) (not paths), and SESSION_DAYS from 1 through 90. REQUIRE_POLICY_ACCEPTANCE defaults to true in production and should remain enabled.
 - TRUST_PROXY=true only when the service is behind the trusted platform proxy; otherwise leave it false.
@@ -54,7 +54,7 @@ PATCH /api/middlemanship/cases/:caseId/status           (admin)
 GET  /api/middlemanship/cases/:caseId/audit              (admin)
 ~~~
 
-Customer queries are owner-scoped. A provider cannot see a case before an assignment exists, and cannot see its customer location until accepting the assignment. The new live smoke test verifies these boundaries, the authorized assignment workflow, accepted-provider location release, staff-only transitions and append-only audit access.
+Customer queries are owner-scoped. A provider cannot see a case before an assignment exists, and cannot see its customer location until accepting the assignment. The admin case list is the matching queue; customer and worker lists remain limited to their own/assigned cases. A database unique index enforces one case per need and repeated case-creation requests return the existing case. The live smoke test verifies these boundaries, the authorized assignment workflow, accepted-provider location release, staff-only transitions and append-only audit access.
 
 ## Local verification of the API slice
 
