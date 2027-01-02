@@ -20,17 +20,23 @@ BOOTSTRAP_ADMIN_PASSWORD=<at-least-14-random-characters>
 
 The bootstrap process creates a new admin identity. It deliberately refuses to promote an existing non-admin user based only on an email match.
 
-## PostgreSQL / Redis services
+## Isolated PostgreSQL / Redis API profile
 
-On a host with Docker Compose:
+The root app (`npm run dev`, port 4100) remains the SQLite-backed local/development vertical slice. A separate NestJS runtime in `apps/api-production` uses Prisma 7, PostgreSQL/PostGIS and Redis. Its current implemented scope is authentication, account preferences, service catalogue, worker skills/availability, bookings and quotations. It is not yet a drop-in replacement for every root API module or every route consumed by the Expo app.
+
+Create a private environment file, replace every sample secret with distinct URL-safe values from your secret manager, and use the *same* Postgres/Redis credentials in the corresponding connection URLs:
 
 ```bash
-export POSTGRES_PASSWORD='<strong-secret>'
-export REDIS_PASSWORD='<different-strong-secret>'
-docker compose up -d postgres redis
+cp apps/api-production/.env.example apps/api-production/.env
+# Edit apps/api-production/.env; never commit it.
+docker compose --env-file apps/api-production/.env --profile production up -d --build
 ```
 
-The PostGIS container executes SQL files in `db/postgres/migrations/` on first database initialization. The checked-in SQL creates the extended relational schema and geospatial indexes. The runtime adapter is still SQLite-only in this release; do **not** point the current app at a PostgreSQL URL and assume it has switched databases.
+The API is exposed only on the Compose network at `api-production:4200`; it does not publish its own host port. Put a TLS-terminating ingress/reverse proxy on that network and route the API hostname to port 4200. The Postgres and Redis host bindings are loopback-only. Set a real HTTPS `CORS_ORIGINS` value and preserve `COOKIE_SECURE=true`; do not bypass these startup checks for public traffic.
+
+The PostGIS image executes `db/postgres/migrations/*.sql` only when its data directory is first initialized. A later SQL file does not automatically upgrade an existing persistent volume. CI applies the complete ordered migration set to a clean database, including refresh-session and append-only security-event constraints. Production upgrades still require a controlled migration job with a tested backup/restore procedure and a release-specific migration record. Do not delete a live database volume to force init scripts to run again.
+
+The native API routes match the existing Expo client's `/api/auth/native/register|login|refresh|logout` token shape; the client stores refresh tokens with Expo SecureStore and keeps access tokens in memory. The remainder of the Expo screen still consumes legacy marketplace/worker/account routes that are not yet fully mapped in the NestJS runtime, so do not switch a released mobile build to this base URL until route/response parity and device end-to-end tests pass.
 
 ## Container image
 
@@ -48,7 +54,7 @@ The public website now includes draft Terms, Privacy, Copyright/IP, Community an
 
 ## Required production release gates
 
-1. Implement and validate the PostgreSQL repository/Prisma runtime; apply migrations in a controlled deployment job.
+1. Complete PostgreSQL/NestJS domain and route parity with the existing root API and Expo app; implement a controlled migration job and verified restore process for persistent environments.
 2. Add Redis-backed session throttling, job queues, socket presence and notification delivery.
 3. Configure secrets, TLS, domain/origin allow-lists, HSTS, backups, point-in-time recovery and restore verification.
 4. Complete SAST/SCA, dependency SBOM, DAST, ASVS/API authorization and independent penetration tests.
