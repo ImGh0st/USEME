@@ -17,6 +17,15 @@ function testBooking(overrides = {}) {
   };
 }
 
+test('payment order remains disabled when webhook verification secret is missing', async () => {
+  const gateway = new RazorpayGateway({ keyId: 'rzp_test_public', keySecret: 'private-test-secret', webhookSecret: '' });
+  const service = new PaymentsService({}, gateway);
+  await assert.rejects(
+    service.createRazorpayOrder('customer-1', testBooking().id, { idempotencyKey: 'customer:request:missing-hook' }),
+    /webhook verification secret are both required/
+  );
+});
+
 test('payment order uses the database-approved booking amount and exposes only the public key', async () => {
   let createdData;
   let updatedData;
