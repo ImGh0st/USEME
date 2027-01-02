@@ -47,8 +47,14 @@ export class NotificationsController {
           // Persisted inbox remains authoritative if a malformed pub/sub frame arrives.
         }
       }).then(async (unsubscribe) => {
-        if (closed) await unsubscribe();
-        else stop = unsubscribe;
+        if (closed) {
+          await unsubscribe();
+        } else {
+          stop = unsubscribe;
+          // Notify the client only after Redis has acknowledged the subscription.
+          // This gives reconnecting clients a reliable point before publishing or replaying work.
+          subscriber.next({ type: 'ready', data: { ready: true } });
+        }
       }).catch((error: unknown) => subscriber.error(error));
       return () => {
         closed = true;
