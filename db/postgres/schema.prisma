@@ -113,7 +113,7 @@ model NativeRefreshToken {
 
   @@index([familyId, status])
   @@index([expiresAt])
-  @@index([sessionId, expiresAt])
+  @@index([sessionId, expiresAt], map: "idx_native_refresh_session_expiry")
   @@map("native_refresh_tokens")
 }
 
@@ -124,7 +124,7 @@ model AuthSecurityEvent {
   familyId  String?  @map("family_id") @db.Uuid
   eventType String   @map("event_type") @db.VarChar(64)
   metadata  Json     @default("{}")
-  createdAt DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@index([userId, createdAt])
   @@index([familyId, createdAt])
