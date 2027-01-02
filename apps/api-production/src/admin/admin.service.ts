@@ -185,7 +185,7 @@ export class AdminService {
   async listCategoryInterests() {
     const rows = await this.prisma.categoryInterestRequest.findMany({
       take: 500,
-      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      orderBy: { createdAt: 'desc' },
       include: {
         user: { select: { displayName: true, email: true } },
         category: {
@@ -198,6 +198,7 @@ export class AdminService {
         }
       }
     });
+    const statusPriority: Record<string, number> = { OPEN: 0, CONTACTED: 1, RESOLVED: 2 };
     return rows.map((row) => ({
       id: row.id,
       status: row.status,
@@ -210,7 +211,10 @@ export class AdminService {
       categorySlug: row.category.slug,
       launchStatus: row.category.launchStatus,
       parentName: row.category.parent?.name ?? null
-    }));
+    })).sort((left, right) =>
+      (statusPriority[left.status] ?? 99) - (statusPriority[right.status] ?? 99) ||
+      right.createdAt.getTime() - left.createdAt.getTime()
+    );
   }
 
   async updateCategoryInterest(adminId: string, interestId: string, input: UpdateCategoryInterestDto) {
