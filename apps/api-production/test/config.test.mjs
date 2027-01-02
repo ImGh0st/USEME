@@ -4,7 +4,7 @@ import { loadAppConfig, normalizeEmail } from '../dist/config/app-config.js';
 
 const original = { ...process.env };
 function withEnv(values, callback) {
-  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE','AI_PROVIDER_API_KEY','AI_MODEL','AI_ENDPOINT','AI_ALLOWED_ENDPOINT_HOSTS','AI_REQUEST_TIMEOUT_MS']) {
+  for (const key of ['NODE_ENV','PORT','DATABASE_URL','REDIS_URL','COOKIE_SECURE','SESSION_DAYS','CORS_ORIGINS','TRUST_PROXY','REQUIRE_POLICY_ACCEPTANCE','AI_PROVIDER_API_KEY','AI_MODEL','AI_ENDPOINT','AI_ALLOWED_ENDPOINT_HOSTS','AI_REQUEST_TIMEOUT_MS','SENSITIVE_DATA_KEY']) {
     delete process.env[key];
   }
   Object.assign(process.env, values);
@@ -65,7 +65,8 @@ test('CORS settings accept only normalized origins, never credentials or URL pat
     DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
     REDIS_URL: 'rediss://redis.example:6380',
     COOKIE_SECURE: 'true',
-    CORS_ORIGINS: 'https://app.useme.example/,https://app.useme.example'
+    CORS_ORIGINS: 'https://app.useme.example/,https://app.useme.example',
+    SENSITIVE_DATA_KEY: 'test-only-key-with-more-than-24-bytes-2027'
   }, () => {
     const config = loadAppConfig();
     assert.deepEqual(config.corsOrigins, ['https://app.useme.example']);
@@ -124,6 +125,29 @@ test('AI provider credentials require a supported model and exact HTTPS host all
   });
   withEnv({ ...base, AI_REQUEST_TIMEOUT_MS: '999999' }, () => {
     assert.throws(() => loadAppConfig(), /AI_REQUEST_TIMEOUT_MS/);
+  });
+});
+
+
+test('production requires a sufficiently strong sensitive-data encryption key', () => {
+  withEnv({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
+    REDIS_URL: 'rediss://redis.example:6380',
+    COOKIE_SECURE: 'true',
+    CORS_ORIGINS: 'https://app.useme.example'
+  }, () => {
+    assert.throws(() => loadAppConfig(), /SENSITIVE_DATA_KEY must be at least 24 bytes/);
+  });
+  withEnv({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://useme:secret@localhost:5432/useme',
+    REDIS_URL: 'rediss://redis.example:6380',
+    COOKIE_SECURE: 'true',
+    CORS_ORIGINS: 'https://app.useme.example',
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes'
+  }, () => {
+    assert.ok(loadAppConfig().sensitiveDataKey.length >= 24);
   });
 });
 

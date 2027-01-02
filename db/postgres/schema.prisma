@@ -835,7 +835,7 @@ model SupportCase {
   priority            String   @default("NORMAL") @db.VarChar(12)
   status              String   @default("OPEN") @db.VarChar(24)
   assignedAdminUserId String?  @map("assigned_admin_user_id") @db.Uuid
-  resolutionSummary   String   @default("") @map("resolution_summary") @db.VarChar(1200)
+  resolutionSummary   String   @default("") @map("resolution_summary")
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   @@index([requesterUserId, createdAt(sort: Desc)])

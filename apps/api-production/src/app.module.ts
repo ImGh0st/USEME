@@ -11,6 +11,7 @@ import { NeedsModule } from './needs/needs.module.js';
 import { BusinessesModule } from './businesses/businesses.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
+import { PlatformOperationsModule } from './platform-operations/platform-operations.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -27,7 +28,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     NeedsModule,
     BusinessesModule,
     AdminModule,
-    AiModule
+    AiModule,
+    PlatformOperationsModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })

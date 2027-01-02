@@ -336,6 +336,7 @@ jobs:
           AI_ENDPOINT: https://api.openai.com/v1/responses
           AI_ALLOWED_ENDPOINT_HOSTS: api.openai.com
           AI_REQUEST_TIMEOUT_MS: 20000
+          SENSITIVE_DATA_KEY: "ci-only-strong-test-encryption-key-2027"
         shell: bash
         run: |
           set -euo pipefail
@@ -362,3 +363,4 @@ jobs:
           node test/needs-middlemanship-smoke.mjs
           node test/admin-smoke.mjs
           node test/ai-smoke.mjs
+          node test/platform-operations-smoke.mjs

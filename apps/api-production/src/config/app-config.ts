@@ -15,6 +15,7 @@ export interface AppConfig {
   aiEndpoint: string;
   aiAllowedEndpointHosts: string[];
   aiTimeoutMs: number;
+  sensitiveDataKey: string;
 }
 
 function required(name: string): string {
@@ -148,6 +149,11 @@ export function loadAppConfig(): AppConfig {
     throw new InternalServerErrorException('AI_REQUEST_TIMEOUT_MS must be an integer from 1000 through 60000.');
   }
 
+  const sensitiveDataKey = process.env.SENSITIVE_DATA_KEY?.trim() ?? '';
+  if (nodeEnv === 'production' && Buffer.byteLength(sensitiveDataKey, 'utf8') < 24) {
+    throw new InternalServerErrorException('SENSITIVE_DATA_KEY must be at least 24 bytes in production.');
+  }
+
   return {
     nodeEnv,
     port,
@@ -162,7 +168,8 @@ export function loadAppConfig(): AppConfig {
     aiModel,
     aiEndpoint,
     aiAllowedEndpointHosts,
-    aiTimeoutMs
+    aiTimeoutMs,
+    sensitiveDataKey
   };
 }
 
