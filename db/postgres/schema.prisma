@@ -384,6 +384,7 @@ model Payment {
   payerUserId         String   @map("payer_user_id") @db.Uuid
   provider            String
   providerPaymentId   String?  @map("provider_payment_id")
+  providerOrderId     String?  @map("provider_order_id")
   amountMinor         BigInt   @map("amount_minor")
   currency            String   @db.Char(3)
   status              String
