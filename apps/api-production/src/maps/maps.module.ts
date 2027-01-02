@@ -4,6 +4,11 @@ import { GoogleMapsRoutesService } from './google-maps-routes.service.js';
 
 @Module({
   controllers: [MapsController],
-  providers: [GoogleMapsRoutesService]
+  providers: [
+    {
+      provide: GoogleMapsRoutesService,
+      useFactory: () => new GoogleMapsRoutesService(globalThis.fetch)
+    }
+  ]
 })
 export class MapsModule {}
