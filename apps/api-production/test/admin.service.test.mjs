@@ -128,18 +128,50 @@ test('category interest update validates a review note and writes an audit event
   assert.equal(prisma.auditRows[0].action, 'CATEGORY_INTEREST_REVIEWED');
 });
 
-test('category creation creates an audit event and rejects invalid hierarchy', async () => {
+test('category creation validates a top-level parent and creates an audit event', async () => {
+  let created = 0;
   const prisma = txClient({
     serviceCategory: {
-      findUnique: async () => ({ id: 'parent-id', parentId: null }),
-      create: async ({ data }) => ({ id: CATEGORY_ID, ...data })
+      create: async ({ data }) => {
+        created += 1;
+        return { id: CATEGORY_ID, ...data };
+      }
     }
   });
+  prisma.serviceCategory = {
+    findUnique: async () => ({ id: 'parent-id', parentId: null })
+  };
   const service = new AdminService(prisma);
   const result = await service.createCategory(ADMIN_ID, {
     name: 'New service',
     parentId: 'parent-id'
   });
   assert.equal(result.launchStatus, 'AVAILABLE');
+  assert.equal(created, 1);
   assert.equal(prisma.auditRows[0].action, 'CATEGORY_CREATED');
+});
+
+test('category creation rejects nested parents without writing a category or audit event', async () => {
+  let created = 0;
+  const prisma = txClient({
+    serviceCategory: {
+      create: async () => {
+        created += 1;
+        return { id: CATEGORY_ID };
+      }
+    }
+  });
+  prisma.serviceCategory = {
+    findUnique: async () => ({ id: 'nested-parent-id', parentId: 'root-parent-id' })
+  };
+  const service = new AdminService(prisma);
+  await assert.rejects(
+    service.createCategory(ADMIN_ID, {
+      name: 'Invalid nested service',
+      parentId: 'nested-parent-id'
+    }),
+    (error) => error.getStatus?.() === 400
+  );
+  assert.equal(created, 0);
+  assert.equal(prisma.auditRows.length, 0);
 });
