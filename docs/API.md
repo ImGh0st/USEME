@@ -345,10 +345,11 @@ Messages are booking-scoped, stored encrypted at rest by the API, and only the c
 | Method | Endpoint | Access | Behaviour |
 |---|---|---|---|
 | GET | `/bookings/{id}/payments` | Booking customer or assigned worker | Returns payment status history without provider secrets. |
-| POST | `/bookings/{id}/payments/razorpay-order` | Booking customer | Creates an INR provider order from the persisted, customer-approved booking amount; requires an assigned worker, safe amount, server-side key ID/secret and idempotency key. |
+| POST | `/bookings/{id}/payments/razorpay-order` | Booking customer | Creates an INR provider order for the unpaid balance of the persisted, customer-approved amount; requires an assigned worker, safe amount, server-side key ID/secret and idempotency key. |
+| POST | `/bookings/{id}/payments/razorpay/verify` | Booking customer | Verifies checkout HMAC using the order ID retrieved from the database and server-held key secret; records `AUTHORIZED`, not capture. |
 | POST | `/webhooks/razorpay` | Razorpay signed callback | Verifies HMAC-SHA256 over the exact raw body using `RAZORPAY_WEBHOOK_SECRET`, validates provider order/amount/currency and idempotently records capture/failure events. |
 
-Required server-only variables: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. The public key ID is returned only for checkout initialization; key secret and webhook secret are never returned. The current implementation creates orders and records captured/failed events only. It does not provide web/native checkout UI, refunds, chargebacks, payouts, settlements, reconciliation, taxes or merchant activation. Do not represent this foundation as a live PSP connection or collect real money until all release gates pass.
+Required server-only variables: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. The public key ID is returned only for checkout initialization; key secret and webhook secret are never returned. The web client now includes a checkout action that creates a server-side order and posts the returned payment proof for server-side signature verification. The native client does not yet include the Razorpay native SDK. Capture remains confirmed by the signed webhook; a client checkout callback alone never marks a booking as paid. The API supports additional approved-balance payments after prior captures. Refunds, chargebacks, payouts, settlements, reconciliation, taxes and merchant activation remain unimplemented. Do not represent this foundation as a live PSP connection or collect real money until all release gates pass.
 
 ## Native mobile authentication
 
