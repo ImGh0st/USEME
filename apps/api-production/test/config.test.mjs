@@ -66,7 +66,7 @@ test('CORS settings accept only normalized origins, never credentials or URL pat
     REDIS_URL: 'rediss://redis.example:6380',
     COOKIE_SECURE: 'true',
     CORS_ORIGINS: 'https://app.useme.example/,https://app.useme.example',
-    SENSITIVE_DATA_KEY: 'test-only-key-with-more-than-24-bytes-2027'
+    SENSITIVE_DATA_KEY: 'test-only-key-with-more-than-32-bytes-2027'
   }, () => {
     const config = loadAppConfig();
     assert.deepEqual(config.corsOrigins, ['https://app.useme.example']);
@@ -137,7 +137,7 @@ test('production requires a sufficiently strong sensitive-data encryption key', 
     COOKIE_SECURE: 'true',
     CORS_ORIGINS: 'https://app.useme.example'
   }, () => {
-    assert.throws(() => loadAppConfig(), /SENSITIVE_DATA_KEY must be at least 24 bytes/);
+    assert.throws(() => loadAppConfig(), /SENSITIVE_DATA_KEY must be at least 32 bytes/);
   });
   withEnv({
     NODE_ENV: 'production',
@@ -145,9 +145,9 @@ test('production requires a sufficiently strong sensitive-data encryption key', 
     REDIS_URL: 'rediss://redis.example:6380',
     COOKIE_SECURE: 'true',
     CORS_ORIGINS: 'https://app.useme.example',
-    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes'
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-32-bytes'
   }, () => {
-    assert.ok(loadAppConfig().sensitiveDataKey.length >= 24);
+    assert.ok(loadAppConfig().sensitiveDataKey.length >= 32);
   });
 });
 
@@ -171,7 +171,7 @@ test('production requires an absolute private attachment storage directory', () 
     REDIS_URL: 'rediss://redis.example:6380',
     COOKIE_SECURE: 'true',
     CORS_ORIGINS: 'https://app.useme.example',
-    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes'
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-32-bytes'
   }, () => {
     delete process.env.PRIVATE_ATTACHMENT_DIR;
     assert.throws(() => loadAppConfig(), /PRIVATE_ATTACHMENT_DIR must be an absolute persistent storage path/);
@@ -182,7 +182,7 @@ test('production requires an absolute private attachment storage directory', () 
     REDIS_URL: 'rediss://redis.example:6380',
     COOKIE_SECURE: 'true',
     CORS_ORIGINS: 'https://app.useme.example',
-    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes',
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-32-bytes',
     PRIVATE_ATTACHMENT_DIR: 'relative/storage/path'
   }, () => {
     assert.throws(() => loadAppConfig(), /PRIVATE_ATTACHMENT_DIR must be an absolute persistent storage path/);
@@ -197,7 +197,7 @@ test('telephony provider settings fail closed unless endpoint and secret are con
     REDIS_URL: 'rediss://redis.example:6380',
     COOKIE_SECURE: 'true',
     CORS_ORIGINS: 'https://app.useme.example',
-    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-24-bytes',
+    SENSITIVE_DATA_KEY: 'a-valid-production-secret-with-more-than-32-bytes',
     PRIVATE_ATTACHMENT_DIR: '/var/lib/useme/private-attachments'
   };
   withEnv({ ...base, CALL_BRIDGE_ADAPTER_URL: 'https://telephony.example.test/adapter' }, () => {
