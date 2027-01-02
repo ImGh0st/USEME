@@ -10,7 +10,7 @@ USEME is a universal service, employment and middlemanship marketplace. This rep
 
 The PostgreSQL/PostGIS migration set is exercised in GitHub Actions against a clean database. Schema validation and client generation use the maintained Prisma ORM 7.10.1 toolchain, with `prisma.config.mjs` and the `prisma-client` TypeScript generator. To validate locally, set a PostgreSQL `DATABASE_URL` and run `npx prisma@7.10.1 validate --config=prisma.config.mjs` followed by `npx prisma@7.10.1 generate --config=prisma.config.mjs`.
 
-**Runtime split:** the legacy root API still uses the synchronous SQLite development adapter and deliberately rejects PostgreSQL URLs. A separate NestJS/Prisma API slice now exists under apps/api-production/; its CI applies migrations to PostGIS, builds/tests it, and exercises live HTTP flows with PostgreSQL and Redis. It covers accounts/sessions, regional preferences, catalogue, workers, bookings/quotations, and universal-need/middlemanship foundations only. It does **not** yet replace all existing admin, operations, media, calling, travel, pooling, worker-protection, financial, content-rights, or web functionality. Do not switch the public root service to this partial API or claim production parity. See docs/PRISMA_COMPUTE_DEPLOYMENT.md.
+**Runtime split:** the legacy root API still uses the synchronous SQLite development adapter and deliberately rejects PostgreSQL URLs. A separate NestJS/Prisma API slice now exists under apps/api-production/; its CI applies migrations to PostGIS, builds/tests it, and exercises live HTTP flows with PostgreSQL and Redis. Its wired HTTP modules cover accounts/sessions, regional preferences, the catalogue, worker profiles, and booking/quotation flows. Need classification and middlemanship service foundations exist in source but are not registered as HTTP routes yet. It does **not** yet replace all existing admin, operations, media, calling, travel, pooling, worker-protection, financial, content-rights, or web functionality. Do not switch the public root service to this partial API or claim production parity. See docs/PRISMA_COMPUTE_DEPLOYMENT.md.
 
 ## Requirements
 
@@ -57,7 +57,7 @@ See [Globalization and regional preferences](docs/GLOBALIZATION.md) for data rul
 
 ## Native mobile client
 
-The Expo application under `apps/mobile` connects to the existing API for registration/sign-in, service discovery, booking requests, activity and worker quotations. It stores a rotating refresh token with platform secure storage and keeps access tokens in memory. See [native app setup and known limits](apps/mobile/README.md). CI checks the Expo dependency set, TypeScript and Android/iOS bundle export; it does not create signed binaries or certify the app on physical devices.
+The Expo application under `apps/mobile` connects to the existing API for registration/sign-in, service discovery, booking requests, activity and worker quotations. It stores a rotating refresh token with platform secure storage and keeps access tokens in memory. See [native app setup and known limits](apps/mobile/README.md). The committed npm lockfile supports reproducible `npm ci`; CI runs Expo compatibility, dependency audit, TypeScript and Android/iOS JavaScript bundle exports. These are not signed store binaries or physical-device certification.
 
 ## Test and validate
 
