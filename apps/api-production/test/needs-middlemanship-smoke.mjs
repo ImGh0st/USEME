@@ -44,7 +44,7 @@ const publicAdminAttempt = await request('auth/register', {
     communityGuidelinesAccepted: true
   })
 });
-assert.equal(publicAdminAttempt.status, 403, 'public registration must never grant administrator capability');
+assert.equal(publicAdminAttempt.status, 400, 'public registration must reject administrator as an unsupported role');
 
 const ownerCookie = await registerCustomer('needs-owner-' + suffix + '@example.test');
 const otherCookie = await registerCustomer('needs-other-' + suffix + '@example.test');
