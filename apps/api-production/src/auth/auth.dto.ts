@@ -61,6 +61,17 @@ export class RefreshDto {
   refreshToken!: string;
 }
 
+export class AddRoleDto {
+  @IsIn(['worker', 'business'])
+  role!: 'worker' | 'business';
+
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  businessName?: string;
+}
+
 export class SwitchRoleDto {
   @IsIn(['customer', 'worker', 'business'])
   role!: 'customer' | 'worker' | 'business';
