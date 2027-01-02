@@ -387,11 +387,14 @@ async function renderBookings() {
         ? BigInt(booking.agreedAmountMinor)
         : Number.isSafeInteger(booking.agreedAmountMinor) ? BigInt(booking.agreedAmountMinor) : 0n;
       const dueMinor = approvedMinor > capturedMinor ? approvedMinor - capturedMinor : 0n;
+      const paymentPending = paymentRows.some((item) => ['ORDER_CREATING', 'ORDER_CREATED', 'AUTHORIZED'].includes(item.status));
       const paymentHistoryHtml = paymentData && paymentRows.length
         ? `<div class="payment-history">${paymentRows.map((item) => `<small>Online payment · ${escapeHtml(item.status.replaceAll('_', ' '))} · ${formatMoney(item.amountMinor, item.currency)}</small>`).join('')}</div>`
         : '';
       const paymentAction = isCustomer && paymentData && booking.workerUserId && booking.status !== 'CANCELLED' && approvedMinor > 0n
-        ? (booking.currency === 'INR' && dueMinor > 0n
+        ? (paymentPending
+          ? '<small class="payment-note">A payment attempt is awaiting provider confirmation. Refresh before retrying.</small>'
+          : booking.currency === 'INR' && dueMinor > 0n
           ? `<div class="job-actions payment-actions"><span class="payment-due">Remaining approved amount: <strong>${formatMoney(dueMinor, 'INR')}</strong></span><button class="button button-primary" data-action="pay-booking" data-booking="${booking.id}" data-title="${escapeHtml(booking.title)}">Pay securely with Razorpay</button></div>`
           : booking.currency !== 'INR' && dueMinor > 0n
             ? '<small class="payment-note">Online payment is not enabled for this currency. No conversion is performed.</small>'
@@ -435,7 +438,6 @@ async function ensureRazorpayCheckout() {
       if (!existing) {
         script.src = 'https://checkout.razorpay.com/v1/checkout.js';
         script.async = true;
-        script.crossOrigin = 'anonymous';
         script.referrerPolicy = 'strict-origin-when-cross-origin';
         script.dataset.usemeRazorpay = 'true';
         document.head.appendChild(script);
