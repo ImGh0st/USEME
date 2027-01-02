@@ -8,6 +8,9 @@ const origin = new URL(baseUrl).origin;
 const suffix = Date.now();
 const password = 'A-safe-travel-marketplace-smoke-2027';
 const headers = { 'content-type': 'application/json', 'x-useme-client': 'web', origin };
+const now = new Date();
+const departure = new Date(now.getTime() + 5 * 86400000).toISOString().slice(0, 10);
+const returnDate = new Date(now.getTime() + 8 * 86400000).toISOString().slice(0, 10);
 
 async function request(path, options = {}) {
   return fetch(new URL(path, baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'), options);
@@ -82,15 +85,12 @@ const noConsent = await request('travel/requests', {
   method: 'POST', headers: customerHeaders,
   body: JSON.stringify({
     travelMode: 'FLIGHT', origin: 'Vijayawada', destination: 'Hyderabad',
-    departureDate: '2027-01-10', adults: 1, children: 0,
+    departureDate: departure, adults: 1, children: 0,
     shareWithVerifiedAgencies: false
   })
 });
 assert.equal(noConsent.status, 400, 'travel details must not be shared without explicit consent');
 
-const now = new Date();
-const departure = new Date(now.getTime() + 5 * 86400000).toISOString().slice(0, 10);
-const returnDate = new Date(now.getTime() + 8 * 86400000).toISOString().slice(0, 10);
 const createRequest = await request('travel/requests', {
   method: 'POST', headers: customerHeaders,
   body: JSON.stringify({
