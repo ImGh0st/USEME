@@ -189,8 +189,13 @@ export function loadAppConfig(): AppConfig {
   if (!privateAttachmentDir || !isAbsolute(privateAttachmentDir)) {
     throw new InternalServerErrorException('PRIVATE_ATTACHMENT_DIR must be an absolute persistent storage path in production.');
   }
-  if (nodeEnv === 'production' && Buffer.byteLength(sensitiveDataKey, 'utf8') < 32) {
-    throw new InternalServerErrorException('SENSITIVE_DATA_KEY must be at least 32 bytes in production.');
+  if (nodeEnv === 'production') {
+    if (Buffer.byteLength(sensitiveDataKey, 'utf8') < 32) {
+      throw new InternalServerErrorException('SENSITIVE_DATA_KEY must be at least 32 bytes in production.');
+    }
+    if (/(?:change[_\\s-]?me|replace[_\\s-]?me|placeholder|development[_\\s-]?only|your[_\\s-]?secret)/i.test(sensitiveDataKey)) {
+      throw new InternalServerErrorException('SENSITIVE_DATA_KEY must be a randomly generated secret, not an example or placeholder.');
+    }
   }
 
   return {
