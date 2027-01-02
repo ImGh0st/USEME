@@ -13,6 +13,7 @@ import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { PlatformOperationsModule } from './platform-operations/platform-operations.module.js';
 import { RevenueModule } from './revenue/revenue.module.js';
+import { TravelModule } from './travel/travel.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -31,7 +32,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     AdminModule,
     AiModule,
     PlatformOperationsModule,
-    RevenueModule
+    RevenueModule,
+    TravelModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })
