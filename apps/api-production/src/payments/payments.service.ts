@@ -61,7 +61,7 @@ export class PaymentsService {
         throw new ConflictException('The idempotency key was already used for a different payment request.');
       }
       if (existing.providerOrderId && ['ORDER_CREATED', 'CAPTURED'].includes(existing.status)) {
-        return this.presentOrder(existing.id, existing.providerOrderId, existing.amountMinor, existing.currency);
+        return this.presentOrder(existing.id, existing.providerOrderId, existing.amountMinor, existing.currency, existing.status);
       }
       throw new ConflictException('This payment request is already being processed or failed. Use a new idempotency key after checking the booking payment status.');
     }
@@ -70,10 +70,13 @@ export class PaymentsService {
       where: { bookingId: booking.id, status: { in: ['ORDER_CREATING', 'ORDER_CREATED', 'CAPTURED'] } }
     });
     if (activePayment) {
-      if (activePayment.status === 'ORDER_CREATED' && activePayment.providerOrderId) {
-        return this.presentOrder(activePayment.id, activePayment.providerOrderId, activePayment.amountMinor, activePayment.currency);
+      if (activePayment.status === 'CAPTURED') {
+        throw new ConflictException('This booking has already been paid. No additional payment order can be created.');
       }
-      throw new ConflictException('A payment is already in progress or completed for this booking.');
+      if (activePayment.status === 'ORDER_CREATED' && activePayment.providerOrderId) {
+        throw new ConflictException('A payment order already exists for this booking. Reuse the same idempotency key to retrieve it.');
+      }
+      throw new ConflictException('A payment is already in progress for this booking.');
     }
 
     let payment;
@@ -117,7 +120,7 @@ export class PaymentsService {
     }
   }
 
-  private presentOrder(id: string, orderId: string, amountMinor: bigint, currency: string) {
+  private presentOrder(id: string, orderId: string, amountMinor: bigint, currency: string, status = 'ORDER_CREATED') {
     return {
       paymentId: id,
       orderId,
@@ -125,7 +128,34 @@ export class PaymentsService {
       amountMinor: amountMinor.toString(),
       amount: Number(amountMinor),
       currency,
+      status,
       provider: 'RAZORPAY'
+    };
+  }
+
+  async listBookingPayments(userId: string, bookingId: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: { id: true, customerUserId: true, workerUserId: true }
+    });
+    if (!booking || (booking.customerUserId !== userId && booking.workerUserId !== userId)) {
+      throw new NotFoundException('Booking not found.');
+    }
+    const payments = await this.prisma.payment.findMany({
+      where: { bookingId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, amountMinor: true, currency: true, status: true, provider: true, createdAt: true, updatedAt: true }
+    });
+    return {
+      payments: payments.map((item) => ({
+        id: item.id,
+        amountMinor: item.amountMinor.toString(),
+        currency: item.currency,
+        status: item.status,
+        provider: item.provider,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt
+      }))
     };
   }
 
