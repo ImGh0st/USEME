@@ -75,7 +75,7 @@ export class NotificationsService {
       throw new BadRequestException('Notification page size must be between 1 and 100.');
     }
     const rows = await this.prisma.notification.findMany({
-      where: { userId, ...(unreadOnly ? { channel: 'IN_APP', readAt: null } : {}) },
+      where: { userId, channel: 'IN_APP', ...(unreadOnly ? { readAt: null } : {}) },
       orderBy: [{ scheduledAt: 'desc' }, { id: 'desc' }],
       take: limit
     });
