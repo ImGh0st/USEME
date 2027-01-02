@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe,
+  BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe,
   Post, RawBodyRequest, Req, UseGuards
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -38,9 +38,10 @@ export class PaymentWebhooksController {
   @Post('razorpay')
   @HttpCode(HttpStatus.OK)
   async razorpay(@Req() request: RawBodyRequest<Request>, @Headers('x-razorpay-signature') signature?: string) {
-    if (!request.rawBody?.length) {
-      return { received: false, error: 'Raw webhook body is unavailable for signature verification.' };
+    const rawBody = request.rawBody;
+    if (!rawBody || rawBody.length === 0) {
+      throw new BadRequestException('Raw webhook body is unavailable for signature verification.');
     }
-    return this.payments.handleRazorpayWebhook(request.rawBody, signature);
+    return this.payments.handleRazorpayWebhook(rawBody, signature);
   }
 }
