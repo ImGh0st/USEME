@@ -11,7 +11,7 @@ export class RateLimitGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const pathOnly = request.originalUrl.split('?')[0];
     if (pathOnly.startsWith('/api/health/') || pathOnly.startsWith('/health/')) return true;
-    const isAuth = /^\/api\/auth\/(?:login|register|refresh)$/.test(request.originalUrl.split('?')[0]);
+    const isAuth = /^\/api\/auth\/(?:native\/)?(?:login|register|refresh)$/.test(request.originalUrl.split('?')[0]);
     const limit = isAuth ? 10 : 120;
     const windowSeconds = isAuth ? 900 : 60;
     const address = request.ip || request.socket.remoteAddress || 'unknown';
