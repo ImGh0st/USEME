@@ -10,12 +10,52 @@ export interface AppConfig {
   corsOrigins: string[];
   trustProxy: boolean;
   requirePolicyAcceptance: boolean;
+  aiProviderApiKey: string;
+  aiModel: string;
+  aiEndpoint: string;
+  aiAllowedEndpointHosts: string[];
+  aiTimeoutMs: number;
 }
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) throw new InternalServerErrorException(`Missing required environment setting: ${name}`);
   return value;
+}
+
+
+function normalizeAiAllowedHosts(value: string | undefined): string[] {
+  const entries = String(value ?? 'api.openai.com').split(',');
+  const hosts = [...new Set(entries.map((item) => item.trim().toLowerCase()).filter(Boolean))];
+  const validHost = (host: string): boolean => {
+    const labels = host.split('.');
+    return host.length <= 253
+      && host !== 'localhost'
+      && !host.endsWith('.localhost')
+      && !host.endsWith('.local')
+      && !/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host)
+      && labels.every((label) => label.length >= 1 && label.length <= 63 && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
+  };
+  if (hosts.length === 0 || hosts.some((host) => !validHost(host))) {
+    throw new InternalServerErrorException('AI_ALLOWED_ENDPOINT_HOSTS must contain exact public hostnames; wildcards and local/IP hosts are not allowed.');
+  }
+  return hosts;
+}
+
+function validateAiEndpoint(value: string, allowedHosts: string[]): string {
+  let endpoint: URL;
+  try {
+    endpoint = new URL(value);
+  } catch {
+    throw new InternalServerErrorException('AI_ENDPOINT must be a valid HTTPS URL.');
+  }
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+    throw new InternalServerErrorException('AI_ENDPOINT must use HTTPS and must not contain credentials, query parameters or a fragment.');
+  }
+  if (!allowedHosts.includes(endpoint.hostname.toLowerCase())) {
+    throw new InternalServerErrorException('AI_ENDPOINT host is not in AI_ALLOWED_ENDPOINT_HOSTS. Add the exact provider hostname explicitly.');
+  }
+  return endpoint.toString();
 }
 
 function parseBoolean(name: string, fallback: boolean): boolean {
@@ -93,6 +133,21 @@ export function loadAppConfig(): AppConfig {
     throw new InternalServerErrorException('SESSION_DAYS must be an integer from 1 through 90.');
   }
 
+  const aiProviderApiKey = process.env.AI_PROVIDER_API_KEY?.trim() ?? '';
+  const aiModel = process.env.AI_MODEL?.trim() ?? '';
+  if (aiProviderApiKey && !aiModel) {
+    throw new InternalServerErrorException('AI_MODEL must be explicitly configured with a provider-supported model when AI_PROVIDER_API_KEY is set.');
+  }
+  const aiAllowedEndpointHosts = normalizeAiAllowedHosts(process.env.AI_ALLOWED_ENDPOINT_HOSTS);
+  const aiEndpoint = validateAiEndpoint(
+    process.env.AI_ENDPOINT?.trim() || 'https://api.openai.com/v1/responses',
+    aiAllowedEndpointHosts
+  );
+  const aiTimeoutMs = Number(process.env.AI_REQUEST_TIMEOUT_MS ?? 20000);
+  if (!Number.isInteger(aiTimeoutMs) || aiTimeoutMs < 1000 || aiTimeoutMs > 60000) {
+    throw new InternalServerErrorException('AI_REQUEST_TIMEOUT_MS must be an integer from 1000 through 60000.');
+  }
+
   return {
     nodeEnv,
     port,
@@ -102,7 +157,12 @@ export function loadAppConfig(): AppConfig {
     sessionDays,
     corsOrigins: uniqueCorsOrigins,
     trustProxy: parseBoolean('TRUST_PROXY', false),
-    requirePolicyAcceptance: parseBoolean('REQUIRE_POLICY_ACCEPTANCE', nodeEnv === 'production')
+    requirePolicyAcceptance: parseBoolean('REQUIRE_POLICY_ACCEPTANCE', nodeEnv === 'production'),
+    aiProviderApiKey,
+    aiModel,
+    aiEndpoint,
+    aiAllowedEndpointHosts,
+    aiTimeoutMs
   };
 }
 
