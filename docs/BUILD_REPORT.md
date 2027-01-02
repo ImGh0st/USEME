@@ -1,6 +1,14 @@
 # USEME build report
 
-Snapshot date: 2026-12-23
+Snapshot date: 2027-01-02
+
+## Latest CI-verified status (2 January 2027)
+
+The main branch now passes [USEME CI #832](https://github.com/ImGh0st/USEME/actions/runs/53316528371) and [CodeQL #554](https://github.com/ImGh0st/USEME/actions/runs/53316528393). Main CI verifies JavaScript syntax and automated tests, clean PostGIS migrations/Prisma schema checks, and Expo mobile typechecking plus Android/iOS JavaScript bundle exports. The Expo dependency tree is committed in `apps/mobile/package-lock.json`; CI uses `npm ci` and an npm audit gate.
+
+A separate NestJS/Prisma PostgreSQL API runtime exists on draft [PR #21](https://github.com/ImGh0st/USEME/pull/21). Its [PR CI #825](https://github.com/ImGh0st/USEME/actions/runs/53315903093) and [push CI #824](https://github.com/ImGh0st/USEME/actions/runs/53315901324) passed the migrated API's Postgres/Redis live HTTP smoke suite, Docker build, mobile exports and Prisma checks. It includes booking conversations and notifications with Redis-backed SSE.
+
+These are code/CI verifications, not proof of a public production deployment. The root `apps/api/server.mjs` and existing web application remain SQLite-backed; PR #21 is draft and is not a full domain/client cutover. See `docs/IMPLEMENTATION_MATRIX.md` and `docs/DEPLOYMENT.md` for remaining release gates.
 
 ## Delivered in this repository
 
@@ -27,7 +35,7 @@ This is a working development vertical slice, not the completed global platform.
 
 ## Verification performed in the available environment
 
-Environment inspection found Node.js 22.16.0 and npm 10.9.3. Docker, PostgreSQL, Redis and the npm registry were unavailable, so the API was kept dependency-free and exercised with SQLite.
+Historical local verification on 23 December 2026 used Node.js 22.16.0 and npm 10.9.3 when Docker, PostgreSQL, Redis and the npm registry were unavailable. Those constraints have since been addressed in GitHub Actions for clean PostGIS/Redis and the separate PostgreSQL API branch; the original local SQLite results below remain historical development-runtime evidence.
 
 | Check | Result |
 |---|---|
@@ -57,17 +65,17 @@ SQLite emits Node's experimental-feature warning in this Node release. The tempo
 
 ## Environment constraints and unverified integrations
 
-- PostgreSQL migration has not been applied or validated against a live PostgreSQL/PostGIS server.
-- Prisma schema has not been validated by Prisma CLI because npm packages/registry access were unavailable.
-- Docker image and Compose stack have not been built or started.
-- Native Android and iOS clients are Expo scaffolding only; no simulator/device build or store signing has occurred.
+- Main CI has applied and validated all PostgreSQL migrations against a clean PostGIS service and successfully validated/generated the Prisma client.
+- Draft PR #21 has built its dedicated NestJS/Prisma API Docker image and run live PostgreSQL/Redis smoke workflows. This is not full root-domain parity or a production deployment.
+- A production Compose profile has been validated in CI; no live cloud deployment, production secret manager, DNS/TLS, production database or production Redis instance has been configured.
+- Expo mobile typechecking and Android/iOS JavaScript bundle exports pass in CI; signed native binaries, physical-device QA and store submissions/signing have not been verified.
 - Live telephony/virtual-number service and production SMS OTP vendor are not connected; the adapter contract is tested only with a deterministic fake provider. No real customer/worker call can be bridged until a vendor is approved and configured. Until a separate secure messaging module ships, the unconfigured state directs users to booking updates or platform support rather than exposing numbers.
 - Payment gateway, maps/navigation, GPS tracking, production object storage, identity verification, AI and PULSE OSINT integrations are not connected.
 - No production security certification, independent penetration test, load test, accessibility audit or legal review has been performed.
 
 ## Recommended next engineering increment
 
-1. Introduce repository interfaces and implement PostgreSQL/Prisma persistence; validate and apply migrations in CI.
+1. Complete root-domain PostgreSQL/Prisma parity, migrate the connected web/mobile/admin clients, and prove safe data migration/rollback. The separate API slice on draft PR #21 is not a production cutover.
 2. Connect an approved Indian SMS/telephony provider to the Private Connect adapter; then add MFA, email verification, account recovery and Redis-backed rate limits.
 3. Implement notifications, conversations and authenticated Socket.IO channels.
 4. Add the vehicle/automotive domain and business team-management workflows.
