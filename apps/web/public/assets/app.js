@@ -394,9 +394,11 @@ async function renderBookings() {
       const paymentAction = isCustomer && paymentData && booking.workerUserId && booking.status !== 'CANCELLED' && approvedMinor > 0n
         ? (paymentPending
           ? '<small class="payment-note">A payment attempt is awaiting provider confirmation. Refresh before retrying.</small>'
-          : booking.currency === 'INR' && dueMinor > 0n
+          : booking.currency === 'INR' && dueMinor > 0n && paymentData.onlineCheckoutAvailable === true
           ? `<div class="job-actions payment-actions"><span class="payment-due">Remaining approved amount: <strong>${formatMoney(dueMinor, 'INR')}</strong></span><button class="button button-primary" data-action="pay-booking" data-booking="${booking.id}" data-title="${escapeHtml(booking.title)}">Pay securely with Razorpay</button></div>`
-          : booking.currency !== 'INR' && dueMinor > 0n
+          : booking.currency === 'INR' && dueMinor > 0n && paymentData.onlineCheckoutAvailable !== true
+            ? '<small class="payment-note">Online payment is not configured at the moment. No payment has been taken.</small>'
+            : booking.currency !== 'INR' && dueMinor > 0n
             ? '<small class="payment-note">Online payment is not enabled for this currency. No conversion is performed.</small>'
             : dueMinor === 0n ? '<small class="payment-note">Approved booking amount fully captured.</small>' : '')
         : '';
