@@ -170,8 +170,10 @@ export class AttachmentsService {
   }
 
   private isVisible(row: AttachmentWithBooking, viewerId: string): boolean {
-    if (row.uploaderUserId === viewerId || row.booking.customerUserId === viewerId) return true;
-    return row.booking.workerUserId === viewerId && row.scanStatus === 'SCANNED_CLEAN';
+    if (row.uploaderUserId === viewerId) return true;
+    if (row.scanStatus !== 'SCANNED_CLEAN') return false;
+    if (row.booking.customerUserId === viewerId) return true;
+    return row.booking.workerUserId === viewerId && row.shareWithProviders;
   }
 
   private format(row: AttachmentWithBooking) {
