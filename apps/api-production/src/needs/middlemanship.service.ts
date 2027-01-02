@@ -53,35 +53,59 @@ export class MiddlemanshipService {
   }
 
   async createCase(customerUserId: string, needId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const need = await tx.universalNeed.findFirst({
-        where: { id: needId, customerUserId },
-        select: { id: true, reference: true, status: true, requiresClarification: true }
-      });
-      if (!need) throw new NotFoundException('Need not found.');
-      if (['CANCELLED', 'EXPIRED'].includes(need.status)) {
-        throw new ConflictException('A closed need cannot be converted into a middlemanship case.');
+    const response = (row: {
+      id: string; caseNumber: string; needId: string; customerUserId: string;
+      status: string; version: number; createdAt: Date; updatedAt: Date;
+      assignments: Parameters<typeof publicAssignment>[0][];
+    }) => ({
+      id: row.id, caseNumber: row.caseNumber, needId: row.needId, customerId: row.customerUserId,
+      status: row.status, version: row.version, assignments: row.assignments.map(publicAssignment),
+      createdAt: row.createdAt, updatedAt: row.updatedAt
+    });
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const need = await tx.universalNeed.findFirst({
+          where: { id: needId, customerUserId },
+          select: { id: true, reference: true, status: true, requiresClarification: true }
+        });
+        if (!need) throw new NotFoundException('Need not found.');
+        if (['CANCELLED', 'EXPIRED'].includes(need.status)) {
+          throw new ConflictException('A closed need cannot be converted into a middlemanship case.');
+        }
+
+        const existing = await tx.middlemanshipCase.findUnique({
+          where: { needId: need.id }, include: { assignments: true }
+        });
+        if (existing) return response(existing);
+
+        const row = await tx.middlemanshipCase.create({
+          data: {
+            caseNumber: `USEME-CASE-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
+            needId: need.id, customerUserId, status: 'REQUESTED', version: 1
+          },
+          include: { assignments: true }
+        });
+        await this.writeAudit(tx, 'MIDDLEManship_CASE', row.id, customerUserId, 'CASE_CREATED', {
+          needId: need.id, needReference: need.reference, requiresClarification: need.requiresClarification
+        });
+        return response(row);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error: unknown) {
+      const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+      if (code === 'P2002' || code === 'P2034') {
+        const existing = await this.prisma.middlemanshipCase.findUnique({
+          where: { needId }, include: { assignments: true }
+        });
+        if (existing?.customerUserId === customerUserId) return response(existing);
       }
-      const row = await tx.middlemanshipCase.create({
-        data: {
-          caseNumber: `USEME-CASE-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`,
-          needId: need.id, customerUserId, status: 'REQUESTED', version: 1
-        },
-        include: { assignments: true }
-      });
-      await this.writeAudit(tx, 'MIDDLEManship_CASE', row.id, customerUserId, 'CASE_CREATED', {
-        needId: need.id, needReference: need.reference, requiresClarification: need.requiresClarification
-      });
-      return {
-        id: row.id, caseNumber: row.caseNumber, needId: row.needId, customerId: row.customerUserId,
-        status: row.status, version: row.version, assignments: [], createdAt: row.createdAt, updatedAt: row.updatedAt
-      };
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      throw error;
+    }
   }
 
-  async listForUser(userId: string) {
+  async listForUser(userId: string, isAdmin = false) {
     const rows = await this.prisma.middlemanshipCase.findMany({
-      where: {
+      where: isAdmin ? {} : {
         OR: [
           { customerUserId: userId },
           { assignments: { some: { providerUserId: userId } } }
@@ -90,7 +114,7 @@ export class MiddlemanshipService {
       include: { assignments: { orderBy: { createdAt: 'asc' } } },
       orderBy: { createdAt: 'desc' }, take: 100
     });
-    return Promise.all(rows.map((row) => this.presentCase(row, userId, false)));
+    return Promise.all(rows.map((row) => this.presentCase(row, userId, isAdmin)));
   }
 
   async getById(userId: string, caseId: string, isAdmin: boolean) {
