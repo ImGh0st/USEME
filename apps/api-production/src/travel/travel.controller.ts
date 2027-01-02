@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
 import { Roles } from '../common/http/roles.decorator.js';
 import { RolesGuard } from '../common/http/roles.guard.js';
@@ -60,6 +60,7 @@ export class TravelController {
   }
 
   @Post('requests/:id/select-offer')
+  @HttpCode(200)
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('customer')
   async selectOffer(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: SelectTravelOfferDto) {
@@ -67,6 +68,7 @@ export class TravelController {
   }
 
   @Post('requests/:id/confirm-booking')
+  @HttpCode(200)
   @UseGuards(SessionGuard, RolesGuard)
   @Roles('business')
   async confirmBooking(@CurrentUser() user: AuthenticatedUser, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: ConfirmExternalBookingDto) {

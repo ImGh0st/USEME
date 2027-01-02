@@ -206,7 +206,7 @@ const support = await request(`travel/requests/${travelRequest.id}/support`, {
     description: 'Please help me understand the provider refund policy for this synthetic test request.'
   })
 });
-assert.equal(support.status, 202);
+assert.equal(support.status, 201);
 const supportCase = (await support.json()).supportCase;
 assert.match(supportCase.message, /not submitted to the provider/);
 
