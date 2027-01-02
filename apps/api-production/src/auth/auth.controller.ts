@@ -1,5 +1,5 @@
 import {
-  Body, Controller, ForbiddenException, Get, Headers, HttpCode, Post, Req, Res, UseGuards
+  Body, Controller, ForbiddenException, Get, Header, Headers, HttpCode, Post, Req, Res, UseGuards
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { CurrentUser, AuthenticatedUser, AuthenticatedRequest } from '../common/http/current-user.decorator.js';
@@ -45,6 +45,8 @@ export class AuthController {
     return response.status(statusCode).json({ user: result.user, expiresAt: result.expiresAt });
   }
 
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
   @Post('register')
   async register(
     @Body() body: RegisterDto,
@@ -56,6 +58,8 @@ export class AuthController {
     return this.deliverSession(response, client, result, 201);
   }
 
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
   @Post('login')
   @HttpCode(200)
   async login(
@@ -68,6 +72,8 @@ export class AuthController {
     return this.deliverSession(response, client, result, 200);
   }
 
+  @Header('Cache-Control', 'no-store')
+  @Header('Pragma', 'no-cache')
   @Post('refresh')
   @HttpCode(200)
   async refresh(
