@@ -14,7 +14,7 @@ import { RegisterDto, LoginDto } from './auth.dto.js';
 const scrypt = promisify(scryptCallback);
 const SESSION_COOKIE_NAME = 'useme_session';
 const NATIVE_ACCESS_TOKEN_TTL_MS = 15 * 60_000;
-const NATIVE_REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60_000;
+const NATIVE_REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60_000;
 const NOTICE_VERSION = '2027-01';
 function policyAcceptanceRequired(): boolean {
   const configured = process.env.REQUIRE_POLICY_ACCEPTANCE;
