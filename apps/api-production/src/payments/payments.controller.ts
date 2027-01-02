@@ -1,5 +1,5 @@
 import {
-  Body, Controller, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe,
+  Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe,
   Post, RawBodyRequest, Req, UseGuards
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -12,6 +12,14 @@ import { PaymentsService } from './payments.service.js';
 @UseGuards(SessionGuard)
 export class BookingPaymentsController {
   constructor(private readonly payments: PaymentsService) {}
+
+  @Get()
+  async listPayments(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('bookingId', new ParseUUIDPipe()) bookingId: string
+  ) {
+    return this.payments.listBookingPayments(user.userId, bookingId);
+  }
 
   @Post('razorpay-order')
   async createRazorpayOrder(
