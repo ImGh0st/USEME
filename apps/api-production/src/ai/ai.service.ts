@@ -3,9 +3,9 @@ import {
   BadRequestException,
   ForbiddenException,
   GatewayTimeoutException,
+  HttpException,
   Injectable,
-  ServiceUnavailableException,
-  TooManyRequestsException
+  ServiceUnavailableException
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
@@ -137,7 +137,7 @@ export class AiAssistantService {
       600
     );
     if (currentCount > 10) {
-      throw new TooManyRequestsException('AI assistance rate limit reached. Try again later.');
+      throw new HttpException('AI assistance rate limit reached. Try again later.', 429);
     }
 
     // Record consent before forwarding any text. The prompt and completion are never persisted.
@@ -187,7 +187,7 @@ export class AiAssistantService {
 
     if (!response.ok) {
       if (response.status === 429) {
-        throw new TooManyRequestsException('AI provider rate limit reached. Please try again later.');
+        throw new HttpException('AI provider rate limit reached. Please try again later.', 429);
       }
       if (response.status === 401 || response.status === 403) {
         throw new ServiceUnavailableException('AI provider credentials or project access are not valid.');
