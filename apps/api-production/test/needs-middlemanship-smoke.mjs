@@ -193,6 +193,9 @@ assert.equal(repeatedGrant.granted, false, 'repeated admin provisioning must be 
 const adminQueue = await request('middlemanship/cases', { headers: { cookie: ownerCookie } });
 assert.equal(adminQueue.status, 200);
 assert.ok((await adminQueue.json()).cases.some((item) => item.id === middlemanshipCase.id));
+const adminQueue = await request('middlemanship/cases', { headers: { cookie: ownerCookie } });
+assert.equal(adminQueue.status, 200);
+assert.ok((await adminQueue.json()).cases.some((item) => item.id === middlemanshipCase.id));
 
 const adminAssignment = await request(casePath + '/assignments', {
   method: 'POST',
@@ -208,6 +211,9 @@ const adminAssignment = await request(casePath + '/assignments', {
 assert.equal(adminAssignment.status, 201);
 const assignment = (await adminAssignment.json()).assignment;
 assert.equal(assignment.status, 'PROPOSED');
+const workerQueueAfter = await request('middlemanship/cases', { headers: workerHeaders });
+assert.equal(workerQueueAfter.status, 200);
+assert.ok((await workerQueueAfter.json()).cases.some((item) => item.id === middlemanshipCase.id));
 const workerQueueAfter = await request('middlemanship/cases', { headers: workerHeaders });
 assert.equal(workerQueueAfter.status, 200);
 assert.ok((await workerQueueAfter.json()).cases.some((item) => item.id === middlemanshipCase.id));
