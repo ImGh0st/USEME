@@ -161,3 +161,69 @@ test('invalid Razorpay signatures never update payment state', async () => {
   );
   assert.equal(transactionCalled, false);
 });
+
+
+test('checkout signature verification uses the stored order ID and retains authorization until capture', async () => {
+  const secret = 'razorpay-test-secret';
+  const orderId = 'order_test_authorized';
+  const paymentId = 'pay_test_authorized';
+  const signature = createHmac('sha256', secret).update(orderId + '|' + paymentId).digest('hex');
+  const currentPayment = {
+    id: 'payment-2', bookingId: testBooking().id, payerUserId: 'customer-1',
+    provider: 'RAZORPAY', providerOrderId: orderId, amountMinor: 9000n,
+    currency: 'INR', status: 'ORDER_CREATED', checkoutVerifiedAt: null,
+    providerPaymentId: null
+  };
+  let updateData;
+  const prisma = {
+    booking: { findUnique: async () => ({ id: currentPayment.bookingId, customerUserId: 'customer-1' }) },
+    payment: { findFirst: async () => currentPayment },
+    $transaction: async (callback) => callback({
+      payment: {
+        findUnique: async () => currentPayment,
+        update: async ({ data }) => { updateData = data; return { ...currentPayment, ...data }; }
+      }
+    })
+  };
+  const gateway = new RazorpayGateway({
+    keyId: 'rzp_test', keySecret: secret, webhookSecret: 'webhook-secret'
+  });
+  const service = new PaymentsService(prisma, gateway);
+
+  const result = await service.verifyRazorpayCheckout('customer-1', currentPayment.bookingId, {
+    paymentId, signature
+  });
+
+  assert.equal(result.verified, true);
+  assert.equal(result.status, 'AUTHORIZED');
+  assert.equal(result.captured, false);
+  assert.equal(updateData.providerPaymentId, paymentId);
+  assert.equal(updateData.status, 'AUTHORIZED');
+  assert.ok(updateData.checkoutVerifiedAt instanceof Date);
+});
+
+test('checkout signature verification refuses a client-supplied different or invalid signature', async () => {
+  const orderId = 'order_test_authorized';
+  const currentPayment = {
+    id: 'payment-3', bookingId: testBooking().id, payerUserId: 'customer-1',
+    provider: 'RAZORPAY', providerOrderId: orderId, amountMinor: 9000n,
+    currency: 'INR', status: 'ORDER_CREATED', checkoutVerifiedAt: null,
+    providerPaymentId: null
+  };
+  let transactionCalled = false;
+  const prisma = {
+    booking: { findUnique: async () => ({ id: currentPayment.bookingId, customerUserId: 'customer-1' }) },
+    payment: { findFirst: async () => currentPayment },
+    $transaction: async () => { transactionCalled = true; }
+  };
+  const gateway = new RazorpayGateway({ keyId: 'rzp_test', keySecret: 'secret' });
+  const service = new PaymentsService(prisma, gateway);
+
+  await assert.rejects(
+    service.verifyRazorpayCheckout('customer-1', currentPayment.bookingId, {
+      paymentId: 'pay_test_invalid', signature: 'ab'.repeat(32)
+    }),
+    /checkout signature is invalid/
+  );
+  assert.equal(transactionCalled, false);
+});
