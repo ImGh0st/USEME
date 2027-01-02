@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { AddWorkerSkillDto, WorkerAvailabilityDto } from './workers.dto.js';
+import { AddWorkerSkillDto, UpdateWorkerProfileDto, WorkerAvailabilityDto } from './workers.dto.js';
 
 @Injectable()
 export class WorkersService {
@@ -56,6 +56,73 @@ export class WorkersService {
       skillName: item.skillName,
       proficiency: item.proficiency
     }));
+  }
+
+  async updateProfile(userId: string, input: UpdateWorkerProfileDto) {
+    const categoryIds = [...input.categoryIds];
+    const profile = await this.prisma.$transaction(async (tx) => {
+      const existingProfile = await tx.workerProfile.findUnique({ where: { userId }, select: { userId: true } });
+      if (!existingProfile) throw new NotFoundException('Worker profile not found.');
+
+      const categories = categoryIds.length
+        ? await tx.serviceCategory.findMany({
+            where: {
+              id: { in: categoryIds },
+              active: true,
+              launchStatus: 'AVAILABLE',
+              OR: [{ parentId: null }, { parent: { is: { active: true } } }]
+            },
+            select: { id: true }
+          })
+        : [];
+      if (categories.length !== categoryIds.length) {
+        throw new BadRequestException('One or more selected services are inactive or not open for worker onboarding.');
+      }
+
+      const currentSkills = await tx.workerSkill.findMany({
+        where: { workerUserId: userId },
+        select: { categoryId: true }
+      });
+      const currentIds = new Set(currentSkills.map((skill) => skill.categoryId));
+      const additions = categoryIds.filter((id) => !currentIds.has(id));
+
+      await tx.workerSkill.deleteMany({
+        where: {
+          workerUserId: userId,
+          ...(categoryIds.length ? { categoryId: { notIn: categoryIds } } : {})
+        }
+      });
+      if (additions.length) {
+        await tx.workerSkill.createMany({
+          data: additions.map((categoryId) => ({
+            workerUserId: userId,
+            categoryId,
+            skillName: null,
+            proficiency: 'BASIC'
+          }))
+        });
+      }
+
+      return tx.workerProfile.update({
+        where: { userId },
+        data: {
+          headline: input.headline.trim(),
+          bio: (input.bio ?? '').trim(),
+          experienceYears: input.experienceYears
+        },
+        select: {
+          headline: true,
+          bio: true,
+          experienceYears: true,
+          qualificationLevel: true,
+          verificationStatus: true,
+          availability: true,
+          serviceRadiusKm: true
+        }
+      });
+    }, { isolationLevel: 'Serializable' });
+
+    return { ...profile, categoryIds };
   }
 
   async updateAvailability(userId: string, input: WorkerAvailabilityDto) {
