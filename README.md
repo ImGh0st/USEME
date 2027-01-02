@@ -107,7 +107,7 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 ```text
 apps/
   api/                 Node HTTP API, modular domain services and SQLite adapter
-  api-production/      NestJS + Prisma/PostgreSQL API slice (partial domain coverage)
+  api-production/      Intermediate NestJS + Prisma/PostgreSQL backend (domain migration in progress)
   web/public/          Responsive web/PWA client and admin shell
   mobile/              Expo React Native app (CI typecheck and Android/iOS JS exports; unsigned)
 db/postgres/           PostgreSQL production schema and migrations
