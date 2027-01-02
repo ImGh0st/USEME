@@ -30,8 +30,8 @@ export class PaymentsService {
   ) {}
 
   async createRazorpayOrder(userId: string, bookingId: string, input: CreateRazorpayOrderDto) {
-    if (!this.razorpay.isOrderCreationConfigured()) {
-      throw new ServiceUnavailableException('Online payments are not enabled. Razorpay credentials and merchant activation are required.');
+    if (!this.razorpay.isOrderCreationConfigured() || !this.razorpay.isWebhookConfigured()) {
+      throw new ServiceUnavailableException('Online payments are not enabled. Razorpay API credentials and a webhook verification secret are both required.');
     }
 
     const booking = await this.prisma.booking.findUnique({
