@@ -12,11 +12,11 @@ async function request(path, options = {}) {
   return fetch(new URL(path, baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'), options);
 }
 
-async function register(email, displayName, role) {
+async function register(email, displayName, role, phoneE164) {
   const response = await request('auth/register', {
     method: 'POST', headers,
     body: JSON.stringify({
-      email, displayName, password, role,
+      email, displayName, password, role, ...(phoneE164 ? { phoneE164 } : {}),
       termsAccepted: true, privacyAccepted: true, communityGuidelinesAccepted: true
     })
   });
@@ -24,7 +24,7 @@ async function register(email, displayName, role) {
   return { user: (await response.json()).user, cookie: response.headers.get('set-cookie') };
 }
 
-const customer = await register('private-connect-customer-' + suffix + '@example.test', 'Private Connect Customer', 'customer');
+const customer = await register('private-connect-customer-' + suffix + '@example.test', 'Private Connect Customer', 'customer', '+919876543210');
 const worker = await register('private-connect-worker-' + suffix + '@example.test', 'Private Connect Worker', 'worker');
 const intruder = await register('private-connect-intruder-' + suffix + '@example.test', 'Private Connect Intruder', 'customer');
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
@@ -91,11 +91,13 @@ try {
   );
   assert.equal(calls.rows[0].total, 0, 'unconfigured provider must not create pretend call sessions');
   const phone = await verifyDb.query(
-    'SELECT phone_e164_encrypted, phone_fingerprint FROM users WHERE id = $1',
+    'SELECT phone_e164, phone_e164_encrypted, phone_fingerprint, phone_verified_at FROM users WHERE id = $1',
     [customer.user.id]
   );
-  assert.equal(phone.rows[0].phone_e164_encrypted, null);
-  assert.equal(phone.rows[0].phone_fingerprint, null);
+  assert.equal(phone.rows[0].phone_e164, null, 'account registration must not store the raw phone number');
+  assert.match(phone.rows[0].phone_e164_encrypted, /^enc:v1:/, 'unverified phone details must be encrypted at rest');
+  assert.match(phone.rows[0].phone_fingerprint, /^[a-f0-9]{64}$/, 'phone uniqueness must use a keyed fingerprint');
+  assert.equal(phone.rows[0].phone_verified_at, null, 'registration must not mark a phone verified');
 } finally {
   await verifyDb.end();
 }
