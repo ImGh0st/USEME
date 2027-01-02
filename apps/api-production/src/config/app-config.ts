@@ -60,15 +60,33 @@ export function loadAppConfig(): AppConfig {
     throw new InternalServerErrorException('COOKIE_SECURE=true is required in production.');
   }
   const originsRaw = process.env.CORS_ORIGINS?.trim() ?? '';
-  const corsOrigins = originsRaw ? originsRaw.split(',').map((value) => value.trim()).filter(Boolean) : [];
-  if (nodeEnv === 'production' && corsOrigins.length === 0) {
+  const configuredOrigins = originsRaw ? originsRaw.split(',').map((value) => value.trim()).filter(Boolean) : [];
+  if (nodeEnv === 'production' && configuredOrigins.length === 0) {
     throw new InternalServerErrorException('CORS_ORIGINS must list the deployed HTTPS web origins in production.');
   }
-  if (nodeEnv === 'production' && corsOrigins.some((origin) => {
-    try { return new URL(origin).protocol !== 'https:'; } catch { return true; }
-  })) {
-    throw new InternalServerErrorException('Every production CORS origin must be a valid HTTPS origin.');
-  }
+  const corsOrigins = configuredOrigins.map((origin) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new InternalServerErrorException('Every CORS_ORIGINS entry must be a valid web origin.');
+    }
+    if (
+      !['https:', 'http:'].includes(parsed.protocol) ||
+      parsed.username !== '' ||
+      parsed.password !== '' ||
+      parsed.pathname !== '/' ||
+      parsed.search !== '' ||
+      parsed.hash !== ''
+    ) {
+      throw new InternalServerErrorException('CORS_ORIGINS entries must be origins only, without credentials, paths, queries or fragments.');
+    }
+    if (nodeEnv === 'production' && parsed.protocol !== 'https:') {
+      throw new InternalServerErrorException('Every production CORS origin must use HTTPS.');
+    }
+    return parsed.origin;
+  });
+  const uniqueCorsOrigins = [...new Set(corsOrigins)];
 
   const sessionDays = Number(process.env.SESSION_DAYS ?? 30);
   if (!Number.isInteger(sessionDays) || sessionDays < 1 || sessionDays > 90) {
@@ -82,7 +100,7 @@ export function loadAppConfig(): AppConfig {
     redisUrl,
     cookieSecure,
     sessionDays,
-    corsOrigins,
+    corsOrigins: uniqueCorsOrigins,
     trustProxy: parseBoolean('TRUST_PROXY', false),
     requirePolicyAcceptance: parseBoolean('REQUIRE_POLICY_ACCEPTANCE', nodeEnv === 'production')
   };
