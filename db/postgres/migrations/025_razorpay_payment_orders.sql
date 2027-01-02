@@ -16,5 +16,5 @@ CREATE INDEX IF NOT EXISTS idx_payments_booking_status
 -- for the same booking. Failed and cancelled attempts remain auditable.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_one_live_order_per_booking
   ON payments(booking_id)
-  WHERE status IN ('ORDER_CREATING', 'ORDER_CREATED', 'AUTHORIZED', 'CAPTURED');
+  WHERE status IN ('ORDER_CREATING', 'ORDER_CREATED', 'AUTHORIZED');
 COMMIT;
