@@ -3,8 +3,8 @@ import { ServiceUnavailableException } from '@nestjs/common';
 
 function getKey(): Buffer {
   const configured = process.env.SENSITIVE_DATA_KEY?.trim() ?? '';
-  if (Buffer.byteLength(configured, 'utf8') < 24) {
-    throw new ServiceUnavailableException('Secure handling for sensitive records is not configured. No plaintext copy was stored.');
+  if (Buffer.byteLength(configured, 'utf8') < 32) {
+    throw new ServiceUnavailableException('SENSITIVE_DATA_KEY must contain at least 32 bytes to encrypt sensitive records. No plaintext copy was stored.');
   }
   return createHash('sha256').update(configured, 'utf8').digest();
 }
