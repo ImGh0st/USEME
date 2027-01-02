@@ -279,6 +279,7 @@ test('reusing a rotated native refresh token revokes its active family and sessi
     user
   };
   const updates = [];
+  const securityEvents = [];
   const prisma = {
     $transaction: async (callback) => callback({
       nativeRefreshToken: {
@@ -287,6 +288,9 @@ test('reusing a rotated native refresh token revokes its active family and sessi
       },
       userSession: {
         updateMany: async (args) => { updates.push({ table: 'session', args }); return { count: 1 }; }
+      },
+      authSecurityEvent: {
+        create: async (args) => { securityEvents.push(args); return { id: 'security-event-1' }; }
       }
     })
   };
@@ -300,6 +304,13 @@ test('reusing a rotated native refresh token revokes its active family and sessi
   assert.ok(updates.some((item) => item.table === 'refresh' && item.args.where.familyId === current.familyId));
   assert.ok(updates.some((item) => item.table === 'session' && item.args.where.id === current.sessionId));
   assert.ok(updates.every((item) => item.args.data.revokedAt instanceof Date));
+  assert.equal(securityEvents.length, 1);
+  assert.equal(securityEvents[0].data.userId, user.id);
+  assert.equal(securityEvents[0].data.sessionId, current.sessionId);
+  assert.equal(securityEvents[0].data.familyId, current.familyId);
+  assert.equal(securityEvents[0].data.eventType, 'NATIVE_REFRESH_REUSE_DETECTED');
+  assert.equal(securityEvents[0].data.metadata.reason, 'ROTATED_TOKEN_REUSED');
+  assert.equal(JSON.stringify(securityEvents[0]).includes('x'.repeat(64)), false);
 });
 
 test('logout revokes both the native access session and active refresh tokens', async () => {
