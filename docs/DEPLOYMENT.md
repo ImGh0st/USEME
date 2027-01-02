@@ -48,7 +48,7 @@ docker run --rm -e NODE_ENV=development -p 4100:4100 -v useme-dev-data:/app/data
 
 For the separate API image, the CI workflow builds `apps/api-production/Dockerfile` with committed npm lockfiles and `npm ci`. The Compose production profile above is the local integration example; it still does not make the complete USEME platform production-ready.
 
-The image sets `NODE_ENV=production` and serves the web client and API on port 4100. Its Docker healthcheck calls the unauthenticated `/readyz` endpoint, which only reports ready when the database probe succeeds. `/healthz` is a liveness-only probe; `/api/health` remains as a readiness-compatible alias. Configure TLS at a trusted reverse proxy, set `COOKIE_SECURE=true`, provision admin and encryption secrets from a secret manager, and apply network restrictions before exposing any endpoint publicly. The current API still refuses public production startup while the PostgreSQL runtime adapter is incomplete; the Docker image is not a public production release.
+The image sets `NODE_ENV=production` and serves the web client and API on port 4100. Its Docker healthcheck calls the unauthenticated `/readyz` endpoint, which only reports ready when the database probe succeeds. `/healthz` is a liveness-only probe; `/api/health` remains as a readiness-compatible alias. Configure TLS at a trusted reverse proxy, set `COOKIE_SECURE=true`, provision admin and encryption secrets from a secret manager (use at least 32 random bytes for the sensitive-data key), and apply network restrictions before exposing any endpoint publicly. The current API still refuses public production startup while the PostgreSQL runtime adapter is incomplete; the Docker image is not a public production release.
 
 ## Public legal and IP setup
 
