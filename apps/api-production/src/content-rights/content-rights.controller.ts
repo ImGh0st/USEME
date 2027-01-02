@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Ip, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Ip, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser, AuthenticatedUser } from '../common/http/current-user.decorator.js';
 import { Roles } from '../common/http/roles.decorator.js';
 import { RolesGuard } from '../common/http/roles.guard.js';
@@ -33,7 +33,7 @@ export class AdminContentRightsController {
   @Patch('reports/:id')
   async update(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: ReviewContentRightsReportDto
   ) {
     return { report: await this.contentRights.adminUpdateReport(user.userId, id, body) };
