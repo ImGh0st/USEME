@@ -38,16 +38,16 @@ export class BusinessesService {
   }
 
   async create(userId: string, input: CreateBusinessDto) {
-    const role = await this.prisma.userRole.findUnique({
-      where: { userId_role: { userId, role: 'business' } },
-      select: { role: true }
-    });
-    if (!role) throw new ForbiddenException('Add business capability to this account before registering a company.');
-
     const name = input.name.trim();
     if (name.length < 2) throw new BadRequestException('Business name is required.');
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const role = await tx.userRole.findUnique({
+          where: { userId_role: { userId, role: 'business' } },
+          select: { role: true }
+        });
+        if (!role) throw new ForbiddenException('Add business capability to this account before registering a company.');
+
         const business = await tx.business.create({
           data: {
             name,
@@ -69,8 +69,13 @@ export class BusinessesService {
         return { business, membershipRole: 'OWNER' };
       }, { isolationLevel: 'Serializable' });
     } catch (error: unknown) {
-      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
-        throw new ConflictException('A business with this unique registration detail already exists.');
+      if (typeof error === 'object' && error !== null && 'code' in error) {
+        if (error.code === 'P2002') {
+          throw new ConflictException('A business with this unique registration detail already exists.');
+        }
+        if (error.code === 'P2034') {
+          throw new ConflictException('Business capability changed while the company was being created. Refresh and retry.');
+        }
       }
       throw error;
     }
@@ -97,14 +102,6 @@ export class BusinessesService {
   }
 
   async update(userId: string, businessId: string, input: UpdateBusinessDto) {
-    const membership = await this.prisma.businessMembership.findUnique({
-      where: { businessId_userId: { businessId, userId } },
-      select: { role: true }
-    });
-    if (!membership) throw new NotFoundException('Business not found.');
-    if (!BUSINESS_EDITOR_ROLES.has(membership.role)) {
-      throw new ForbiddenException('Only a business owner or administrator can edit company details.');
-    }
     const data = {
       ...(input.name === undefined ? {} : { name: input.name.trim() }),
       ...(input.legalName === undefined ? {} : { legalName: input.legalName.trim() || null }),
@@ -113,8 +110,41 @@ export class BusinessesService {
       ...(input.phoneE164 === undefined ? {} : { phoneE164: input.phoneE164 || null })
     };
     if (Object.keys(data).length === 0) throw new BadRequestException('Provide at least one company field to update.');
-    const changed = await this.prisma.business.updateMany({ where: { id: businessId }, data });
-    if (changed.count !== 1) throw new NotFoundException('Business not found.');
-    return this.detail(userId, businessId);
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Read the membership and perform the mutation in the same serializable transaction.
+        const membership = await tx.businessMembership.findUnique({
+          where: { businessId_userId: { businessId, userId } },
+          select: { role: true, permissions: true }
+        });
+        if (!membership) throw new NotFoundException('Business not found.');
+        if (!BUSINESS_EDITOR_ROLES.has(membership.role)) {
+          throw new ForbiddenException('Only a business owner or administrator can edit company details.');
+        }
+
+        const changed = await tx.business.updateMany({ where: { id: businessId }, data });
+        if (changed.count !== 1) throw new NotFoundException('Business not found.');
+
+        const business = await tx.business.findUnique({
+          where: { id: businessId },
+          select: {
+            ...BUSINESS_SELECT,
+            _count: { select: { memberships: true, bookings: true } }
+          }
+        });
+        if (!business) throw new NotFoundException('Business not found.');
+        return {
+          ...business,
+          membershipRole: membership.role,
+          permissions: membership.permissions
+        };
+      }, { isolationLevel: 'Serializable' });
+    } catch (error: unknown) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034') {
+        throw new ConflictException('Business membership or company details changed concurrently. Refresh and retry.');
+      }
+      throw error;
+    }
   }
 }
