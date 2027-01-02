@@ -87,6 +87,10 @@ const repeatedCase = await request('needs/' + need.id + '/cases', { method: 'POS
 assert.equal(repeatedCase.status, 201);
 assert.equal((await repeatedCase.json()).case.id, middlemanshipCase.id);
 
+const repeatedCase = await request('needs/' + need.id + '/cases', { method: 'POST', headers: { ...webHeaders, cookie: ownerCookie } });
+assert.equal(repeatedCase.status, 201);
+assert.equal((await repeatedCase.json()).case.id, middlemanshipCase.id);
+
 const ownCase = await request(casePath, { headers: { cookie: ownerCookie } });
 assert.equal(ownCase.status, 200);
 assert.equal((await ownCase.json()).case.need.id, need.id);
