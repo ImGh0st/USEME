@@ -12,7 +12,7 @@ A browser page that says only "upstream error" cannot distinguish a failed build
 
 apps/api-production/ is a separate NestJS + Prisma 7 + PostgreSQL/PostGIS + Redis API. Its checked-in CI workflow applies the SQL migrations and catalogue seed to clean PostgreSQL, generates Prisma Client, builds/tests the API, starts it against PostgreSQL and Redis, and exercises live HTTP workflows.
 
-This is a tested service slice, **not feature parity with the existing USEME application**. Its wired HTTP modules cover account/session, preferences, service catalogue, worker profiles, and booking/quotation flows. Need classification and middlemanship service foundations exist in source, but they are not registered as an HTTP module/controller and must not be described as available API endpoints. It does not replace all legacy admin and operational workflows, attachments/media scanning, private calling, travel, passenger/freight pooling, worker protection, revenue/settlements, content-rights operations, or the full web delivery layer. Do not switch the public root service to it until the missing modules and web integration have regression coverage.
+This is a tested service slice, **not feature parity with the existing USEME application**. Its wired HTTP modules cover account/session, preferences, service catalogue, worker profiles, booking/quotation flows, customer-owned universal needs and middlemanship cases. Worker assignment response is limited to the assigned provider; customer location is hidden until that provider accepts. Provider assignment, case-state transitions and audit inspection require the `admin` role. Administrator capability is not granted by public registration; provision it only through the audited operator command described below. It does not replace all legacy admin and operational workflows, attachments/media scanning, private calling, travel, passenger/freight pooling, worker protection, revenue/settlements, content-rights operations, or the full web delivery layer. Do not switch the public root service to it until the missing modules and web integration have regression coverage.
 
 ## Build-time and runtime database settings
 
@@ -26,6 +26,35 @@ At runtime, the production API fails closed unless the following are set:
 - TRUST_PROXY=true only when the service is behind the trusted platform proxy; otherwise leave it false.
 
 Do not put production URLs, passwords, API keys, or other secrets in Git, the build command, or committed .env files. Set runtime values in the Prisma Compute service/variable-group settings. Use a separate non-production database and Redis namespace for previews.
+
+## Administrator provisioning and middlemanship controls
+
+Public registration supports customer, worker and business roles only. It cannot create an administrator. A trusted platform operator must verify the person's identity, approval and least-privilege need before granting that capability. The API includes an idempotent operator-only command that grants the admin role to an existing active account and appends an immutable audit event:
+
+~~~bash
+cd apps/api-production
+USEME_ADMIN_EMAIL="approved-admin@example.com" \
+CONFIRM_ADMIN_EMAIL="approved-admin@example.com" \
+DATABASE_URL="postgresql://..." \
+npm run admin:grant
+~~~
+
+Use a secret manager or protected operator environment for DATABASE_URL; do not put it in shell history or a committed file. The command refuses mismatched confirmation, unknown accounts and inactive accounts. Do not expose a public admin-role assignment endpoint.
+
+~~~
+POST /api/needs
+GET  /api/needs
+GET  /api/needs/:id
+POST /api/needs/:id/cases
+GET  /api/middlemanship/cases
+GET  /api/middlemanship/cases/:caseId
+POST /api/middlemanship/cases/:caseId/assignments       (admin)
+PATCH /api/middlemanship/assignments/:id/respond        (assigned worker)
+PATCH /api/middlemanship/cases/:caseId/status           (admin)
+GET  /api/middlemanship/cases/:caseId/audit              (admin)
+~~~
+
+Customer queries are owner-scoped. A provider cannot see a case before an assignment exists, and cannot see its customer location until accepting the assignment. The new live smoke test verifies these boundaries, the authorized assignment workflow, accepted-provider location release, staff-only transitions and append-only audit access.
 
 ## Local verification of the API slice
 
