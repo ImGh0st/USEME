@@ -124,6 +124,6 @@ Before production: complete India counsel review and insert the real legal entit
 
 The shared operations layer includes partner and verification workflows, encrypted grievance/safety cases, consent and privacy requests, workmanship warranties, operational metrics, an append-only double-entry accounting journal, and encrypted copyright/IP report intake with administrator review. The journal rejects a reused idempotency key with a different payload and prevents one external event from being posted twice; it does not process payments or prove settlement.
 
-## Upload to GitHub from Android Termux
+## Publish the repository from Android
 
-For a history-preserving upload from an Android phone, follow [`docs/TERMUX_GITHUB_UPLOAD.md`](docs/TERMUX_GITHUB_UPLOAD.md) and run `bash scripts/termux-publish.sh` from the cloned repository. Keep the GitHub repository private until legal ownership and third-party licence reviews are complete. Never commit `.env`, API keys, private keys, production databases or customer uploads.
+For a history-preserving upload from an Android phone, follow [`docs/GITHUB_UPLOAD_FROM_ANDROID.md`](docs/TERMUX_GITHUB_UPLOAD.md) and run `bash scripts/publish-repository-from-android.sh` from the cloned repository. Keep the GitHub repository private until legal ownership and third-party licence reviews are complete. Never commit `.env`, API keys, private keys, production databases or customer uploads.
