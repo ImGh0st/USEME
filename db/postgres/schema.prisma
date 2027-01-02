@@ -26,7 +26,6 @@ model User {
   roles               UserRole[]
   sessions            UserSession[]
   nativeRefreshTokens NativeRefreshToken[]
-  authSecurityEvents   AuthSecurityEvent[]
   workerProfile       WorkerProfile?
   createdBusinesses   Business[]           @relation("BusinessCreator")
   businessMemberships BusinessMembership[]
@@ -125,8 +124,7 @@ model AuthSecurityEvent {
   familyId  String?  @map("family_id") @db.Uuid
   eventType String   @map("event_type") @db.VarChar(64)
   metadata  Json     @default("{}")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([userId, createdAt])
   @@index([familyId, createdAt])
