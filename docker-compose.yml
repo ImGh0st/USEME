@@ -14,6 +14,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?Set CORS_ORIGINS to the deployed HTTPS web origin}
       TRUST_PROXY: "true"
       REQUIRE_POLICY_ACCEPTANCE: "true"
+      PRIVATE_ATTACHMENT_DIR: /var/lib/useme/private-attachments
     depends_on:
       postgres:
         condition: service_healthy
@@ -21,6 +22,8 @@ services:
         condition: service_healthy
     expose:
       - "4200"
+    volumes:
+      - useme-private-attachments:/var/lib/useme/private-attachments
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
@@ -63,3 +66,4 @@ services:
 volumes:
   useme-postgres:
   useme-redis:
+  useme-private-attachments:

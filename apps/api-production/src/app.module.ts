@@ -16,6 +16,7 @@ import { RevenueModule } from './revenue/revenue.module.js';
 import { TravelModule } from './travel/travel.module.js';
 import { ContentRightsModule } from './content-rights/content-rights.module.js';
 import { PoolingModule } from './pooling/pooling.module.js';
+import { AttachmentsModule } from './attachments/attachments.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -37,7 +38,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     RevenueModule,
     TravelModule,
     ContentRightsModule,
-    PoolingModule
+    PoolingModule,
+    AttachmentsModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })

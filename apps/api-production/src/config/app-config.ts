@@ -1,4 +1,6 @@
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
 
 export interface AppConfig {
   nodeEnv: string;
@@ -16,6 +18,7 @@ export interface AppConfig {
   aiAllowedEndpointHosts: string[];
   aiTimeoutMs: number;
   sensitiveDataKey: string;
+  privateAttachmentDir: string;
 }
 
 function required(name: string): string {
@@ -150,6 +153,11 @@ export function loadAppConfig(): AppConfig {
   }
 
   const sensitiveDataKey = process.env.SENSITIVE_DATA_KEY?.trim() ?? '';
+  const configuredAttachmentDir = process.env.PRIVATE_ATTACHMENT_DIR?.trim() ?? '';
+  const privateAttachmentDir = configuredAttachmentDir || (nodeEnv === 'production' ? '' : join(tmpdir(), 'useme-private-attachments'));
+  if (!privateAttachmentDir || !isAbsolute(privateAttachmentDir)) {
+    throw new InternalServerErrorException('PRIVATE_ATTACHMENT_DIR must be an absolute persistent storage path in production.');
+  }
   if (nodeEnv === 'production' && Buffer.byteLength(sensitiveDataKey, 'utf8') < 24) {
     throw new InternalServerErrorException('SENSITIVE_DATA_KEY must be at least 24 bytes in production.');
   }
@@ -169,7 +177,8 @@ export function loadAppConfig(): AppConfig {
     aiEndpoint,
     aiAllowedEndpointHosts,
     aiTimeoutMs,
-    sensitiveDataKey
+    sensitiveDataKey,
+    privateAttachmentDir: resolve(privateAttachmentDir)
   };
 }
 

@@ -12,7 +12,8 @@ export class RateLimitGuard implements CanActivate {
     const pathOnly = request.originalUrl.split('?')[0];
     if (pathOnly.startsWith('/api/health/') || pathOnly.startsWith('/health/')) return true;
     const isAuth = /^\/api\/auth\/(?:login|register)$/.test(request.originalUrl.split('?')[0]);
-    const limit = isAuth ? 10 : 120;
+    // Synthetic account creation is deliberately higher only in the isolated test environment; deployed auth remains limited to ten attempts per fifteen minutes.
+    const limit = isAuth ? (process.env.NODE_ENV === 'test' ? 1000 : 10) : 120;
     const windowSeconds = isAuth ? 900 : 60;
     const address = request.ip || request.socket.remoteAddress || 'unknown';
     const actor = request.authenticatedUser?.userId ?? createHash('sha256').update(address).digest('hex');
