@@ -7,7 +7,7 @@ const { Pool } = pg;
 export async function grantAdminByEmail(pool, emailInput) {
   if (typeof emailInput !== 'string') throw new TypeError('An administrator email address is required.');
   const email = emailInput.trim().toLowerCase();
-  if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new TypeError('A valid administrator email address is required.');
   }
 
@@ -29,9 +29,7 @@ export async function grantAdminByEmail(pool, emailInput) {
     const granted = inserted.rowCount === 1;
     if (granted) {
       await client.query(
-        `INSERT INTO universal_audit_events
-          (aggregate_type, aggregate_id, actor_id, event_type, event_json)
-         VALUES ($1, $2, NULL, $3, $4::jsonb)`,
+        'INSERT INTO universal_audit_events (aggregate_type, aggregate_id, actor_id, event_type, event_json) VALUES ($1, $2, NULL, $3, $4::jsonb)',
         ['ADMIN_SECURITY', user.id, 'ADMIN_ROLE_GRANTED', JSON.stringify({ email, mechanism: 'operator_cli' })]
       );
     }
@@ -57,8 +55,8 @@ async function main() {
   try {
     const result = await grantAdminByEmail(pool, email);
     process.stdout.write(result.granted
-      ? `Administrator capability granted and audited for ${result.email}.\\n`
-      : `Administrator capability was already present for ${result.email}; no duplicate audit event was written.\\n`);
+      ? 'Administrator capability granted and audited for ' + result.email + '.\n'
+      : 'Administrator capability was already present for ' + result.email + '; no duplicate audit event was written.\n');
   } finally {
     await pool.end();
   }
@@ -66,6 +64,6 @@ async function main() {
 
 const direct = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 if (direct) main().catch((error) => {
-  process.stderr.write(`Administrator provisioning failed: ${error.message}\\n`);
+  process.stderr.write('Administrator provisioning failed: ' + error.message + '\n');
   process.exitCode = 1;
 });
