@@ -107,19 +107,48 @@ assert.equal(nativeRelogin.headers.get('pragma'), 'no-cache');
 const nativeLoginPayload = await nativeRelogin.json();
 assert.ok(nativeLoginPayload.tokens.accessToken);
 assert.ok(nativeLoginPayload.tokens.refreshToken);
+
+const concurrentRefreshResponses = await Promise.all([
+  get('auth/native/refresh', {
+    method: 'POST',
+    headers: nativeHeaders,
+    body: JSON.stringify({ refreshToken: nativeLoginPayload.tokens.refreshToken })
+  }),
+  get('auth/native/refresh', {
+    method: 'POST',
+    headers: nativeHeaders,
+    body: JSON.stringify({ refreshToken: nativeLoginPayload.tokens.refreshToken })
+  })
+]);
+assert.deepEqual(concurrentRefreshResponses.map((response) => response.status).sort(), [200, 401]);
+const concurrentWinnerResponse = concurrentRefreshResponses.find((response) => response.status === 200);
+assert.ok(concurrentWinnerResponse);
+const concurrentWinner = await concurrentWinnerResponse.json();
+const concurrentWinnerAccess = await get('me', {
+  headers: { ...nativeHeaders, authorization: `Bearer ${concurrentWinner.tokens.accessToken}` }
+});
+assert.equal(concurrentWinnerAccess.status, 401, 'detected concurrent token reuse must revoke the winning session');
+
+const nativeLogoutLogin = await get('auth/native/login', {
+  method: 'POST',
+  headers: nativeHeaders,
+  body: JSON.stringify({ email: nativeEmail, password })
+});
+assert.equal(nativeLogoutLogin.status, 200);
+const nativeLogoutCredentials = await nativeLogoutLogin.json();
 const nativeLogout = await get('auth/native/logout', {
   method: 'POST',
-  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginPayload.tokens.accessToken}` }
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLogoutCredentials.tokens.accessToken}` }
 });
 assert.equal(nativeLogout.status, 200);
 const nativeAccessAfterLogout = await get('me', {
-  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginPayload.tokens.accessToken}` }
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLogoutCredentials.tokens.accessToken}` }
 });
 assert.equal(nativeAccessAfterLogout.status, 401);
 const nativeRefreshAfterLogout = await get('auth/native/refresh', {
   method: 'POST',
   headers: nativeHeaders,
-  body: JSON.stringify({ refreshToken: nativeLoginPayload.tokens.refreshToken })
+  body: JSON.stringify({ refreshToken: nativeLogoutCredentials.tokens.refreshToken })
 });
 assert.equal(nativeRefreshAfterLogout.status, 401);
 
