@@ -290,7 +290,6 @@ export class PrivateConnectService {
   }
 
   async startMaskedCall(userId: string, bookingId: string) {
-    const { config, client } = this.bridge();
     const booking = await this.prisma.booking.findUnique({ where: { id: bookingId } });
     if (!booking || (booking.customerUserId !== userId && booking.workerUserId !== userId)) {
       throw new NotFoundException('Booking not found.');
@@ -298,6 +297,7 @@ export class PrivateConnectService {
     if (!booking.workerUserId || !ACTIVE_BOOKING_STATES.has(booking.status)) {
       throw new ConflictException('Private Connect is available only for an assigned active booking.');
     }
+    const { config, client } = this.bridge();
     const recipientUserId = booking.customerUserId === userId ? booking.workerUserId : booking.customerUserId;
     const actors = await this.prisma.user.findMany({
       where: { id: { in: [userId, recipientUserId] }, status: 'ACTIVE', phoneVerifiedAt: { not: null }, phoneEncrypted: { not: null } },
