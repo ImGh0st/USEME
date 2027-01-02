@@ -24,7 +24,7 @@ CREATE INDEX IF NOT EXISTS idx_native_refresh_live_session
 
 CREATE TABLE IF NOT EXISTS auth_security_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL, -- pseudonymous UUID only; no FK so account erasure cannot mutate this append-only record
   session_id uuid,
   family_id uuid,
   event_type varchar(64) NOT NULL,
