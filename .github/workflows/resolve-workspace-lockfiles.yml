@@ -1,0 +1,62 @@
+name: Resolve reproducible dependency lockfiles
+
+on:
+  push:
+    branches:
+      - codex/prisma-compute-build-and-lockfile-fix
+
+permissions:
+  contents: write
+
+concurrency:
+  group: useme-lockfile-resolution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-and-verify:
+    name: Generate lockfiles with npm and verify clean installs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.13.0
+
+      - name: Resolve and verify Expo mobile dependencies
+        working-directory: apps/mobile
+        run: |
+          npm install --package-lock-only --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          npx expo install --check
+          npx tsc --noEmit
+          npm run verify:release-config
+          npx expo export --platform android --output-dir dist-android
+          npx expo export --platform ios --output-dir dist-ios
+
+      - name: Resolve and verify PostgreSQL API dependencies
+        working-directory: apps/api-production
+        env:
+          DATABASE_URL: postgresql://build:build@127.0.0.1:5432/useme?schema=public
+        run: |
+          npm install --package-lock-only --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          npm test
+
+      - name: Commit npm-generated lockfiles and remove this one-time workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/package-lock.json apps/api-production/package-lock.json
+          git rm .github/workflows/resolve-workspace-lockfiles.yml
+          git commit -m "build: add reproducible mobile and production API lockfiles"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
