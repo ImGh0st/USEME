@@ -78,7 +78,7 @@ const submitted = await request('content-rights/reports', {
 });
 assert.equal(submitted.status, 201);
 const report = (await submitted.json()).report;
-assert.match(report.referenceCode, /^USEME-IP-\\d{4}-[A-F0-9]{16}$/);
+assert.match(report.referenceCode, /^USEME-IP-\d{4}-[A-F0-9]{16}$/);
 assert.equal(report.status, 'RECEIVED');
 assert.equal(report.automaticRemoval, false);
 
