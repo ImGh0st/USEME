@@ -45,6 +45,75 @@ export class AuthController {
     return response.status(statusCode).json({ user: result.user, expiresAt: result.expiresAt });
   }
 
+  private deliverNativeSession(
+    response: Response,
+    result: { user: unknown; token: string; expiresAt: Date; refreshToken?: string; refreshExpiresAt?: Date },
+    statusCode: number
+  ) {
+    if (!result.refreshToken || !result.refreshExpiresAt) {
+      throw new Error('Native authentication did not issue a refresh-token family.');
+    }
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Pragma', 'no-cache');
+    return response.status(statusCode).json({
+      user: result.user,
+      tokens: {
+        accessToken: result.token,
+        refreshToken: result.refreshToken,
+        tokenType: 'Bearer',
+        accessExpiresAt: result.expiresAt,
+        refreshExpiresAt: result.refreshExpiresAt
+      }
+    });
+  }
+
+  @Post('native/register')
+  async registerNative(
+    @Body() body: RegisterDto,
+    @Req() request: Request,
+    @Res() response: Response
+  ) {
+    const result = await this.auth.register(body, authMeta(request, 'mobile'));
+    return this.deliverNativeSession(response, result, 201);
+  }
+
+  @Post('native/login')
+  @HttpCode(200)
+  async loginNative(
+    @Body() body: LoginDto,
+    @Req() request: Request,
+    @Res() response: Response
+  ) {
+    const result = await this.auth.login(body, authMeta(request, 'mobile'));
+    return this.deliverNativeSession(response, result, 200);
+  }
+
+  @Post('native/refresh')
+  @HttpCode(200)
+  async refreshNative(@Body() body: RefreshDto, @Res() response: Response) {
+    const result = await this.auth.refreshNative(body.refreshToken);
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Pragma', 'no-cache');
+    return response.status(200).json({
+      user: result.user,
+      tokens: {
+        accessToken: result.token,
+        refreshToken: result.refreshToken,
+        tokenType: 'Bearer',
+        accessExpiresAt: result.expiresAt,
+        refreshExpiresAt: result.refreshExpiresAt
+      }
+    });
+  }
+
+  @Post('native/logout')
+  @HttpCode(200)
+  @UseGuards(SessionGuard)
+  async logoutNative(@CurrentUser() user: AuthenticatedUser) {
+    await this.auth.logout(user.sessionId);
+    return { success: true };
+  }
+
   @Header('Cache-Control', 'no-store')
   @Header('Pragma', 'no-cache')
   @Post('register')
