@@ -96,7 +96,11 @@ export class AuthService {
   private publicUser(user: {
     id: string; email: string; displayName: string; status: string; activeRole: string;
     preferredLanguage: string; countryCode: string; roles: { role: string }[];
-    workerProfile?: { headline: string; qualificationLevel: string; verificationStatus: string; availability: string } | null;
+    workerProfile?: {
+      headline: string; bio: string; experienceYears: number;
+      qualificationLevel: string; verificationStatus: string; availability: string;
+      skills?: { categoryId: string }[];
+    } | null;
     businessMemberships?: { role: string; business: { id: string; name: string; status: string } }[];
   }) {
     return {
@@ -110,9 +114,12 @@ export class AuthService {
       roles: user.roles.map((item) => item.role),
       workerProfile: user.workerProfile ? {
         headline: user.workerProfile.headline,
+        bio: user.workerProfile.bio,
+        experienceYears: user.workerProfile.experienceYears,
         qualificationLevel: user.workerProfile.qualificationLevel,
         verificationStatus: user.workerProfile.verificationStatus,
-        availability: user.workerProfile.availability
+        availability: user.workerProfile.availability,
+        categoryIds: [...new Set((user.workerProfile.skills ?? []).map((skill) => skill.categoryId))]
       } : null,
       businesses: (user.businessMemberships ?? []).map((item) => ({
         id: item.business.id, name: item.business.name, status: item.business.status, membershipRole: item.role
@@ -146,7 +153,7 @@ export class AuthService {
             roles: { create: roles.map((item) => ({ role: item })) },
             ...(role === 'worker' ? { workerProfile: { create: { headline: 'Independent service professional' } } } : {})
           },
-          include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } }
+          include: { roles: true, workerProfile: { include: { skills: { select: { categoryId: true } } } }, businessMemberships: { include: { business: true } } }
         });
 
         if (role === 'business') {
@@ -179,7 +186,7 @@ export class AuthService {
         const session = await this.createSession(tx, created.id, meta);
         const user = await tx.user.findUniqueOrThrow({
           where: { id: created.id },
-          include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } }
+          include: { roles: true, workerProfile: { include: { skills: { select: { categoryId: true } } } }, businessMemberships: { include: { business: true } } }
         });
         return { user, session };
       }, { isolationLevel: 'Serializable' });
@@ -200,7 +207,7 @@ export class AuthService {
     const email = input.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
       where: { email },
-      include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } }
+      include: { roles: true, workerProfile: { include: { skills: { select: { categoryId: true } } } }, businessMemberships: { include: { business: true } } }
     });
     const encoded = user?.passwordHash ?? DUMMY_HASH;
     const verified = await verifyPassword(input.password, encoded);
@@ -222,7 +229,7 @@ export class AuthService {
         where: { tokenHash: tokenHash(rawRefreshToken) },
         include: {
           session: true,
-          user: { include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } } }
+          user: { include: { roles: true, workerProfile: { include: { skills: { select: { categoryId: true } } } }, businessMemberships: { include: { business: true } } } }
         }
       });
 
@@ -353,10 +360,61 @@ export class AuthService {
   async me(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: { roles: true, workerProfile: true, businessMemberships: { include: { business: true } } }
+      include: { roles: true, workerProfile: { include: { skills: { select: { categoryId: true } } } }, businessMemberships: { include: { business: true } } }
     });
     if (!user) throw new UnauthorizedException();
     return this.publicUser(user);
+  }
+
+  async addRole(userId: string, role: string, businessName?: string) {
+    if (!['worker', 'business'].includes(role)) {
+      throw new ForbiddenException('Choose a supported additional account capability.');
+    }
+    if (role === 'business' && String(businessName ?? '').trim().length < 2) {
+      throw new ConflictException('A business name is required to add business capability.');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { id: true, email: true, phoneE164: true, status: true }
+      });
+      if (!user || user.status !== 'ACTIVE') throw new NotFoundException('Active account not found.');
+
+      const existing = await tx.userRole.findUnique({
+        where: { userId_role: { userId, role } }
+      });
+      if (!existing) {
+        await tx.userRole.create({ data: { userId, role } });
+        if (role === 'worker') {
+          await tx.workerProfile.upsert({
+            where: { userId },
+            create: { userId, headline: 'Independent service professional' },
+            update: {}
+          });
+        } else {
+          const business = await tx.business.create({
+            data: {
+              name: String(businessName).trim(),
+              email: user.email,
+              phoneE164: user.phoneE164,
+              creator: { connect: { id: userId } },
+              memberships: {
+                create: {
+                  role: 'OWNER',
+                  user: { connect: { id: userId } }
+                }
+              }
+            }
+          });
+          if (!business.id) throw new ConflictException('Business capability could not be created.');
+        }
+      }
+
+      await tx.user.update({ where: { id: userId }, data: { activeRole: role } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+    return this.me(userId);
   }
 
   async switchRole(userId: string, role: string) {
