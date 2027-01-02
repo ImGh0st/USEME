@@ -74,3 +74,11 @@ html[dir="rtl"] input,html[dir="rtl"] textarea,html[dir="rtl"] select{text-align
 .notification-item strong{font-size:12px;text-transform:capitalize}
 .notification-item button{border:0;border-radius:8px;padding:8px 10px;background:#efedff;color:#6753df;font-size:10px;font-weight:750}
 @media(max-width:700px){.booking-conversation{padding:15px}.conversation-heading{align-items:flex-start}.conversation-heading h2{font-size:19px}.conversation-message{max-width:94%}.notification-item{align-items:flex-start}}
+
+/* Payment status and checkout affordances */
+.payment-history{display:grid;gap:5px;margin:10px 0;color:#748197}
+.payment-history small{font-size:10px}
+.payment-actions{align-items:center;flex-wrap:wrap}
+.payment-due{font-size:11px;color:#65728a}
+.payment-due strong{color:#172238}
+.payment-note{display:block;margin:9px 0;color:#748197;font-size:10px;line-height:1.6}
