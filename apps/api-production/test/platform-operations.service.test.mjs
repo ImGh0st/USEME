@@ -186,6 +186,17 @@ test('safety reports encrypt sensitive details and do not claim emergency servic
   assert.equal(result.emergencyServicesContacted, false);
 }));
 
+test('safety case cannot claim emergency-services referral while no dispatch integration exists', async () => {
+  const service = new PlatformOperationsService({});
+  await assert.rejects(
+    service.adminUpdateSafetyIncident(USER_ID, CASE_ID, {
+      status: 'REFERRED_TO_EMERGENCY_SERVICES',
+      note: 'No external emergency referral integration is active in this deployment.'
+    }),
+    (error) => error.getStatus?.() === 400
+  );
+});
+
 test('privacy deletion cannot be marked fulfilled without an erasure job', async () => {
   const database = tx({
     privacyRequest: {
