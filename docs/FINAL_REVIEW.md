@@ -9,7 +9,7 @@ Reviewed main baseline: `672b171d02eb1af1245d6a068db6330ad2150cf0` plus the subs
 - Main [CodeQL #554](https://github.com/ImGh0st/USEME/actions/runs/53316528393) passed.
 - [Draft PR #21 CI #825](https://github.com/ImGh0st/USEME/actions/runs/53315903093) and push run [#824](https://github.com/ImGh0st/USEME/actions/runs/53315901324) passed the separate PostgreSQL API runtime integration, Prisma generation, dependency audit, Docker image build, live HTTP workflows and Redis realtime tests.
 - Main mobile CI installs the committed npm-generated lockfile using `npm ci`; Expo SDK compatibility, typecheck, release-config validation and Android/iOS JS bundle exports passed in CI.
-- Encryption key boundaries now require at least 32 UTF-8 bytes and reject known development/example placeholders in root production configuration and the sensitive platform-operations, worker-protection, content-rights and pooling helpers; regression tests were added.
+- Encryption key boundaries require at least 32 UTF-8 bytes in the sensitive platform-operations, worker-protection, content-rights and pooling helpers. Root production configuration separately rejects known development/example placeholders; regression tests verify module key length and production placeholder rejection.
 - These checks verify source/build/integration paths only. They do not verify a live production cloud environment, legal/provider approvals, production security certification or store release.
 
 ## Fixes made during this review
