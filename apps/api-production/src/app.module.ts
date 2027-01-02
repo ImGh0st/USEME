@@ -10,6 +10,7 @@ import { BookingsModule } from './bookings/bookings.module.js';
 import { NeedsModule } from './needs/needs.module.js';
 import { BusinessesModule } from './businesses/businesses.module.js';
 import { AdminModule } from './admin/admin.module.js';
+import { AiModule } from './ai/ai.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -25,7 +26,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     BookingsModule,
     NeedsModule,
     BusinessesModule,
-    AdminModule
+    AdminModule,
+    AiModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })
