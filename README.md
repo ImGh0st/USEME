@@ -97,6 +97,10 @@ Tests use Node's built-in test runner and temporary SQLite databases. The curren
 - Accounting ledger and operational analytics: immutable balanced double-entry journal records with idempotency, user-level ledger statements, and real database-derived operational metrics. This is not a payment processor or evidence of settled funds; actual cash/payout totals remain unavailable until payment gateway integrations and reconciliation are live.
 - USEME Private Connect foundation: phone ownership OTP flow through a configurable HTTPS telephony adapter, booking-scoped masked-call request, verified numbers only, expiring call session, signed provider callback, replay event IDs, monotonic call-state validation and no raw phone numbers in public account responses, call-session rows or audit metadata. The actual telecom/virtual-number provider is not connected; private calls fail closed and direct users to booking updates or platform support when no adapter is configured. No direct-number fallback exists. See `docs/TELEPHONY_ADAPTER.md`.
 
+## Maps route-calculation foundation (draft PostgreSQL branch)
+
+The draft PostgreSQL API now contains a real Google Routes API adapter for server-side route calculation. It requires explicit per-request consent before forwarding coordinates, uses a server-only `GOOGLE_MAPS_API_KEY`, requests only the route fields needed, and does not store precise coordinates. No key or billing is configured, so the adapter stays disabled. Map UI/SDKs, geocoding, on-duty live GPS, navigation, vehicle restrictions and production location controls are still not implemented. See `docs/API.md` and `docs/PRODUCTION_RELEASE_GATE.md`.
+
 ## Important implementation boundaries
 
 - The current root application uses a local SQLite development adapter. PostgreSQL/PostGIS migrations and Prisma schema are checked in and validated in CI, but the root API does not yet use PostgreSQL at runtime. SQLite must be retired only after every domain, web/mobile/admin workflow and data migration has PostgreSQL parity and rollback/regression evidence.
