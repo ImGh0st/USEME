@@ -19,11 +19,13 @@ export class CatalogController {
   // Field-name compatibility for the current Expo marketplace client.
   @Get('marketplace/categories')
   async mobileCategories() {
-    const mapAvailability = (items: any[]): any[] => items.map((item) => ({
-      ...item,
-      availabilityStatus: item.launchStatus,
-      children: mapAvailability(item.children ?? [])
-    }));
-    return { categories: mapAvailability(await this.catalog.categories() as any[]) };
+    const flatten = (items: any[]): any[] => items.flatMap((item) => {
+      const { children = [], ...category } = item;
+      return [
+        { ...category, availabilityStatus: category.launchStatus },
+        ...flatten(children)
+      ];
+    });
+    return { categories: flatten(await this.catalog.categories() as any[]) };
   }
 }
