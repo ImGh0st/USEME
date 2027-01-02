@@ -20,6 +20,7 @@ import { AttachmentsModule } from './attachments/attachments.module.js';
 import { PrivateConnectModule } from './private-connect/private-connect.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { ConversationsModule } from './conversations/conversations.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -45,7 +46,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     AttachmentsModule,
     PrivateConnectModule,
     NotificationsModule,
-    ConversationsModule
+    ConversationsModule,
+    PaymentsModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })
