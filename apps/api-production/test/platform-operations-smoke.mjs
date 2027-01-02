@@ -10,7 +10,13 @@ const password = 'A-safe-useme-platform-operations-smoke-2027';
 const headers = { 'content-type': 'application/json', 'x-useme-client': 'web', origin };
 
 async function request(path, options = {}) {
-  return fetch(new URL(path, baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'), options);
+  const response = await fetch(new URL(path, baseUrl.endsWith('/') ? baseUrl : baseUrl + '/'), options);
+  console.log(`[platform-ops-smoke] ${options.method ?? 'GET'} ${path} -> ${response.status}`);
+  if (!response.ok) {
+    const responseBody = await response.clone().text();
+    console.error(`[platform-ops-smoke] FAILED ${path}: ${responseBody.slice(0, 1200)}`);
+  }
+  return response;
 }
 
 const email = `platform-ops-${suffix}@example.test`;
