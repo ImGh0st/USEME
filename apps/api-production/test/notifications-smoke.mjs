@@ -25,6 +25,29 @@ async function register(email, displayName) {
   return { user: (await response.json()).user, cookie: response.headers.get('set-cookie') };
 }
 
+async function readSseFrame(
+  reader,
+  matches,
+  timeoutMessage,
+  timeoutMs = 5000
+) {
+  const decoder = new TextDecoder();
+  let pending = '';
+  while (true) {
+    const result = await Promise.race([
+      reader.read(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs))
+    ]);
+    if (result.done) throw new Error('SSE stream closed before the expected event arrived.');
+    pending += decoder.decode(result.value, { stream: true });
+    const frames = pending.split(/\\r?\\n\\r?\\n/);
+    pending = frames.pop() ?? '';
+    for (const frame of frames) {
+      if (matches(frame)) return frame;
+    }
+  }
+}
+
 const owner = await register('notifications-owner-' + suffix + '@example.test', 'Notification Inbox Owner');
 const other = await register('notifications-other-' + suffix + '@example.test', 'Notification Inbox Other');
 const ownerHeaders = { ...headers, cookie: owner.cookie };
@@ -133,15 +156,20 @@ try {
   assert.equal(streamResponse.status, 200);
   assert.match(streamResponse.headers.get('content-type') ?? '', /text\/event-stream/);
   streamReader = streamResponse.body.getReader();
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  const readyFrame = await readSseFrame(
+    streamReader,
+    (frame) => frame.includes('event: ready') && frame.includes('"ready":true'),
+    'Timed out waiting for realtime notification subscription readiness.'
+  );
+  assert.ok(readyFrame.includes('event: ready'));
   const streamEvent = { id: 'realtime-' + suffix, templateKey: 'BOOKING_STATUS_CHANGED', createdAt: new Date().toISOString() };
   await redis.publish('useme:user-notifications:' + owner.user.id, JSON.stringify(streamEvent));
-  const result = await Promise.race([
-    streamReader.read(),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Timed out waiting for realtime notification event.')), 5000))
-  ]);
-  assert.equal(result.done, false);
-  assert.ok(new TextDecoder().decode(result.value).includes(streamEvent.id));
+  const eventFrame = await readSseFrame(
+    streamReader,
+    (frame) => frame.includes(streamEvent.id),
+    'Timed out waiting for realtime notification event.'
+  );
+  assert.ok(eventFrame.includes(streamEvent.id));
 } finally {
   abort.abort();
   await streamReader?.cancel().catch(() => undefined);
