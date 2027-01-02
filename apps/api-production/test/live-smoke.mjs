@@ -28,6 +28,87 @@ const currencies = await currenciesResponse.json();
 assert.ok(currencies.currencies.some((item) => item.code === 'INR'));
 assert.ok(currencies.currencies.some((item) => item.code === 'USD'));
 
+// Verify the exact native contract already consumed by apps/mobile/App.tsx.
+const nativeEmail = `native-smoke-${Date.now()}@example.test`;
+const nativeHeaders = {
+  'content-type': 'application/json',
+  'x-useme-client': 'mobile'
+};
+const nativeRegister = await get('auth/native/register', {
+  method: 'POST',
+  headers: nativeHeaders,
+  body: JSON.stringify({
+    email: nativeEmail,
+    displayName: 'Native Contract Smoke',
+    password,
+    role: 'customer',
+    termsAccepted: true,
+    privacyAccepted: true,
+    communityGuidelinesAccepted: true
+  })
+});
+assert.equal(nativeRegister.status, 201);
+assert.equal(nativeRegister.headers.get('cache-control'), 'no-store');
+assert.equal(nativeRegister.headers.get('pragma'), 'no-cache');
+const nativeRegistered = await nativeRegister.json();
+assert.equal(nativeRegistered.user.email, nativeEmail);
+assert.ok(nativeRegistered.tokens.accessToken);
+assert.ok(nativeRegistered.tokens.refreshToken);
+assert.equal(nativeRegistered.tokens.tokenType, 'Bearer');
+assert.ok(nativeRegistered.tokens.accessExpiresAt);
+assert.ok(nativeRegistered.tokens.refreshExpiresAt);
+
+const nativeProfile = await get('me', {
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeRegistered.tokens.accessToken}` }
+});
+assert.equal(nativeProfile.status, 200);
+
+const nativeRefresh = await get('auth/native/refresh', {
+  method: 'POST',
+  headers: nativeHeaders,
+  body: JSON.stringify({ refreshToken: nativeRegistered.tokens.refreshToken })
+});
+assert.equal(nativeRefresh.status, 200);
+assert.equal(nativeRefresh.headers.get('cache-control'), 'no-store');
+const nativeRotated = await nativeRefresh.json();
+assert.ok(nativeRotated.tokens.accessToken);
+assert.ok(nativeRotated.tokens.refreshToken);
+assert.notEqual(nativeRotated.tokens.refreshToken, nativeRegistered.tokens.refreshToken);
+
+const nativeReplay = await get('auth/native/refresh', {
+  method: 'POST',
+  headers: nativeHeaders,
+  body: JSON.stringify({ refreshToken: nativeRegistered.tokens.refreshToken })
+});
+assert.equal(nativeReplay.status, 401);
+
+const nativeReplayAccess = await get('me', {
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeRotated.tokens.accessToken}` }
+});
+assert.equal(nativeReplayAccess.status, 401);
+
+const nativeRelogin = await get('auth/native/login', {
+  method: 'POST',
+  headers: nativeHeaders,
+  body: JSON.stringify({ email: nativeEmail, password })
+});
+assert.equal(nativeRelogin.status, 200);
+assert.ok(nativeRelogin.headers.get('cache-control'), 'login response must not be cached');
+const nativeLoginPayload = await nativeRelogin.json();
+assert.ok(nativeLoginPayload.tokens.accessToken);
+assert.ok(nativeLoginPayload.tokens.refreshToken);
+const nativeLogout = await get('auth/native/logout', {
+  method: 'POST',
+  headers: { ...nativeHeaders, authorization: `Bearer ${nativeLoginPayload.tokens.accessToken}` }
+});
+assert.equal(nativeLogout.status, 200);
+const nativeRefreshAfterLogout = await get('auth/native/refresh', {
+  method: 'POST',
+  headers: nativeHeaders,
+  body: JSON.stringify({ refreshToken: nativeLoginPayload.tokens.refreshToken })
+});
+assert.equal(nativeRefreshAfterLogout.status, 401);
+
 const registerResponse = await get('auth/register', {
   method: 'POST',
   headers,
