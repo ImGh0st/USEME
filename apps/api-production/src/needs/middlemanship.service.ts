@@ -232,10 +232,13 @@ export class MiddlemanshipService {
           }
         });
         if (caseRow.status === 'REQUESTED' || caseRow.status === 'ON_HOLD') {
-          await tx.middlemanshipCase.updateMany({
+          const changedCase = await tx.middlemanshipCase.updateMany({
             where: { id: caseId, version: caseRow.version, status: caseRow.status },
             data: { status: 'MATCHING', version: { increment: 1 } }
           });
+          if (changedCase.count !== 1) {
+            throw new ConflictException('The case changed while the provider was being assigned. Refresh and try again.');
+          }
         }
         await this.writeAudit(tx, 'MIDDLEManship_CASE', caseId, actorUserId, 'PROVIDER_ASSIGNED', {
           assignmentId: assignment.id, providerId: input.providerId, serviceCategory: category.slug, contractingModel: model
