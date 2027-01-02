@@ -15,6 +15,7 @@ import { PlatformOperationsModule } from './platform-operations/platform-operati
 import { RevenueModule } from './revenue/revenue.module.js';
 import { TravelModule } from './travel/travel.module.js';
 import { ContentRightsModule } from './content-rights/content-rights.module.js';
+import { PoolingModule } from './pooling/pooling.module.js';
 import { CsrfGuard } from './common/http/csrf.guard.js';
 import { RateLimitGuard } from './common/http/rate-limit.guard.js';
 
@@ -35,7 +36,8 @@ import { RateLimitGuard } from './common/http/rate-limit.guard.js';
     PlatformOperationsModule,
     RevenueModule,
     TravelModule,
-    ContentRightsModule
+    ContentRightsModule,
+    PoolingModule
   ],
   providers: [CsrfGuard, RateLimitGuard]
 })
